@@ -29,6 +29,9 @@ import { buildColophon, finishColophon } from '../workspace/colophon/build.mjs';
 import { buildPalette } from '../workspace/palette/build.mjs';
 import { buildOg } from '../workspace/og/build.mjs';
 import { buildHome, shipsFromPublic } from '../workspace/home/build.mjs';
+import { buildMotion } from '../workspace/motion/build.mjs';
+import { buildCanvasUi } from '../workspace/canvasui/build.mjs';
+import { buildSkyfield } from '../workspace/skyfield/build.mjs';
 import { siteIndex } from '../workspace/palette/index.mjs';
 await verifyManifest();
 await rm('dist', { recursive: true, force: true });
@@ -62,6 +65,11 @@ await buildDukeStories('dist');
 await buildStones('dist');
 await buildHeroName('dist');
 await buildMusic('dist');
+// The instrument pages' motion (/motion/), Canvas UI effects (/canvasui/) and live sky (/skyfield/, which
+// motion.js loads after the page; without it the pages keep their CSS sky).
+await buildMotion('dist');
+await buildCanvasUi('dist');
+await buildSkyfield('dist');
 // These two edit pages other steps wrote, so they come after every step that writes HTML.
 await buildPalette('dist');
 await buildSharkBackground('dist');

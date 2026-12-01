@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { inventory } from './manifest.mjs';
 const root = process.argv[2] || 'dist';
 const files = await inventory(root);
@@ -129,5 +130,62 @@ if (/\/choices(?:[\/<\s]|$)/.test(`${documents.get('sitemap.xml') || ''}\n${docu
 for (const file of ['repolarisdm/index.html', 'repolarisdm/placement/index.html', 'repolarisdm/cards/index.html', 'repolarisdm/agent-patch-audit/index.html', 'repolarisdm/grader-validity/index.html', 'repolarisdm/defend-it/index.html', 'repolarisdm/capstone/index.html', 'repolarisdm/tracker/index.html', 'repolarisdm/assets/style.css', 'repolarisdm/assets/app.js']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 for (const file of ['github/stars/index.html', 'github/stars/stars.css', 'github/stars/stars.js', 'github/stars/model.js', 'github/stars/render.mjs', 'github/stars/stars.json']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 for (const file of ['github/stars/research/index.html', 'github/stars/research/general/index.html', 'github/stars/research/ai-ml/index.html', 'github/stars/research/finance/index.html', 'github/stars/research/ai-ml/computer-vision/index.html', 'github/stars/research/finance/econometrics/index.html', 'github/stars/research.css', 'github/stars/research.js', 'github/stars/research-model.js', 'github/stars/research-render.mjs', 'github/stars/research.json']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+// The instrument pages' motion, Canvas UI and live sky (site/DESIGN.md "Motion"; workspace/canvasui/vendor/README.md;
+// workspace/skyfield/README.md).
+for (const file of ['motion/motion.js', 'canvasui/adapter.js', 'canvasui/vendor/ripple.js', 'canvasui/vendor/glass.js', 'canvasui/vendor/LICENSE.md', 'skyfield/skyfield.js']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+// The licence asks for its notice in every copy: each vendored component starts with it.
+for (const file of ['canvasui/vendor/ripple.js', 'canvasui/vendor/glass.js']) {
+  const text = documents.get(file) || '';
+  if (!text.startsWith('/*') || !text.includes('MIT + Commons Clause License Condition v1.0') || !text.includes('Copyright (c) 2026 David Haz') || !text.includes('do not sell, sublicense, or redistribute the components themselves')) errors.push(`Canvas UI licence notice missing: ${file}`);
+}
+// motion.js loads these by absolute path, which the module-path check above does not follow.
+const motionImports = [...(documents.get('motion/motion.js') || '').matchAll(/import\(\s*["'](\/[^"']+)["']\s*\)/g)].map(m => m[1]);
+for (const path of motionImports) if (!names.has(path.slice(1))) errors.push(`Missing module ${path} imported by motion/motion.js`);
+for (const path of ['/skyfield/skyfield.js', '/canvasui/adapter.js']) if (!motionImports.includes(path)) errors.push(`motion/motion.js no longer loads ${path}`);
+// The presets the shipped sky knows: a canvas naming another one would be refused in the browser.
+let skyPresets = [];
+try { skyPresets = (await import(pathToFileURL(`${root}/skyfield/skyfield.js`).href)).SKYFIELD_PRESET_NAMES || []; } catch (error) { errors.push(`skyfield/skyfield.js does not load as a module: ${error.message}`); }
+// Nothing on an instrument page fetches from another host: every script and stylesheet it names is on this site,
+// and the code it runs (those scripts, inline ones, and every module they import, including what motion.js and the
+// Canvas UI adapter load later) names no other host and makes no request of its own (fetch, XHR, sockets, beacons,
+// workers): it loads only modules from this site. Comments may say where vendored code came from.
+// (An XML namespace such as http://www.w3.org/2000/svg names a vocabulary; nothing fetches it.)
+const code = text => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/https?:\/\/www\.w3\.org\/[\w/.#-]*/g, '');
+// A link's destination (an href, like the palette's entries) is followed by the visitor, not fetched by the page.
+const REMOTE = /(?<!\bhref["']?\s*[:=]\s*)["'`(]\s*(?:https?:)?\/\/[\w-]+(?:\.[\w-]+)+/;
+const REQUESTS = /\b(?:fetch|importScripts|sendBeacon)\s*\(|\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource|Worker|SharedWorker)\b/;
+const instrumentRuntime = new Set([...names].filter(n => /^(?:motion|canvasui|skyfield)\/.+\.js$/.test(n)));
+const instrumentStyles = new Set();
+for (const [file, text] of documents) {
+  if (!file.endsWith('.html') || !/<html\b[^>]*\sdata-look="instrument"/.test(text)) continue;
+  if (!text.includes('<script type="module" src="/motion/motion.js"></script>') || !text.includes("h.classList.add('motion')")) errors.push(`Motion missing on an instrument page: ${file}`);
+  const canvas = /<canvas class="skyfield" aria-hidden="true" data-preset="([\w-]+)"(?: data-seed="\d+")?><\/canvas>/.exec(text);
+  if (!canvas) errors.push(`Sky canvas missing on an instrument page: ${file}`);
+  else if (skyPresets.length && !skyPresets.includes(canvas[1])) errors.push(`Unknown sky preset "${canvas[1]}" on ${file} (skyfield has ${skyPresets.join(', ')})`);
+  for (const m of text.matchAll(/<(?:script|img|iframe|source|audio|video|embed)\b[^>]*\ssrc=["']([^"']+)["']|<link\b[^>]*\srel=["'](?:stylesheet|preload|modulepreload|prefetch|preconnect|dns-prefetch|icon|manifest)["'][^>]*\shref=["']([^"']+)["']/g)) {
+    const url = (m[1] || m[2]).replaceAll('&amp;', '&');
+    if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(url) && !/^data:/i.test(url)) { errors.push(`External request from an instrument page: ${url} in ${file}`); continue; }
+    const path = new URL(url, `https://local.test/${file}`).pathname.slice(1);
+    if (path.endsWith('.js') || path.endsWith('.mjs')) instrumentRuntime.add(path);
+    if (path.endsWith('.css')) instrumentStyles.add(path);
+  }
+  for (const [, inline] of text.matchAll(/<script(?![^>]*\ssrc=)(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g)) {
+    if (REMOTE.test(code(inline)) || REQUESTS.test(code(inline))) errors.push(`Inline script on an instrument page requests another host: ${file}`);
+  }
+}
+// ...and every module those import, static or dynamic, relative or by absolute path.
+for (const queue = [...instrumentRuntime]; queue.length;) {
+  const file = queue.pop();
+  for (const m of code(documents.get(file) || '').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']([./][^"']+)["']/g)) {
+    const path = new URL(m[1], `https://local.test/${file}`).pathname.slice(1);
+    if (names.has(path) && !instrumentRuntime.has(path)) { instrumentRuntime.add(path); queue.push(path); }
+  }
+}
+for (const file of instrumentRuntime) {
+  const text = code(documents.get(file) || '');
+  if (REMOTE.test(text)) errors.push(`Another host named in code an instrument page runs: ${file}`);
+  if (REQUESTS.test(text)) errors.push(`Network request in code an instrument page runs: ${file}`);
+}
+for (const file of instrumentStyles) if (/@import|url\(\s*["']?(?!data:)(?:[a-z][\w+.-]*:|\/\/)/i.test(documents.get(file) || '')) errors.push(`External request from a stylesheet an instrument page loads: ${file}`);
 if (errors.length) { console.error([...new Set(errors)].join('\n')); process.exitCode = 1; }
 else console.log(`Verified ${files.length} production files: local links, anchors, asset/module paths, JS syntax, case sensitivity, metadata, and repository hygiene (${(files.reduce((n,x)=>n+x.bytes,0)/1024/1024).toFixed(1)} MiB).`);

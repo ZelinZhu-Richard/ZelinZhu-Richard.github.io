@@ -147,7 +147,7 @@ test('Research has an Experience section with only research roles, and a Publica
   for (const x of EXPERIENCE.filter(x => x.org !== 'UNC PRIMES')) assert.ok(!experience.includes(x.title), `${x.title} is not a research role`);
   assert.ok(PUBLICATIONS.length >= 1);
   const text = fragment => fragment.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-  const plates = html.split('<li class="plate">').slice(1).map(rest => rest.slice(0, rest.indexOf('\n</li>')));
+  const plates = html.split(/<li class="plate"[^>]*>/).slice(1).map(rest => rest.slice(0, rest.indexOf('\n</li>')));
   assert.equal(plates.length, PUBLICATIONS.length, 'one plate per publication');
   PUBLICATIONS.forEach((p, i) => {
     const plate = plates[i];
@@ -166,12 +166,17 @@ test('Research wears the instrument look: four numbered chapters under a readout
   // No sharks: the shark runtime's own opt-out. The canvas itself is still added by the build (tools/verify.mjs).
   assert.match(html, /<body data-ambient-background="off">/);
   assert.doesNotMatch(html, /tag-bubbles/, 'the soap bubbles stay on About');
-  const chapters = [...html.matchAll(/<section id="([\w-]+)" class="chapter" aria-labelledby="\1-title">\n<header class="chapter-rail"><h2 id="\1-title"><span class="dial">(03\.\d)<\/span> ([^<]+)<\/h2>/g)].map(m => [m[1], m[2], m[3]]);
+  // Each chapter opens with its graduated rule (an element, so it can be drawn), then the rail: a rolling dial and the heading.
+  const chapters = [...html.matchAll(/<section id="([\w-]+)" class="chapter" aria-labelledby="\1-title">\n<span class="rule rule--down" aria-hidden="true" data-reveal="rule"><span><\/span><\/span>\n<header class="chapter-rail"><h2 id="\1-title" data-reveal="lines"><span class="dial" data-count>(03\.\d)<\/span> ([^<]+)<\/h2>/g)].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(chapters, [['experience', '03.1', 'Experience'], ['publications', '03.2', 'Publication'], ['methods', '03.3', 'Where the methods show up'], ['tools', '03.4', 'Tools']]);
   const readout = html.slice(html.indexOf('<nav class="readout" aria-label="On this page">'), html.indexOf('</nav>', html.indexOf('class="readout"')));
   assert.deepEqual([...readout.matchAll(/<a href="#([\w-]+)"><span class="dial">(03\.\d) · /g)].map(m => [m[1], m[2]]), chapters.map(([id, n]) => [id, n]));
-  assert.ok(html.includes(`<p class="interests"><span>Interests</span> ${RESEARCH.interests.join(' · ')}</p>`));
+  assert.ok(html.includes(`<p class="interests" data-reveal="rise"><span>Interests</span> ${RESEARCH.interests.join(' · ')}</p>`));
   assert.match(html, /<svg class="orrery"[^>]*aria-hidden="true"/);
+  // The live sky's canvas (workspace/skyfield) with this page's preset, behind everything and hidden from assistive
+  // technology; the crank at the top of the window, also hidden. Without JavaScript both stay empty.
+  assert.match(html, /<body data-ambient-background="off">\n<canvas class="skyfield" aria-hidden="true" data-preset="research"><\/canvas>\n<div class="sky-sides"/);
+  assert.match(html, /<div class="crank" aria-hidden="true"><span class="crank-scale"><\/span><span class="crank-fill"><\/span><span class="crank-wheel"><\/span><\/div>/);
   for (const id of ['nexus-tensor-alpha', 'equalvoice', 'apex-analysis']) assert.ok(html.includes(`<a href="/projects/#${id}">`), id);
   assert.ok(html.includes('href="/github/stars/research/"'), 'the Research Stack');
   // Research is machine learning on images; the page does not call it neuroscience.

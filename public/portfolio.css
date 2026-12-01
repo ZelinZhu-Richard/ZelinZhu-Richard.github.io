@@ -404,6 +404,11 @@ html[data-look="instrument"]{
   --aurora:rgb(64 240 186 / .055);
   --aurora-high:rgb(122 77 255 / .03);
   --aurora-glow:rgb(57 220 200 / .02);
+  /* The live sky (workspace/skyfield, html.sky-live): it is asked to keep the text's quiet zones no brighter than
+     --sky-ceiling, and a night scrim lies over them as well. The look test checks the text tokens over the
+     scrim over that ceiling. */
+  --sky-ceiling:#26305e;
+  --scrim:rgb(12 11 25 / .6);
   --star:236 233 225;
   --shadow:none;
   --page:var(--paper);
@@ -511,7 +516,7 @@ html[data-look="instrument"] :is(a,button,summary):focus-visible{outline:2px sol
 
 /* Header: the wordmark, the seven sections, Search; a graduated scale underneath.
    The current section is marked like a reading on the scale: an aurora rule with a tick at its start. */
-html[data-look="instrument"] .site-header{padding:18px 0 24px;border-bottom:0;background:var(--rule-up)}
+html[data-look="instrument"] .site-header{padding:18px 0 24px;border-bottom:0;background:none}
 html[data-look="instrument"] .wordmark{font-family:var(--font-display);font-size:19px;font-weight:600;line-height:1;letter-spacing:-.015em}
 html[data-look="instrument"] .site-header nav.stone-nav{font-family:var(--font-ui);font-size:15px;gap:4px}
 html[data-look="instrument"] .site-header nav.stone-nav a{align-items:baseline;gap:7px;padding:4px 8px 8px;border:0;color:var(--muted);transition:color .15s ease}
@@ -550,16 +555,16 @@ html[data-look="instrument"] .palette{border-color:var(--line-strong);box-shadow
 }
 
 /* Footer: the scale on top, the invitation as a semibold line, the index in the sans. */
-html[data-look="instrument"] .site-footer{margin-top:120px;padding-top:44px;border-top:0;background:var(--rule-down)}
+html[data-look="instrument"] .site-footer{position:relative;margin-top:120px;padding-top:44px;border-top:0;background:none}
 html[data-look="instrument"] .site-footer>p{font-family:var(--font-display);font-size:clamp(24px,14px + 1.3vw,34px);font-weight:600;line-height:1.18;letter-spacing:-.022em;max-width:17ch}
-html[data-look="instrument"] .site-footer>p a{border-bottom:1px solid var(--accent)}
+html[data-look="instrument"] .site-footer>p a{border-bottom:0}
 html[data-look="instrument"] .footer-index{font-family:var(--font-ui);font-size:14.5px}
 html[data-look="instrument"] .footer-index p{font-family:var(--font-mono);letter-spacing:.14em}
 html[data-look="instrument"] .footer-index a{color:var(--muted)}
 html[data-look="instrument"] .footer-index .foot-n{margin-right:6px;font-family:var(--font-mono);font-size:11px}
 html[data-look="instrument"] .footer-bottom{padding-right:0;border-top-color:var(--line);font-size:12px}
-html[data-look="instrument"] .footer-bottom a{border-bottom-color:var(--accent)}
-@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .footer-index a:hover{color:var(--ink);border-color:var(--accent)}}
+html[data-look="instrument"] .footer-bottom a{border-bottom:0}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .footer-index a:hover{color:var(--ink)}}
 
 /* The next stone at the end of a section (workspace/stones), in the same language. */
 html[data-look="instrument"] .stone-next{margin-top:120px;padding-top:30px;border-top:0;background:var(--rule-down)}
@@ -594,7 +599,7 @@ html[data-look="instrument"] .chapter-more{display:flex;flex-wrap:wrap;gap:8px 2
 .orrery .o-sun{fill:var(--amber);stroke:none}
 
 /* Readout: the page's chapters with one fact each, linked; the first screen shows the whole page. */
-.readout{padding-top:24px;background:var(--rule-down)}
+.readout{position:relative;padding-top:24px}
 .readout ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;padding:0;list-style:none}
 .readout li{min-width:0;border-left:1px solid var(--line)}
 .readout li:first-child{border-left:0}
@@ -606,7 +611,7 @@ html[data-look="instrument"] .chapter-more{display:flex;flex-wrap:wrap;gap:8px 2
 @media(hover:hover) and (pointer:fine){.readout a:hover .readout-value{color:var(--accent)}}
 
 /* Chapter: the scale on top, a 4-column rail (numeral and heading) and an 8-column body. */
-.chapter{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:28px 6%;margin-top:104px;padding-top:30px;background:var(--rule-down)}
+.chapter{position:relative;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:28px 6%;margin-top:104px;padding-top:30px}
 .chapter-rail,.chapter-body{min-width:0}
 .chapter-rail h2{text-wrap:balance}
 .chapter-rail .dial{display:block;margin-bottom:16px;font-size:12px;letter-spacing:.14em}
@@ -625,27 +630,19 @@ html[data-look="instrument"] .chapter-more{display:flex;flex-wrap:wrap;gap:8px 2
 
 /* Publication: a plate. A solid card with the notebook's dot grid, registration marks at its corners. */
 .plate{position:relative;padding:clamp(22px,3.4vw,44px);background-color:var(--card);background-image:radial-gradient(circle,var(--dot) 0 1px,transparent 1.4px);background-size:16px 16px;background-position:8px 8px}
-.plate::after{
-  content:"";
-  position:absolute;
-  inset:-6px;
-  pointer-events:none;
-  background:
-    linear-gradient(var(--faint),var(--faint)) left top/18px 1px no-repeat,
-    linear-gradient(var(--faint),var(--faint)) left top/1px 18px no-repeat,
-    linear-gradient(var(--faint),var(--faint)) right top/18px 1px no-repeat,
-    linear-gradient(var(--faint),var(--faint)) right top/1px 18px no-repeat,
-    linear-gradient(var(--faint),var(--faint)) left bottom/18px 1px no-repeat,
-    linear-gradient(var(--faint),var(--faint)) left bottom/1px 18px no-repeat,
-    linear-gradient(var(--faint),var(--faint)) right bottom/18px 1px no-repeat,
-    linear-gradient(var(--faint),var(--faint)) right bottom/1px 18px no-repeat
-}
+/* Registration marks: four corner elements (pages.mjs plate()), so each can slide in and lock (Motion below). */
+.plate-marks{position:absolute;inset:-6px;pointer-events:none}
+.plate-marks i{--sx:1;--sy:1;--ox:-1;--oy:-1;--k:0;position:absolute;width:18px;height:18px;transform:scale(var(--sx),var(--sy));background:linear-gradient(var(--faint),var(--faint)) left top/18px 1px no-repeat,linear-gradient(var(--faint),var(--faint)) left top/1px 18px no-repeat}
+.plate-marks i:nth-child(1){left:0;top:0}
+.plate-marks i:nth-child(2){right:0;top:0;--sx:-1;--ox:1;--k:1}
+.plate-marks i:nth-child(3){right:0;bottom:0;--sx:-1;--sy:-1;--ox:1;--oy:1;--k:2}
+.plate-marks i:nth-child(4){left:0;bottom:0;--sy:-1;--oy:1;--k:3}
 .plate-kind{margin:0 0 18px;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .plate .plate-title{max-width:24em;margin:0;font-size:clamp(23px,16px + .85vw,29px);line-height:1.2;letter-spacing:-.018em;text-wrap:balance}
 .plate-subtitle{display:block;margin-top:10px;font-family:var(--font-body);font-size:clamp(17px,15px + .3vw,20px);font-weight:400;line-height:1.45;letter-spacing:0;color:var(--muted);text-wrap:pretty}
 .plate .spec{margin-top:28px}
 .plate-links{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 28px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line);font-family:var(--font-ui);font-size:15px}
-.plate-links>a{text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
+.plate-links>a{position:relative;text-decoration:none}
 html[data-look="instrument"] .plate-links .cite{margin:0;max-width:none}
 html[data-look="instrument"] .plate-links .cite[open]{flex:1 0 100%}
 html[data-look="instrument"] .cite summary{font-family:var(--font-ui);font-size:15px;color:var(--ink);border-bottom-color:var(--accent)}
@@ -664,7 +661,7 @@ html[data-look="instrument"] .cite .copy-button{background:var(--card)}
 
 /* Where the methods show up: a ledger of projects. The whole row opens the project. */
 .ledger{margin:0;padding:0;list-style:none;border-bottom:1px solid var(--line)}
-.ledger li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 24px;padding:22px 0 24px;border-top:1px solid var(--line)}
+.ledger li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 24px;padding:22px 0 24px}
 .ledger-method{grid-column:1/-1;margin:0;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .ledger .ledger-name{margin:0}
 .ledger-name a::after{content:"";position:absolute;inset:0}
@@ -825,6 +822,231 @@ html[data-look="instrument"] .stack-link a{margin-right:10px;font-family:var(--f
 .note-cap{margin:14px 0 0;font-family:var(--font-mono);font-size:11px;line-height:1.55;color:var(--faint);text-wrap:pretty}
 .note-cap span{display:block;margin-bottom:3px;letter-spacing:.14em;text-transform:uppercase}
 
+/* ---- Motion (site/DESIGN.md "Motion"; workspace/motion/motion.js) ----
+   The page is complete without any of it. Start states (hidden, lowered, undrawn) exist only under html.motion,
+   which the head's boot line sets when motion is welcome and takes away again if motion.js does not start;
+   only on screens (print shows everything); and only until the block is revealed (.is-in). Reveals move
+   transform and opacity only, once each. The timings are motion.js TIMING, checked by tests/look.test.mjs. */
+html[data-look="instrument"]{
+  --m-ease:cubic-bezier(.16,1,.3,1);
+  --m-ease-lock:cubic-bezier(.3,1.45,.55,1);
+  --m-ease-roll:cubic-bezier(.7,0,.2,1);
+  --m-ease-plot:cubic-bezier(.45,0,.2,1);
+  --m-rise:520ms;
+  --m-lines:560ms;
+  --m-line-step:50ms;
+  --m-items:440ms;
+  --m-item-step:45ms;
+  --m-rule:600ms;
+  --m-dash:80ms;
+  --m-orrery-step:40ms;
+  --m-marks:560ms;
+  --m-plot:900ms;
+  --m-odo:620ms;
+  --m-odo-step:60ms;
+  /* The reading column at every width (wide screens set their own in the margins block), for the sky's scrim. */
+  --column:min(1240px,92%);
+  --G:16px
+}
+@media(max-width:700px){html[data-look="instrument"]{--column:calc(100% - 32px)}}
+
+/* Graduated rules as elements (pages.mjs rule()): a window over the scale, so they can be drawn. */
+.rule{position:absolute;left:0;right:0;height:11px;overflow:hidden;pointer-events:none}
+.rule>span{position:absolute;inset:0}
+.rule--up{bottom:0}
+.rule--up>span{background:var(--rule-up)}
+.rule--down{top:0}
+.rule--down>span{background:var(--rule-down)}
+.rule--line{top:0;height:1px}
+.rule--line>span{background:var(--line)}
+/* Lines of text in their masks while they rise (motion.js splits them and puts the text back afterwards). */
+.ln{display:block;overflow:hidden;overflow:clip;padding-block:.08em .16em;margin-block:-.08em -.16em}
+.ln-i{display:block}
+/* A numeral rolling like an odometer: each digit is a strip from 0 up to its value. */
+.odo{white-space:nowrap}
+.odo-c{display:inline-block;height:1.4em;line-height:1.4em;overflow:hidden;vertical-align:top}
+.odo-s{display:block;white-space:pre}
+/* A label that rolls on hover: two stacked copies; the second is hidden from assistive technology. */
+.roll{position:relative;display:inline-block;overflow:hidden;vertical-align:top}
+.roll-a,.roll-b{display:block}
+.roll-b{position:absolute;left:0;top:100%}
+/* Underlines that sweep: a line under the label (drawn at rest where the link is in a sentence's place). */
+html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-index a,.stack-link a){position:relative;text-decoration:none}
+html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-index a,.stack-link a)::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:var(--accent);transform-origin:left;pointer-events:none}
+html[data-look="instrument"] :is(.footer-index a,.stack-link a)::after{transform:scaleX(0)}
+html[data-look="instrument"] :is(.stack-link a,.footer-index a,.site-footer>p a){display:inline-block}
+/* The crank, the aurora ring and the overlays exist only while motion runs. */
+.crank,.m-ring{display:none}
+.skyfield{position:fixed;inset:0;z-index:-1;display:block;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+.cui-ripple{position:fixed;inset:0;z-index:30;width:100%;height:100%;pointer-events:none}
+.cui-glass{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
+html[data-theme="paper"] .skyfield{display:none}
+/* One arrival on instrument pages: the blocks assemble themselves, so the stones' fade of the whole page is off. */
+html[data-look="instrument"].motion.stone-arrive main{animation:none}
+
+/* Section titles stay in view while their chapter scrolls past, where the rail is a column of its own. */
+@media screen and (min-width:900px){
+  html[data-look="instrument"] .chapter-rail h2{position:sticky;top:88px}
+}
+
+/* The live sky (html.sky-live, set once workspace/skyfield is running): it fades in over the CSS sky, the static
+   margin stars fade out, and a night scrim lies behind the reading column, the header, the footer, the page
+   scale and the margin notes. Gradients only, as with the margins' sky. */
+html.sky-live .skyfield{opacity:1}
+html[data-look="instrument"] .sky-sides{transition:opacity 1.2s ease}
+html.sky-live .sky-sides{opacity:0}
+html[data-look="instrument"]:not([data-theme="paper"]) body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:linear-gradient(90deg,transparent calc(50% - var(--column) / 2 - var(--G)),var(--scrim) calc(50% - var(--column) / 2 - var(--G) / 3),var(--scrim) calc(50% + var(--column) / 2 + var(--G) / 3),transparent calc(50% + var(--column) / 2 + var(--G)))}
+html[data-look="instrument"]:not([data-theme="paper"]) :is(.site-header,.site-footer)::before{content:"";position:absolute;inset:-14px -24px;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(farthest-side,var(--scrim) 82%,transparent)}
+html[data-look="instrument"]:not([data-theme="paper"]) .margin-note::before{content:"";position:absolute;inset:-28px;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(farthest-side,var(--scrim) 74%,transparent)}
+html.sky-live[data-look="instrument"] :is(body::after,.site-header::before,.site-footer::before,.margin-note::before){opacity:1}
+html.sky-live[data-look="instrument"] .scale-track{background:linear-gradient(90deg,var(--scrim) 78%,transparent)}
+
+@media screen and (prefers-reduced-motion:no-preference){
+  /* A block rising into place; the eyebrow's aurora dash draws after its text. */
+  html.motion :is([data-reveal="rise"],[data-reveal="eyebrow"]):not(.is-in){opacity:0;transform:translate3d(0,18px,0)}
+  html.motion :is([data-reveal="rise"],[data-reveal="eyebrow"]):not(.is-done){transition:opacity var(--m-rise) var(--m-ease) var(--d,0ms),transform var(--m-rise) var(--m-ease) var(--d,0ms)}
+  html.motion [data-reveal="eyebrow"]:not(.is-in)::before{transform:scaleX(0)}
+  html.motion [data-reveal="eyebrow"]::before{transform-origin:left}
+  html.motion [data-reveal="eyebrow"]:not(.is-done)::before{transition:transform var(--m-rule) var(--m-ease) calc(var(--d,0ms) + var(--m-dash))}
+
+  /* Lines rising out of their masks, one after another. Hidden until motion.js has split them. */
+  html.motion [data-reveal="lines"]:not(.is-armed):not(.is-in){opacity:0}
+  html.motion [data-reveal="lines"]:not(.is-in) .ln-i{transform:translate3d(0,112%,0)}
+  html.motion [data-reveal="lines"]:not(.is-done) .ln-i{transition:transform var(--m-lines) var(--m-ease) calc(var(--d,0ms) + var(--li,0) * var(--m-line-step))}
+
+  /* A list's items in sequence; a ledger row's hairline draws with its row. */
+  html.motion [data-reveal="items"]:not(.is-in)>*{opacity:0;transform:translate3d(0,14px,0)}
+  html.motion [data-reveal="items"]:not(.is-done)>*{transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--i,0) * var(--m-item-step)),transform var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--i,0) * var(--m-item-step))}
+  html.motion [data-reveal="items"]:not(.is-in)>*>.rule{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="items"]:not(.is-in)>*>.rule>span{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="items"]:not(.is-done)>*>:is(.rule,.rule>span){transition:transform var(--m-rule) var(--m-ease) calc(var(--d,0ms) + var(--i,0) * var(--m-item-step))}
+
+  /* A graduated rule drawing from left to right: the window slides open over the scale, which stays put, so the
+     ticks appear in order. */
+  html.motion [data-reveal="rule"]:not(.is-in){transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="rule"]:not(.is-in)>span{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="header"]:not(.is-in) .rule{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="header"]:not(.is-in) .rule>span{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="footer"]:not(.is-in) .rule{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="footer"]:not(.is-in) .rule>span{transform:translate3d(101%,0,0)}
+  html.motion :is([data-reveal="rule"]:not(.is-done),[data-reveal="rule"]:not(.is-done)>span,[data-reveal="header"]:not(.is-done) .rule,[data-reveal="header"]:not(.is-done) .rule>span,[data-reveal="footer"]:not(.is-done) .rule,[data-reveal="footer"]:not(.is-done) .rule>span){transition:transform var(--m-rule) var(--m-ease) var(--d,0ms)}
+
+  /* The header: its rule draws while the wordmark and the sections drop into place, left to right. */
+  html.motion [data-reveal="header"]:not(.is-in) :is(.wordmark,.stone-nav a,.palette-button,.menu-button){opacity:0;transform:translate3d(0,-8px,0)}
+  html.motion [data-reveal="header"]:not(.is-done) :is(.wordmark,.stone-nav a,.palette-button,.menu-button){transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 35ms),transform var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 35ms)}
+  html.motion .stone-nav a:nth-child(1){--k:1}
+  html.motion .stone-nav a:nth-child(2){--k:2}
+  html.motion .stone-nav a:nth-child(3){--k:3}
+  html.motion .stone-nav a:nth-child(4){--k:4}
+  html.motion .stone-nav a:nth-child(5){--k:5}
+  html.motion .stone-nav a:nth-child(6){--k:6}
+  html.motion .stone-nav a:nth-child(7){--k:7}
+  html.motion .site-header :is(.palette-button,.menu-button){--k:8}
+
+  /* The footer: its rule draws; the invitation, the index columns and the last line come up in turn. The
+     invitation's own transform belongs to its parallax, so it only fades. */
+  html.motion [data-reveal="footer"]:not(.is-in)>p{opacity:0}
+  html.motion [data-reveal="footer"]:not(.is-in) :is(.footer-index>div,.footer-bottom){opacity:0;transform:translate3d(0,16px,0)}
+  html.motion [data-reveal="footer"]:not(.is-done) :is(.footer-index>div,.footer-bottom),html.motion [data-reveal="footer"]:not(.is-done)>p{transition:opacity var(--m-rise) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 90ms),transform var(--m-rise) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 90ms)}
+  html.motion .footer-index>div:nth-child(1){--k:1}
+  html.motion .footer-index>div:nth-child(2){--k:2}
+  html.motion .footer-index>div:nth-child(3){--k:3}
+  html.motion .footer-bottom{--k:4}
+
+  /* The publication plate: it rises, its parts follow, and its registration marks slide in and lock. */
+  html.motion [data-reveal="plate"]:not(.is-in){opacity:0;transform:translate3d(0,24px,0)}
+  html.motion [data-reveal="plate"]:not(.is-done){transition:opacity var(--m-rise) var(--m-ease) var(--d,0ms),transform var(--m-rise) var(--m-ease) var(--d,0ms)}
+  html.motion [data-reveal="plate"]:not(.is-in) :is(.plate-kind,.plate-title,.spec>div,.plate-links){opacity:0;transform:translate3d(0,10px,0)}
+  html.motion [data-reveal="plate"]:not(.is-done) :is(.plate-kind,.plate-title,.spec>div,.plate-links){transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 1ms),transform var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 1ms)}
+  html.motion .plate-kind{--k:80}
+  html.motion .plate-title{--k:140}
+  html.motion .plate .spec>div:nth-child(1){--k:200}
+  html.motion .plate .spec>div:nth-child(2){--k:250}
+  html.motion .plate .spec>div:nth-child(3){--k:300}
+  html.motion .plate-links{--k:340}
+  html.motion [data-reveal="plate"]:not(.is-in) .plate-marks i{opacity:0;transform:translate3d(calc(var(--ox) * 16px),calc(var(--oy) * 16px),0) scale(var(--sx),var(--sy))}
+  html.motion [data-reveal="plate"]:not(.is-done) .plate-marks i{transition:opacity 200ms linear calc(var(--d,0ms) + 160ms + var(--k) * 60ms),transform var(--m-marks) var(--m-ease-lock) calc(var(--d,0ms) + 160ms + var(--k) * 60ms)}
+
+  /* A margin figure is plotted from left to right; its caption follows. */
+  html.motion [data-reveal="plot"]:not(.is-done) .note-plot{overflow:hidden}
+  html.motion [data-reveal="plot"]:not(.is-in) .note-plot{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="plot"]:not(.is-in) .note-plot>div{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="plot"]:not(.is-done) :is(.note-plot,.note-plot>div){transition:transform var(--m-plot) var(--m-ease-plot) var(--d,0ms)}
+  html.motion [data-reveal="plot"]:not(.is-in) .note-cap{opacity:0}
+  html.motion [data-reveal="plot"]:not(.is-done) .note-cap{transition:opacity 400ms linear calc(var(--d,0ms) + 600ms)}
+
+  /* The orrery assembles: the dial, the sphere, the equator, the ecliptic and the sun in turn (motion.js turns
+     the dial into place and runs the planet along its orbit at the same time). */
+  html.motion [data-reveal="orrery"]:not(.is-in) :is(.o-dial-g,.o-sphere,.o-eq,.o-ecl,.o-halo,.o-sun){opacity:0}
+  html.motion [data-reveal="orrery"]:not(.is-done) :is(.o-dial-g,.o-sphere,.o-eq,.o-ecl,.o-halo,.o-sun){transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * var(--m-orrery-step))}
+  html.motion .orrery .o-sphere{--k:1}
+  html.motion .orrery .o-eq{--k:2}
+  html.motion .orrery .o-ecl{--k:3}
+  html.motion .orrery :is(.o-halo,.o-sun){--k:4}
+
+  /* A dial's numerals roll into place as their heading rises. */
+  html.motion .is-in .is-rolling .odo-s{transform:translate3d(0,calc(var(--n) * -1.4em),0);transition:transform var(--m-odo) var(--m-ease) calc(var(--d,0ms) + 80ms + var(--c,0) * var(--m-odo-step))}
+
+  /* The crank: a graduated hairline across the top of the window, lit as far as the reader has come, and a
+     small wheel that the scroll turns, four turns a page. */
+  html.motion .crank{display:block;position:fixed;top:0;left:0;right:0;z-index:29;height:14px;pointer-events:none;container-type:inline-size}
+  .crank-scale{position:absolute;left:0;right:0;top:6px;height:6px;background:
+    linear-gradient(var(--line-strong),var(--line-strong)) left top/100% 1px no-repeat,
+    repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 80px) left top/100% 6px no-repeat,
+    repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px) left top/100% 3px no-repeat}
+  .crank-fill{position:absolute;left:0;right:0;top:6px;height:1px;background:var(--accent);transform-origin:left;transform:scaleX(var(--p,0))}
+  .crank-wheel{position:absolute;top:0;left:0;width:13px;height:13px;border:1px solid var(--line-strong);border-radius:50%;background:var(--sky-top);transform:translate3d(calc(var(--p,0) * (100cqw - 13px)),0,0) rotate(var(--turn,0deg))}
+  .crank-wheel::before{content:"";position:absolute;left:5px;top:1px;width:1px;height:5px;background:var(--accent)}
+
+  /* The page scale: the cursor glides after the scroll, and the current mark's tick lengthens and its number steps out. */
+  .page-scale.is-live .scale-cursor{transition:transform 380ms var(--m-ease)}
+  .page-scale a::before{transform-origin:left;transition:transform 380ms var(--m-ease),background-color .2s ease}
+  .page-scale [aria-current]::before{transform:scaleX(1.6)}
+  .page-scale .scale-n{display:inline-block;transition:transform 380ms var(--m-ease),color .2s ease}
+  .page-scale [aria-current] .scale-n{transform:translate3d(5px,0,0)}
+}
+
+/* Large type lags its scroll a little (parallax), on CSS scroll and view timelines where there are some; motion.js
+   does the same where there are none. data-parallax is the most it moves either way, in px, crossing zero mid-window;
+   data-parallax-top (the title) starts at zero and moves only as the page leaves the top. Each amount is under the
+   space beside it, so nothing it moves can touch its neighbour. */
+[data-parallax-top="14"]{--parallax:14}
+[data-parallax="16"],.stone-next .next{--parallax:16}
+[data-parallax="12"]{--parallax:12}
+@keyframes m-parallax{from{transform:translate3d(0,calc(var(--parallax,0) * -1px),0)}to{transform:translate3d(0,calc(var(--parallax,0) * 1px),0)}}
+@keyframes m-parallax-top{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,calc(var(--parallax,0) * 1px),0)}}
+@keyframes m-crank-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes m-crank-wheel{from{transform:translate3d(0,0,0) rotate(0deg)}to{transform:translate3d(calc(100cqw - 13px),0,0) rotate(1440deg)}}
+@keyframes m-sweep{0%{transform:scaleX(1);transform-origin:right}45%{transform:scaleX(0);transform-origin:right}46%{transform:scaleX(0);transform-origin:left}100%{transform:scaleX(1);transform-origin:left}}
+@supports(animation-timeline:view()){
+  @media screen and (prefers-reduced-motion:no-preference){
+    html.motion :is([data-parallax],.stone-next .next){animation-name:m-parallax;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:view();animation-range:cover}
+    html.motion [data-parallax-top]{animation-name:m-parallax-top;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block);animation-range:0 100vh}
+    html.motion .crank-fill{animation-name:m-crank-fill;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block)}
+    html.motion .crank-wheel{animation-name:m-crank-wheel;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block)}
+  }
+}
+
+/* Hover and focus, for a mouse or a pen (on touch the label, underline and card are simply there). */
+@media screen and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  /* Labels roll: the first copy leaves upwards as the second arrives. */
+  .roll-a,.roll-b{transition:transform 420ms var(--m-ease-roll)}
+  .has-roll:hover .roll>span{transform:translate3d(0,-100%,0)}
+  /* Underlines sweep: out to the right, back in from the left; where there is none at rest, it draws in. */
+  html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a):hover::after{animation:m-sweep 640ms var(--m-ease-roll)}
+  html[data-look="instrument"] :is(.footer-index a,.stack-link a)::after{transform-origin:right;transition:transform 420ms var(--m-ease)}
+  html[data-look="instrument"] :is(.footer-index a,.stack-link a):hover::after{transform:scaleX(1);transform-origin:left}
+  /* Cards lean a degree towards the pointer (motion.js), easing back when it leaves. */
+  html.motion :is(.plate,.ledger li,.readout li>a){transition:transform 520ms var(--m-ease)}
+  html.motion :is(.plate,.ledger li,.readout li>a).is-leaning{transition:transform 180ms linear}
+  /* The aurora ring that finds interactive things (motion.js moves it). */
+  html.motion .m-ring{display:block;position:fixed;left:0;top:0;z-index:31;width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--accent);border-radius:50%;opacity:0;pointer-events:none}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+  /* The keyboard gets the same roll as the pointer. */
+  .has-roll:focus-visible .roll>span{transform:translate3d(0,-100%,0);transition:transform 420ms var(--m-ease-roll)}
+}
+
 /* Print: ink on white, no sky, the ornament small; external addresses follow their links. */
 @media print{
   html[data-look="instrument"]{--paper:#fff;--card:#fff;--inset:#f4f4f4;--ink:#111;--muted:#444;--faint:#555;--line:#ccc;--line-strong:#999;--accent:#111;--violet:#666;--amber:#666;--dot:transparent;background:#fff}
@@ -839,7 +1061,12 @@ html[data-look="instrument"] .stack-link a{margin-right:10px;font-family:var(--f
   .chapter{margin-top:28px;padding-top:16px}
   .chapter-rail,.plate,.ledger li,.spec>div{break-inside:avoid}
   .chapter-rail{break-after:avoid}
-  .plate-links>a[href^="https:"]::after{content:" (" attr(href) ")";font-family:var(--font-mono);font-size:8pt;color:var(--muted);overflow-wrap:anywhere}
+  .plate-links>a[href^="https:"]::after{content:" (" attr(href) ")";position:static;height:auto;background:none;transform:none;font-family:var(--font-mono);font-size:8pt;color:var(--muted);overflow-wrap:anywhere}
+  /* Nothing that moves or glows prints: the live sky, its scrim, the crank, the ring, the Canvas UI overlays. */
+  html[data-look="instrument"] :is(.skyfield,.crank,.m-ring,.cui-ripple,.cui-glass,.rule){display:none!important}
+  html[data-look="instrument"] body::after{display:none}
+  html[data-look="instrument"] .ledger li{border-top:1px solid #ccc}
+  html[data-look="instrument"] .chapter-rail h2{position:static}
 }
 /* Forced colours drop the drawn scales and the sky: the structure keeps real borders. The page scale keeps
    its links, on a real border; its cursor and the drawn notes go. */
@@ -854,4 +1081,11 @@ html[data-look="instrument"] .stack-link a{margin-right:10px;font-family:var(--f
   .orrery :is(circle,path){stroke:CanvasText}
   .orrery :is(.o-sun,.o-planet){fill:CanvasText}
   html[data-look="instrument"] .site-header nav.stone-nav [aria-current]{border-bottom:1px solid CanvasText}
+  /* The drawn rules, the plate's marks, the sky's canvas and scrim, the crank, the ring and the overlays go;
+     ledger rows keep a real border and links a real underline. */
+  html[data-look="instrument"] :is(.skyfield,.crank,.m-ring,.cui-ripple,.cui-glass,.rule,.plate-marks){display:none!important}
+  html[data-look="instrument"] body::after{display:none}
+  html[data-look="instrument"] .ledger li{border-top:1px solid CanvasText}
+  html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a){text-decoration:underline}
+  html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-index a,.stack-link a)::after{display:none}
 }

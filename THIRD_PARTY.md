@@ -37,6 +37,22 @@ Neither is licensed for this use as far as this repository shows. Buying license
 
 The decorative ocean background uses [stackedlol/ascii-sharks](https://github.com/stackedlol/ascii-sharks), pinned to commit `c521e24a787e6d4cc460d4cf2b9815f25e4fe453`. Vendored TypeScript, browser JavaScript, and local adaptations are in `workspace/ascii-sharks/vendor/`; attribution and upstream license status are in `workspace/ascii-sharks/NOTICE.txt`. The site serves this code locally with no runtime dependencies or external requests. Local changes add pause/resume, limit rendering cost, and remove grid lines. The shared build adds this background to every generated HTML page.
 
+## Canvas UI
+
+The Research page uses two components from [Canvas UI](https://canvasui.dev/) by David Haz, vendored as plain JavaScript in `workspace/canvasui/vendor/` and served at `/canvasui/`:
+
+| Component | Used for | Source |
+| --- | --- | --- |
+| Ripple (vanilla, WebGL 2) | a ring of aurora light from the press point when one of the page's controls is pressed | https://canvasui.dev/r/ripple-vanilla.json |
+| Glass (vanilla, WebGL 2) | a small clear lens that follows a mouse over the publication plate | https://canvasui.dev/r/glass-vanilla.json |
+
+- Fetched 2026-12-01 UTC with `curl` from the registry (`https://canvasui.dev/r/registry.json`); the shadcn CLI was not used. The registry has no version: the upstream repository, https://github.com/DavidHDev/canvas-ui, was at commit `51a0c077cff39e0588bc124efe53c02007d5fd3c` (package `canvasui` 0.1.0). `workspace/canvasui/vendor/README.md` has the file hashes.
+- The registry ships TypeScript. The files here are that source with the type annotations removed by Node's own `module.stripTypeScriptTypes`, and one local change: Ripple takes a `tint` for the light on its crests (upstream draws it white).
+- Licence: MIT + Commons Clause License Condition v1.0, © 2026 David Haz. It grants use, copying, modification and distribution "as part of an application, website, or product", and its restriction reads: “You may use this Software, including for any commercial purpose, so long as you do not sell, sublicense, or redistribute the components themselves - whether alone, in a bundle, or as a ported version.” Here they are part of this website only; they are not offered on their own. The full text is `workspace/canvasui/vendor/LICENSE.md` (it ships at `/canvasui/vendor/LICENSE.md`) and heads each component file, as the licence asks.
+- Both run in overlay mode only: a transparent canvas over the page, which never moves or changes the page's HTML. The `workspace/canvasui/adapter.js` wrapper loads them after the page, skips them under reduced motion, without WebGL 2 or when saving data, and removes them on any failure.
+
+The motion system around them (`workspace/motion/motion.js`: reveals, parallax, the orrery's crank, rolling labels, the aurora ring) is written for this site and uses no third-party code. So is the live sky behind the instrument pages (`workspace/skyfield/skyfield.js`, served at `/skyfield/`): a port of the homepage's own sky shader (`workspace/home/engine/sky/`), with no imports. None of these makes a request to another host; `tools/verify.mjs` checks every script and stylesheet an instrument page loads, and every module they import.
+
 ## Supabase
 
 Daily and HQ vendor [@supabase/supabase-js](https://github.com/supabase/supabase-js) 2.118.0 (MIT), its unmodified UMD build, in `workspace/daily/vendor/` with `SUPABASE-LICENSE.txt` and a SHA-256 `manifest.json` that `buildDaily` checks. It loads only when a Supabase project is configured.

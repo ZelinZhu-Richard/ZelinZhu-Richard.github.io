@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { pages, LOOKS } from '../site/pages.mjs';
+import { pages, LOOKS, MOTION_BOOT } from '../site/pages.mjs';
+import { TIMING } from '../workspace/motion/motion.js';
 import { orrery, skySides, pageScale, marginNote, noteFilter, notePlot, noteYears, noteOrbits } from '../site/ornament.mjs';
 
 const css = await readFile(new URL('../public/portfolio.css', import.meta.url), 'utf8');
@@ -53,6 +54,9 @@ export function backgrounds(t, theme) {
     list['margin: Milky Way at its strongest'] = over(c('--milkyway-core'), over(c('--milkyway'), c('--sky-bottom')));
     list['margin: aurora curtain at its strongest'] = over(c('--aurora'), over(c('--aurora-glow'), c('--sky-bottom')));
     list['margin: top right, hazes over the rays\' tops'] = hazes(over(c('--aurora-high'), c('--sky-mid')));
+    // The live sky (workspace/skyfield, html.sky-live): in the quiet zones it keeps under --sky-ceiling, and the
+    // night scrim lies over that. (Its own ceiling is a relative luminance of 0.018; --sky-ceiling is 0.033.)
+    list['live sky: its ceiling under the scrim'] = over(c('--scrim'), c('--sky-ceiling'));
   }
   if (theme === 'paper') list['paper + grid lines'] = over(c('--grid-fine'), over(c('--grid'), c('--paper')));
   return list;
@@ -235,7 +239,7 @@ test('the page scale is a real nav of the page sections, in order, evenly spread
 
 test('margin notes are hidden drawings with a plain caption, one per Research chapter, numbers from the data', () => {
   const research = pages().get('research/index.html');
-  const notes = [...research.matchAll(/<div class="margin-note" aria-hidden="true">([\s\S]*?)<\/div>\n<\/section>/g)].map(m => m[1].trim());
+  const notes = [...research.matchAll(/<div class="margin-note" aria-hidden="true" data-reveal="plot">([\s\S]*?)<\/div>\n<\/section>/g)].map(m => m[1].trim());
   assert.equal(notes.length, 4, 'one note per chapter, inside it');
   for (const note of notes) {
     assert.doesNotMatch(note, /<a |href=|<text|<image|<filter|amber|accent/);
@@ -246,13 +250,130 @@ test('margin notes are hidden drawings with a plain caption, one per Research ch
   for (const draw of [noteFilter, notePlot, () => noteYears([[2025, 2026]]), () => noteOrbits([3, 2])]) assert.equal(draw(), draw(), 'deterministic');
   assert.throws(() => noteYears([[2026, 2025]]), /Not a year span/);
   assert.match(marginNote('Fig. 9', 'A & B.', ''), /<span>Fig\. 9<\/span> A &amp; B\./);
+  // The drawing sits in the window motion.js opens from left to right (the caption stays outside it).
+  for (const note of notes) assert.match(note, /^<div class="note-plot"><div>\n<svg class="note-fig"[\s\S]*<\/div><\/div>\n<p class="note-cap">/);
 });
 
 test('the orrery is decoration: hidden from assistive technology, deterministic, one amber sun', () => {
   const svg = orrery(2);
   assert.equal(orrery(2), svg);
   assert.notEqual(orrery(3), svg, 'each section has its own variant');
-  assert.match(svg, /^<svg class="orrery" viewBox="-200 -200 400 400" width="400" height="400" aria-hidden="true" focusable="false">/);
+  assert.match(svg, /^<svg class="orrery" viewBox="-200 -200 400 400" width="400" height="400" aria-hidden="true" focusable="false" data-phase="\d+(?:\.\d+)?" data-reveal="orrery">/);
   assert.equal(svg.match(/class="o-sun"/g).length, 1);
-  assert.doesNotMatch(svg, /<text|<image|href=/, 'no text, images or links inside');
+  assert.doesNotMatch(svg, /<text|<image|href=|<animate|<script/, 'no text, images, links or SMIL inside');
+});
+
+test('the orrery has the parts the motion system turns, and its still drawing is where the motion starts', () => {
+  for (const variant of [0, 2, 5]) {
+    const svg = orrery(variant);
+    // The dial (turned by the scroll), the equator and the ecliptic (tilted by the pointer), the planet on its orbit.
+    for (const part of ['<g class="o-dial-g">', '<g class="o-eq">', '<g class="o-ecl">', 'class="o-planet"', 'class="o-ring o-sphere"']) assert.ok(svg.includes(part), `${variant}: ${part}`);
+    // data-phase is the planet's angle on the front half of its orbit; the still drawing puts it exactly there.
+    const phase = +svg.match(/data-phase="([\d.]+)"/)[1];
+    const [cx, cy] = svg.match(/class="o-planet" cx="(-?[\d.]+)" cy="(-?[\d.]+)"/).slice(1).map(Number);
+    const a = (phase * Math.PI) / 180;
+    assert.ok(Math.sin(a) >= 0, 'the planet starts in front');
+    assert.ok(Math.abs(Math.cos(a) * 150 - cx) < 0.06 && Math.abs(Math.sin(a) * 44 - cy) < 0.06, `${variant}: planet at ${cx},${cy} for phase ${phase}`);
+  }
+});
+
+// ---- Motion (site/DESIGN.md "Motion"; workspace/motion/motion.js) ----
+const MOTION = css.slice(css.indexOf('/* ---- Motion (site/DESIGN.md'), css.indexOf('/* Print: ink on white, no sky'));
+const MOTION_RULES = cssRules(MOTION);
+
+test('the live sky is darker than its ceiling under the scrim, and the ceiling is one the sky keeps to', () => {
+  // The sky's own ceiling (workspace/skyfield mountSkyfield's `ceiling`, 0.018) is under the one this test assumes.
+  assert.ok(luminance(colour(night['--sky-ceiling'])) >= 0.018, '--sky-ceiling is at least as bright as the sky allows itself');
+  assert.ok(colour(night['--scrim'])[3] <= 0.75, 'the scrim is a haze, not a panel');
+  // The scrims wait (at opacity 0) and fade in with the sky's first frame, when html.sky-live is set.
+  assert.match(css, /html\[data-look="instrument"\]:not\(\[data-theme="paper"\]\) body::after\{[^}]*opacity:0;[^}]*var\(--scrim\)/, 'the reading column has its scrim');
+  for (const part of [':is(.site-header,.site-footer)::before{', '.margin-note::before{']) assert.match(MOTION, new RegExp(`${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^}]*var\\(--scrim\\)`), `a scrim behind ${part}`);
+  assert.ok(MOTION.includes('html.sky-live[data-look="instrument"] :is(body::after,.site-header::before,.site-footer::before,.margin-note::before){opacity:1}'));
+  assert.match(MOTION, /html\.sky-live\[data-look="instrument"\] \.scale-track\{background:linear-gradient\(90deg,var\(--scrim\)/);
+});
+
+test('nothing is hidden without html.motion: every start state needs the class, a screen and motion welcome', () => {
+  // Start states: what is hidden, lowered, shifted or undrawn before a reveal (end states, hover and the current
+  // mark are left out: they name .is-in, a hover or focus, or aria-current).
+  const hiding = MOTION_RULES.filter(rule => rule.declarations.opacity === '0' || /translate|scale\(0|scaleX\(0/.test(rule.declarations.transform || ''))
+    .map(rule => ({ ...rule, selectors: rule.selectors.filter(sel => !/\.is-in |:hover|:focus-visible|\[aria-current\]|\.is-leaning/.test(sel)) }));
+  assert.ok(hiding.length >= 12, 'the reveals have start states');
+  for (const rule of hiding) {
+    for (const selector of rule.selectors) {
+      // Decoration that only exists while motion runs (the sky canvas before its first frame, the ring) may rest hidden.
+      if (/^\.(skyfield|m-ring|crank-fill|crank-wheel)$|\.m-ring$/.test(selector) || /^html\.motion \.m-ring$/.test(selector)) continue;
+      // With the live sky running, the static margin stars give way to it; its scrims wait, unseen, until then.
+      if (selector === 'html.sky-live .sky-sides' || /var\(--scrim\)/.test(rule.declarations.background || '')) continue;
+      if (/^\.plate-marks i$|^\.page-scale|^html\[data-look="instrument"\] :is\(\.footer-index a,\.stack-link a\)::after$/.test(selector)) continue;
+      assert.match(selector, /^html\.motion /, `${selector} hides something only under html.motion`);
+      assert.match(selector, /:not\(\.is-(in|armed)\)/, `${selector} lets go once revealed`);
+      assert.match(rule.media, /screen/, `${selector}: never in print`);
+      assert.match(rule.media, /prefers-reduced-motion:no-preference/, `${selector}: only where motion is welcome`);
+    }
+  }
+  // The crank and the ring are display:none unless motion runs; under reduced motion portfolio.css stops everything.
+  assert.equal(resolve(['.crank,.m-ring', '.crank'], 'display', 1440), 'none');
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\s*html\{scroll-behavior:auto\}\s*\*,\*::before,\*::after\{animation:none!important;transition:none!important\}/);
+});
+
+test('motion moves transform and opacity only, with the timings motion.js plans with', () => {
+  for (const rule of MOTION_RULES) {
+    const transition = rule.declarations.transition;
+    if (!transition || !rule.selectors.some(s => s.includes('html.motion') || s.includes('.roll') || s.includes('.has-roll'))) continue;
+    for (const part of transition.split(/,(?![^(]*\))/)) assert.match(part.trim(), /^(transform|opacity) /, `${rule.selectors[0]}: ${part}`);
+  }
+  for (const [, name, body] of css.matchAll(/@keyframes (m-[\w-]+)\{((?:[^{}]*\{[^}]*\})*)\}/g)) {
+    for (const [, props] of body.matchAll(/\{([^}]*)\}/g)) for (const decl of props.split(';').filter(Boolean)) assert.match(decl, /^(transform|transform-origin|opacity):/, `${name}: ${decl}`);
+  }
+  const ms = name => parseInt(resolve(['html[data-look="instrument"]'], name, 1440), 10);
+  const mirror = { '--m-rise': 'rise', '--m-lines': 'lines', '--m-line-step': 'lineStep', '--m-items': 'items', '--m-item-step': 'itemStep', '--m-rule': 'rule', '--m-marks': 'marks', '--m-plot': 'plot', '--m-odo': 'odo', '--m-odo-step': 'odoStep', '--m-dash': 'dash', '--m-orrery-step': 'orreryStep' };
+  for (const [property, key] of Object.entries(mirror)) assert.equal(ms(property), TIMING[key], `${property} is TIMING.${key}`);
+});
+
+test('without JavaScript the Research page is all there: no class, nothing hidden in the markup, a guard in the head', async () => {
+  const research = pages().get('research/index.html');
+  assert.match(research, /^<!doctype html>\n<html lang="en" data-look="instrument">\n/, 'html.motion is never in the markup');
+  // (Copy buttons ship hidden and portfolio.js shows them where the clipboard works: they need JavaScript to do anything.)
+  const shown = research.slice(research.indexOf('<body')).replace(/<button type="button" class="copy-button"[^>]*>/g, '');
+  assert.doesNotMatch(shown, /<[^>]*\shidden(?:[\s>=])|<[^>]*style="[^"]*(?:opacity|visibility|display:\s*none)/, 'nothing hidden by markup');
+  for (const text of ['Research</h1>', 'Deep learning on brain imaging data', 'UNC PRIMES', 'All projects', 'Research Stack']) assert.ok(research.includes(text), text);
+  // The head's boot line: adds the class only where motion is welcome, and takes it away again if motion.js has not
+  // started in two seconds. Run it against a stand-in document.
+  const { runInNewContext } = await import('node:vm');
+  const boot = MOTION_BOOT.replace(/^<script>|<\/script>$/g, '');
+  const run = ({ welcome, ready }) => {
+    const classes = new Set();
+    const timers = [];
+    const documentElement = { classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) } };
+    runInNewContext(boot, { document: { documentElement }, matchMedia: () => ({ matches: welcome }), setTimeout: (fn, ms) => timers.push([fn, ms]) });
+    const before = classes.has('motion');
+    if (ready) classes.add('motion-ready');
+    for (const [fn, ms] of timers) { assert.equal(ms, 2000); fn(); }
+    return { before, after: classes.has('motion') };
+  };
+  assert.deepEqual(run({ welcome: false, ready: false }), { before: false, after: false }, 'reduced motion: never');
+  assert.deepEqual(run({ welcome: true, ready: true }), { before: true, after: true }, 'motion.js started: kept');
+  assert.deepEqual(run({ welcome: true, ready: false }), { before: true, after: false }, 'motion.js missing: the page shows itself');
+  assert.ok(research.indexOf(MOTION_BOOT) < research.indexOf('<body'), 'before the first paint');
+  assert.match(research, /<script type="module" src="\/motion\/motion\.js"><\/script>/);
+  // Only instrument pages get any of it.
+  for (const [file, html] of pages()) if (!/data-look="instrument"/.test(html)) assert.ok(!html.includes('/motion/motion.js') && !html.includes('class="skyfield"') && !html.includes('class="crank"'), file);
+});
+
+test('the reveal hooks are on the Research page in reading order, and the rules are elements that draw', () => {
+  const research = pages().get('research/index.html');
+  const body = research.slice(research.indexOf('<body'));
+  const kinds = [...body.matchAll(/data-reveal="([\w-]+)"/g)].map(m => m[1]);
+  assert.deepEqual(kinds.slice(0, 8), ['header', 'eyebrow', 'lines', 'lines', 'rise', 'orrery', 'rule', 'items'], 'the first screen: header, title, lede, readout');
+  assert.ok(kinds.includes('plate') && kinds.includes('plot') && kinds.filter(k => k === 'rule').length === 5, 'the plate, the margin figures, the readout and chapter rules');
+  assert.equal((body.match(/<span class="dial" data-count>03\.\d<\/span>/g) || []).length, 4, 'each chapter dial rolls');
+  assert.equal((body.match(/<span class="plate-marks" aria-hidden="true"><i><\/i><i><\/i><i><\/i><i><\/i><\/span>/g) || []).length, 1, 'four registration marks');
+  // The rules that used to be backgrounds are elements now; the stones' "next" strip keeps its background rule.
+  for (const selector of ['.chapter', '.readout']) assert.doesNotMatch(resolve([selector], 'background', 1440) || '', /rule/, selector);
+  assert.equal(resolve(['html[data-look="instrument"] .site-header'], 'background', 1440), 'none');
+  assert.match(body, /<span class="rule rule--up" aria-hidden="true"><span><\/span><\/span>\n<\/header>/);
+  // Parallax never closes a gap: the title drifts less than the space between it and the lede, at every width.
+  const drift = +body.match(/<h1 [^>]*data-parallax-top="(\d+)"/)[1];
+  for (const width of WIDTHS) assert.ok(drift < px(resolve(['html[data-look="instrument"] h1'], 'margin-bottom', width), width), `${width}px`);
+  assert.equal(resolve(['[data-parallax-top="14"]'], '--parallax', 1440), String(drift));
 });

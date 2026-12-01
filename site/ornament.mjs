@@ -26,19 +26,26 @@ function dialTicks(radius) {
 // An ellipse seen edge-on: the back (upper) half dashed, the front (lower) half solid.
 const ring = (rx, ry, cls) => `<path class="${cls} o-back" d="M${-rx} 0A${rx} ${ry} 0 0 1 ${rx} 0"/><path class="${cls}" d="M${-rx} 0A${rx} ${ry} 0 0 0 ${rx} 0"/>`;
 
-/** variant: a section's index (0 to 6); it turns the figure and moves the planet, so each section has its own. */
+/**
+ * variant: a section's index (0 to 6); it turns the figure and moves the planet, so each section has its own.
+ * The moving parts are groups workspace/motion/motion.js turns (the page is the orrery's crank): the dial
+ * (.o-dial-g) with the scroll, the planet along the ecliptic, and the ecliptic (.o-ecl) and the equator (.o-eq)
+ * a few degrees towards the pointer. Without that script, or under reduced motion, this drawing is the orrery.
+ * data-phase is the planet's angle on its orbit, in degrees, so the script starts from where this drawing is.
+ */
 export function orrery(variant = 0) {
   const turn = -8 + variant * 7;
   const phase = (40 + variant * 47) % 360;
   const p = phase * Math.PI / 180;
   // The planet rides the front half of the ecliptic when it can be seen there.
   const planet = [r1(Math.cos(p) * 150), r1(Math.abs(Math.sin(p)) * 44)];
-  return `<svg class="orrery" viewBox="-200 -200 400 400" width="400" height="400" aria-hidden="true" focusable="false">
+  const front = Math.sin(p) >= 0 ? phase : 360 - phase;
+  return `<svg class="orrery" viewBox="-200 -200 400 400" width="400" height="400" aria-hidden="true" focusable="false" data-phase="${front}" data-reveal="orrery">
 <g transform="rotate(${turn})">
-<circle class="o-dial" r="190"/><path class="o-tick" d="${dialTicks(190)}"/>
-<circle class="o-ring" r="150"/>
-${ring(150, 34, 'o-ring')}
-<g transform="rotate(${-TILT})">${ring(150, 44, 'o-tilt')}<path class="o-tilt o-axis" d="M0 -172V172"/><circle class="o-planet" cx="${planet[0]}" cy="${planet[1]}" r="4"/></g>
+<g class="o-dial-g"><circle class="o-dial" r="190"/><path class="o-tick" d="${dialTicks(190)}"/></g>
+<circle class="o-ring o-sphere" r="150"/>
+<g class="o-eq">${ring(150, 34, 'o-ring')}</g>
+<g transform="rotate(${-TILT})"><g class="o-ecl">${ring(150, 44, 'o-tilt')}<path class="o-tilt o-axis" d="M0 -172V172"/><circle class="o-planet" cx="${planet[0]}" cy="${planet[1]}" r="4"/></g></g>
 <circle class="o-halo" r="12"/><circle class="o-sun" r="5"/>
 </g>
 </svg>`;
@@ -177,9 +184,15 @@ export function pageScale(sections, label = 'Page scale') {
 // beside the section it illustrates, is hidden from assistive technology and holds no links. Figures use
 // the classes styled under .note-fig in portfolio.css: lines in --line-strong, n-dim (--line), n-mid
 // (--faint, dimmed), n-violet (the one highlight), n-ink and n-fill (dots and a shaded cell). No amber.
-/** label: "Fig. 1"; caption: one plain sentence; figure: markup from a note figure below. */
-export const marginNote = (label, caption, figure) => `<div class="margin-note" aria-hidden="true">
+/**
+ * label: "Fig. 1"; caption: one plain sentence; figure: markup from a note figure below.
+ * The figure sits in a window (.note-plot) that workspace/motion/motion.js opens from left to right as the note
+ * comes into view, so the drawing is plotted rather than faded in. Without that script it is simply there.
+ */
+export const marginNote = (label, caption, figure) => `<div class="margin-note" aria-hidden="true" data-reveal="plot">
+<div class="note-plot"><div>
 ${figure}
+</div></div>
 <p class="note-cap"><span>${escape(label)}</span> ${escape(caption)}</p>
 </div>`;
 const figure = (height, body) => `<svg class="note-fig" viewBox="0 0 200 ${height}" width="200" height="${height}" focusable="false">\n${body}\n</svg>`;

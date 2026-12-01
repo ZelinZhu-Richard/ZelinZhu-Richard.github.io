@@ -1,5 +1,6 @@
 import { LINKS, ABOUT, EXPERIENCE, PROJECTS, PUBLICATIONS, RESEARCH, SKILLS } from './content.mjs';
 import { orrery, skySides, pageScale, marginNote, noteFilter, notePlot, noteYears, noteOrbits } from './ornament.mjs';
+import { SKYFIELD_PRESET_NAMES } from '../workspace/skyfield/skyfield.js';
 import { skillsPage } from '../workspace/skills/page.mjs';
 import { videoPage } from '../workspace/video/page.mjs';
 import { blogIndex, blogPost, checkPosts, postPath } from '../workspace/blog/page.mjs';
@@ -37,15 +38,31 @@ ${footColumn('foot-elsewhere', 'Elsewhere', indexGroup('Elsewhere').filter(item 
 // trial font (so there is no font to preload), the sky panels for its wide margins (skySides(), hidden by
 // CSS below 1100px), and no ASCII sharks (data-ambient-background="off" is the shark runtime's own opt-out;
 // the build still adds the canvas, which tools/verify.mjs requires on every page).
+// motion: the motion system (workspace/motion, site/DESIGN.md "Motion"): the head's boot line, the module, the
+// graduated rules as elements (so they can be drawn), the crank at the top of the window and the live sky's canvas.
 export const LOOKS = {
-  instrument: { theme: '#0e0d1f', ambient: 'off', sky: true },
+  instrument: { theme: '#0e0d1f', ambient: 'off', sky: true, motion: true },
 };
 const LEGACY_LOOK = { theme: '#100f15', font: '/_nuxt/TTNeorisTrialRegular.CykOY4gR.ttf', fontType: 'font/ttf' };
+// Runs before the first paint, in the head: html.motion turns on the reveals' start states (portfolio.css hides
+// nothing without it). Only where motion is welcome. If motion.js has not started within two seconds (slow or
+// blocked), the class goes again, so a page is never left waiting on a script to be readable.
+export const MOTION_BOOT = `<script>(function(h){try{if(!matchMedia('(prefers-reduced-motion: no-preference)').matches)return;h.classList.add('motion');setTimeout(function(){if(!h.classList.contains('motion-ready'))h.classList.remove('motion')},2000)}catch(e){}})(document.documentElement)</script>`;
+// A graduated rule as an element: a window (the span) over the scale (its child), so it can be drawn from left
+// to right with transforms only. side: 'up' stands on the bottom edge (the header), 'down' hangs from the top,
+// 'line' is a plain hairline at the top (a ledger row's).
+const rule = (side, reveal = 'rule') => `<span class="rule rule--${side}" aria-hidden="true"${reveal ? ` data-reveal="${reveal}"` : ''}><span></span></span>`;
 // head: extra tags for one page (structured data). type: the Open Graph type ("article" for a blog post).
+// skyPreset: the live sky's preset for this page (one of workspace/skyfield's SKYFIELD_PRESET_NAMES), on looks with
+// a sky. Each preset carries its own seed; the generic 'page' preset has the homepage's (7), so a page on it
+// continues the homepage's sky. The canvas may carry data-seed to override it; no page does.
 // The 404 page is served at whatever address was missing, so it names no canonical address of its own.
-const frame = (path, title, description, body, { image = '/richard.jpg', stylesheet, script, bodyClass, robots, referrer, head = '', type = 'website', look } = {}) => {
+const frame = (path, title, description, body, { image = '/richard.jpg', stylesheet, script, bodyClass, robots, referrer, head = '', type = 'website', look, skyPreset = 'page' } = {}) => {
   if (look && !LOOKS[look]) throw new Error(`Unknown page look: ${look}`);
+  // An unknown preset would make the sky refuse to mount in the browser; fail the build instead.
+  if (look && LOOKS[look].sky && !SKYFIELD_PRESET_NAMES.includes(skyPreset)) throw new Error(`Unknown sky preset for ${path}: ${skyPreset} (${SKYFIELD_PRESET_NAMES.join(', ')})`);
   const style = LOOKS[look] || LEGACY_LOOK;
+  const motion = Boolean(style.motion);
   return `<!doctype html>
 <html lang="en"${look ? ` data-look="${escape(look)}"` : ''}>
 <head>
@@ -66,18 +83,18 @@ ${path === '/404.html' ? '' : `<meta property="og:url" content="https://zelinzhu
 ${style.font ? `<link rel="preload" href="${style.font}" as="font" type="${style.fontType}" crossorigin>\n` : ''}<link rel="stylesheet" href="/portfolio.css">
 ${[].concat(stylesheet || []).map(href => `<link rel="stylesheet" href="${escape(href)}">`).join('\n')}
 <script src="/portfolio.js" defer></script>
-<noscript><style>@media(max-width:899px){.site-header{flex-wrap:wrap}.site-header nav{display:flex!important;position:static!important;flex-direction:row!important;flex-wrap:wrap;width:100%!important;padding:12px 0 0!important;border:0!important;background:none!important;box-shadow:none!important}.menu-button{display:none!important}}</style></noscript>
+${motion ? `${MOTION_BOOT}\n<script type="module" src="/motion/motion.js"></script>\n` : ''}<noscript><style>@media(max-width:899px){.site-header{flex-wrap:wrap}.site-header nav{display:flex!important;position:static!important;flex-direction:row!important;flex-wrap:wrap;width:100%!important;padding:12px 0 0!important;border:0!important;background:none!important;box-shadow:none!important}.menu-button{display:none!important}}</style></noscript>
 ${[].concat(script || []).map(src => `<script type="module" src="${escape(src)}"></script>\n`).join('')}${head}</head>
 <body${bodyClass ? ` class="${escape(bodyClass)}"` : ''}${style.ambient ? ` data-ambient-background="${style.ambient}"` : ''}>
-${style.sky ? `${skySides()}\n` : ''}<a class="skip-link" href="#main">Skip to content</a>
-<header class="site-header">
+${style.sky ? `<canvas class="skyfield" aria-hidden="true" data-preset="${escape(skyPreset)}"></canvas>\n${skySides()}\n` : ''}${motion ? '<div class="crank" aria-hidden="true"><span class="crank-scale"></span><span class="crank-fill"></span><span class="crank-wheel"></span></div>\n' : ''}<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"${motion ? ' data-reveal="header"' : ''}>
 <a class="wordmark" href="/" aria-label="Richard Zhu — Home">Richard Zhu</a>
 <button class="menu-button" type="button" aria-expanded="false" aria-controls="navigation">Menu</button>
-${stoneNav(path)}
+${stoneNav(path)}${motion ? `\n${rule('up', '')}` : ''}
 </header>
 <main id="main">${body}</main>
-<footer class="site-footer">
-<p>Questions, or want to build something? <a href="mailto:${escape(LINKS.email)}">Email me</a>.</p>
+<footer class="site-footer"${motion ? ' data-reveal="footer"' : ''}>${motion ? `\n${rule('down', '')}` : ''}
+<p${motion ? ' data-parallax="12"' : ''}>Questions, or want to build something? <a href="mailto:${escape(LINKS.email)}">Email me</a>.</p>
 ${footIndex()}
 <div class="footer-bottom">
 <span>Richard Zhu · High school senior · CS and economics · © 2026</span>
@@ -127,8 +144,11 @@ const RESEARCH_PART = PARTS.findIndex(p => p.id === 'research');
 // "03.2": the site section's number, then the chapter's, like a paper's numbering.
 const chapterNo = n => `${two(RESEARCH_PART + 1)}.${n}`;
 // note: a drawn margin note (site/ornament.mjs marginNote()), shown beside the chapter on wide screens.
+// data-reveal marks what workspace/motion/motion.js reveals as it comes into view (site/DESIGN.md, "Motion"):
+// the rule draws, the dial's digits roll (data-count), the heading rises out of its mask; the body's parts below.
 const chapter = (n, id, title, body, note = '') => `<section id="${id}" class="chapter" aria-labelledby="${id}-title">
-<header class="chapter-rail"><h2 id="${id}-title"><span class="dial">${chapterNo(n)}</span> ${title}</h2></header>
+${rule('down')}
+<header class="chapter-rail"><h2 id="${id}-title" data-reveal="lines"><span class="dial" data-count>${chapterNo(n)}</span> ${title}</h2></header>
 <div class="chapter-body">
 ${body}
 </div>${note ? `\n${note}` : ''}
@@ -145,16 +165,18 @@ const titleParts = title => {
   return at < 0 ? [title, ''] : [title.slice(0, at + 1), title.slice(at + 2)];
 };
 const roleEntry = x => `<li class="role">
-<p class="role-when">${escape(x.when)}</p>
-<h3>${escape(x.org)}</h3>
-<p class="role-title">${escape(x.title)}</p>
-<p class="role-desc">${escape(x.desc)}</p>
+<p class="role-when" data-reveal="rise">${escape(x.when)}</p>
+<h3 data-reveal="lines">${escape(x.org)}</h3>
+<p class="role-title" data-reveal="rise">${escape(x.title)}</p>
+<p class="role-desc" data-reveal="lines">${escape(x.desc)}</p>
 <ul class="keywords" aria-label="Keywords">${x.tags.map(t => `<li>${escape(t)}</li>`).join('')}</ul>
 </li>`;
+// The plate's registration marks are four elements, so they can slide in and lock one by one.
 const plate = p => {
   const [main, sub] = titleParts(p.title);
   const host = new URL(p.href).hostname.replace(/^www\./, '');
-  return `<li class="plate">
+  return `<li class="plate" data-reveal="plate">
+<span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
 <p class="plate-kind">${escape(p.kind)}</p>
 <h3 class="plate-title">${escape(main)}${sub ? ` <span class="plate-subtitle">${escape(sub)}</span>` : ''}</h3>
 <dl class="spec">
@@ -168,6 +190,7 @@ const plate = p => {
 const ledgerRow = ([id, what]) => {
   const p = projectById(id);
   return `<li>
+${rule('line', '')}
 <p class="ledger-method">${escape(what)}</p>
 <h3 class="ledger-name"><a href="/projects/#${escape(p.id)}">${escape(p.name)} <span aria-hidden="true">→</span></a></h3>
 <p class="ledger-year">${escape(p.year)}</p>
@@ -203,22 +226,23 @@ function researchPage() {
   return `${pageScale(readout.map(([id, name], i) => ({ id, n: chapterNo(i + 1), name })))}
 <section class="opening" aria-labelledby="research-title">
 <div class="opening-text">
-<p class="eyebrow">${place('research', 'Machine learning')}</p>
-<h1 id="research-title">Research</h1>
-<p class="lede">Deep learning on brain imaging data at UNC PRIMES, a workshop poster on agents for quantitative research, and the projects where I test the ideas.</p>
-<p class="interests"><span>Interests</span> ${RESEARCH.interests.map(escape).join(' · ')}</p>
+<p class="eyebrow" data-reveal="eyebrow">${place('research', 'Machine learning')}</p>
+<h1 id="research-title" data-reveal="lines" data-parallax-top="14">Research</h1>
+<p class="lede" data-reveal="lines">Deep learning on brain imaging data at UNC PRIMES, a workshop poster on agents for quantitative research, and the projects where I test the ideas.</p>
+<p class="interests" data-reveal="rise"><span>Interests</span> ${RESEARCH.interests.map(escape).join(' · ')}</p>
 </div>
 ${orrery(RESEARCH_PART)}
 </section>
 <nav class="readout" aria-label="On this page">
-<ol>${readout.map(([id, name, value, note], i) => `<li><a href="#${id}"><span class="dial">${chapterNo(i + 1)} · ${escape(name)}</span><span class="readout-value">${escape(value)}</span>${note ? `<span class="readout-note">${escape(note)}</span>` : ''}</a></li>`).join('')}</ol>
+${rule('down')}
+<ol data-reveal="items">${readout.map(([id, name, value, note], i) => `<li><a href="#${id}"><span class="dial">${chapterNo(i + 1)} · ${escape(name)}</span><span class="readout-value">${escape(value)}</span>${note ? `<span class="readout-note">${escape(note)}</span>` : ''}</a></li>`).join('')}</ol>
 </nav>
 ${chapter(1, 'experience', 'Experience', `<ol class="roles">${roles.map(roleEntry).join('')}</ol>`, notes.experience)}
 ${chapter(2, 'publications', paperTitle, `<ol class="plates">${PUBLICATIONS.map(plate).join('')}</ol>`, notes.publications)}
-${chapter(3, 'methods', 'Where the methods show up', `<ul class="ledger">${METHODS.map(ledgerRow).join('')}</ul>
-<p class="chapter-more">${link('/projects/', 'All projects')}${link('/work/', 'All work')}</p>`, notes.methods)}
-${chapter(4, 'tools', 'Tools', `<dl class="spec spec--tools">${tools.map(b => `<div><dt>${escape(b.label)}</dt><dd>${b.items.map(escape).join(', ')}</dd></div>`).join('')}</dl>
-<p class="stack-link"><a href="/github/stars/research/">Research Stack <span aria-hidden="true">→</span></a> The research tools I keep, in folders by workflow and field.</p>`, notes.tools)}`;
+${chapter(3, 'methods', 'Where the methods show up', `<ul class="ledger" data-reveal="items">${METHODS.map(ledgerRow).join('')}</ul>
+<p class="chapter-more" data-reveal="rise">${link('/projects/', 'All projects')}${link('/work/', 'All work')}</p>`, notes.methods)}
+${chapter(4, 'tools', 'Tools', `<dl class="spec spec--tools" data-reveal="items">${tools.map(b => `<div><dt>${escape(b.label)}</dt><dd>${b.items.map(escape).join(', ')}</dd></div>`).join('')}</dl>
+<p class="stack-link" data-reveal="rise"><a href="/github/stars/research/">Research Stack <span aria-hidden="true">→</span></a> The research tools I keep, in folders by workflow and field.</p>`, notes.tools)}`;
 }
 // Structured data for search engines. "<" is escaped so the JSON can never close its own script tag.
 const jsonLd = data => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>\n`;
@@ -389,7 +413,7 @@ ${item(PROJECTS.find(p => p.id === 'neon-rain'), 1)}
     ['projects/index.html',frame('/projects/','Projects','Projects by Richard Zhu: Nexus Tensor Alpha, a quant research system; EqualVoice, an accent-bias benchmark for speech recognition; and Apex Analysis, an open-source stock analysis app.',projects,{ stylesheet: '/work/style.css' })],
     ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',fun,{ stylesheet: '/work/style.css' })],
     ['about/index.html',frame('/about/','About','About Richard Zhu, a high school senior working on computer science, economics and machine learning research.',about,{ stylesheet: ['/portrait/portrait.css', BUBBLES.stylesheet], script: ['/portrait/about.js', BUBBLES.script], head: jsonLd(PERSON) })],
-    ['research/index.html',frame('/research/','Research','Richard Zhu’s machine learning research at UNC PRIMES, his NeurIPS 2026 Agenthon workshop poster, and related projects.',research,{ look: 'instrument' })],
+    ['research/index.html',frame('/research/','Research','Richard Zhu’s machine learning research at UNC PRIMES, his NeurIPS 2026 Agenthon workshop poster, and related projects.',research,{ look: 'instrument', skyPreset: 'research' })],
     ['404.html',frame('/404.html','Page not found','This page could not be found.',lost,{ script: '/palette/notfound.js' })],
   ]);
 }
