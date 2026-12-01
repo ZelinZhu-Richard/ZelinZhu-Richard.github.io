@@ -1,5 +1,6 @@
 // The drawn parts of the "instrument" look (site/DESIGN.md), all inline SVG or plain markup:
-// - orrery(): the engraved orrery at the top of a page. A graduated dial ring, the sphere's meridian, an
+// - orrery(): the engraved orrery that marks a page's readout (the opening belongs to the page's illustration). A
+//   graduated dial ring, the sphere's meridian, an
 //   equator, the ecliptic tilted by 23.4 degrees (the Earth's axial tilt) with its axis, a planet on it and
 //   an amber sun. Back halves of the rings are dashed, as hidden lines are in a technical drawing.
 // - skySides(): the sky in the wide margins: stars, a Milky Way band on the left, an aurora curtain on the right.
@@ -170,8 +171,10 @@ ${skySide('right', 23)}
  */
 export function pageScale(sections, label = 'Page scale') {
   const even = i => Math.round(((i + 1) / (sections.length + 1)) * 1e4) / 1e4;
+  // .scale-scrim: the night scrim behind the scale while the live sky runs, feathered on every side (no box).
   return `<nav class="page-scale" aria-label="${escape(label)}">
 <div class="scale-track">
+<span class="scale-scrim" aria-hidden="true"></span>
 <p class="scale-numerals" aria-hidden="true">${[0, 25, 50, 75, 100].map(v => `<span style="--at:${v / 100}">${v}</span>`).join('')}</p>
 <span class="scale-cursor" aria-hidden="true"></span>
 <ol>${sections.map((s, i) => `<li style="--at:${even(i)}"><a href="#${escape(s.id)}"><span class="scale-n">${escape(s.n)}</span> <span class="scale-name">${escape(s.name)}</span></a></li>`).join('')}</ol>

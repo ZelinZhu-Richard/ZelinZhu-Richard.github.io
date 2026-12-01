@@ -1,6 +1,6 @@
 // The page's loader (workspace/motion/motion.js mountSky) and the live sky (workspace/skyfield) agree: the real
 // loader mounts the real sky module, in Node, with a stub WebGL 2 context and browser clock (no browser). It checks
-// the names and argument shapes the loader uses, that the reading column and the boxes arrive in the sky as CSS px
+// the names and argument shapes the loader uses, that the reading column (a box, <main> cut to the window) and the boxes arrive in the sky as CSS px
 // of the window (a full-height column, boxes, y down), the order and limit of the zones, the scrim's class on the
 // first frame, mounting once, and that every way of failing leaves the CSS sky: the canvas removed, the sky released.
 import { test } from 'node:test';
@@ -63,10 +63,11 @@ function page({ webgl = true, preset = 'research', theme, saveData = false } = {
   const notes = [box(1220, 300, 200, 180), box(1220, 1400, 200, 180, false)]; // the second hidden (narrower screens)
   const classes = new Set();
   const root = { dataset: theme ? { theme } : {}, classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) } };
+  // A page without an opening or a footer scene: the column runs from <main>'s top, and the whole footer is a box.
   const document = {
     documentElement: root,
-    querySelector: s => ({ main, '.page-scale .scale-track': track })[s] || null,
-    querySelectorAll: s => ({ '.site-header,.site-footer': [header, footer], '.margin-note': notes })[s] || [],
+    querySelector: s => ({ main, '.page-scale .scale-track': track, '.site-header': header, '.site-footer': footer })[s] || null,
+    querySelectorAll: s => ({ '.margin-note': notes })[s] || [],
   };
   const win = { document, navigator: { connection: { saveData } }, WebGL2RenderingContext: function () {} };
   const tickers = new Set();
@@ -83,7 +84,6 @@ function page({ webgl = true, preset = 'research', theme, saveData = false } = {
   const tick = () => { for (const t of [...tickers]) t(1 / 60); };
   return { win, canvas, ctx, view, tick, tickers, classes, zones };
 }
-const col = (l, r, s) => [l * s, -1e5, r * s, 1e5];
 const box = (l, t, r, b, s, h = 900) => [l * s, (h - b) * s, r * s, (h - t) * s];
 const NONE = [0, 0, -1, -1];
 
@@ -105,8 +105,9 @@ test('the loader mounts the sky with its options and feeds it scroll, pointer an
     assert.deepEqual(sent.map(([name]) => name), ['setScroll', 'setPointer', 'setQuietZones']);
     assert.deepEqual(sent[0][1], [0], 'the top of the page');
     assert.deepEqual(sent[1][1], [0.5, -0.5], 'the pointer, -1 to 1 from the centre, y down');
-    // The column first, then the page scale, the header (the footer and the hidden note are not on screen), a note.
-    assert.deepEqual(sent[2][1][0], [{ x: 249, width: 942 }, { x: 40, y: 120, width: 120, height: 600 }, { x: 36, y: 0, width: 1368, height: 64 }, { x: 1220, y: 300, width: 200, height: 180 }]);
+    // The column first (a box: <main> from its top to its end, cut to the window), then the page scale, the header (the
+    // footer and the hidden note are not on screen), a note.
+    assert.deepEqual(sent[2][1][0], [{ x: 249, y: 300, width: 942, height: 600 }, { x: 40, y: 120, width: 120, height: 600 }, { x: 36, y: 0, width: 1368, height: 64 }, { x: 1220, y: 300, width: 200, height: 180 }]);
     // Until the first frame the CSS sky shows: the canvas is transparent and the scrims and margin stars stay as they are.
     assert.equal(p.canvas.style.opacity, '0');
     assert.ok(!p.classes.has('sky-live'));
@@ -117,16 +118,17 @@ test('the loader mounts the sky with its options and feeds it scroll, pointer an
     assert.equal(p.canvas.style.opacity, '1', 'the sky fades itself in');
     await wait(80);
     const s = sky.stats().scale;
-    // In the sky: buffer px, y up. The column spans the whole height; the boxes are where they are in the window.
+    // In the sky: buffer px, y up. Every zone is a box where it is in the window.
     const last = p.zones.at(-1);
-    const expected = [col(249, 1191, s), box(40, 120, 160, 720, s), box(36, 0, 1404, 64, s), box(1220, 300, 1420, 480, s), NONE, NONE].flat();
+    const expected = [box(249, 300, 1191, 900, s), box(40, 120, 160, 720, s), box(36, 0, 1404, 64, s), box(1220, 300, 1420, 480, s), NONE, NONE].flat();
     last.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < 1e-6, `zone value ${i}: ${v} vs ${expected[i]}`));
-    // At the bottom of the page: the header has gone above the window and the footer has come in, cut to the window.
+    // At the bottom of the page: the header has gone above the window, the column ends with <main> (so nothing below it
+    // is dimmed), and the footer has come in, cut to the window.
     p.view.y = 2700;
     sent.length = 0;
     p.tick();
     assert.deepEqual(sent[0][1], [1]);
-    assert.deepEqual(sent[2][1][0], [{ x: 249, width: 942 }, { x: 40, y: 120, width: 120, height: 600 }, { x: 36, y: 700, width: 1368, height: 200 }]);
+    assert.deepEqual(sent[2][1][0], [{ x: 249, y: 0, width: 942, height: 600 }, { x: 40, y: 120, width: 120, height: 600 }, { x: 36, y: 700, width: 1368, height: 200 }]);
     // Nothing changed: the zones are not sent again.
     sent.length = 0;
     p.tick();

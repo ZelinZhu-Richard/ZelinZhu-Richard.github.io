@@ -1,0 +1,14 @@
+{
+  "_comment": "Shared by paint_plates.py (Pillow) and render_hero.py (Blender). Millimetres, plate-local: origin at the plate centre, x right, y up (towards the plate's header).",
+  "plate_mm": [180.0, 130.0],
+  "plate_thickness_mm": 2.2,
+  "plates": 6,
+  "margin_mm": { "left": 10.0, "right": 10.0, "top": 17.0, "bottom": 9.0 },
+  "grid": { "cols": 4, "rows": 3, "gap_x_mm": 5.0, "gap_y_mm": 5.0, "caption_mm": 4.2 },
+  "lens_cell": [1, 1],
+  "lens_offset_mm": [0.6, -0.4],
+  "ring_mm": { "inner": 36.0, "outer": 44.6, "height": 5.4 },
+  "magnification": 1.85,
+  "handle_deg": 24.0,
+  "texture_px": { "top": 4096, "under": 2048 }
+}

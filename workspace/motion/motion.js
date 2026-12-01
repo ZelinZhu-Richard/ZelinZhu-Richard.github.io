@@ -32,6 +32,9 @@ export const TIMING = {
   arriveCap: 240,
   dash: 80,       // the eyebrow's dash starts after its text
   orreryStep: 40, // between the orrery's parts as it assembles
+  art: 600,       // the hero illustration coming in (after its image is decoded, at most artWait later)
+  artWait: 1200,
+  scene: 900,     // the footer scene's view rising into its band
 };
 // What each kind of reveal takes from its start to its last movement, in ms (n: lines or items in it).
 export function revealLength(kind, n = 1) {
@@ -46,6 +49,8 @@ export function revealLength(kind, n = 1) {
     case 'header': return Math.max(t.rule, 8 * 35 + t.items); // the rule, and the last of the menu
     case 'footer': return Math.max(t.rule, 4 * 90 + t.rise);
     case 'eyebrow': return t.dash + t.rule; // its dash draws after the text
+    case 'art': return t.art;
+    case 'scene': return Math.max(t.scene, 240 + t.rise); // the view, then the invitation
     default: return t.rise;
   }
 }
@@ -85,6 +90,125 @@ export const parallaxTop = (scrollY, viewportHeight, amount) => amount * clamp(s
 // one met lower plays its reveal, which then must finish before it reaches the middle.
 export const revealMode = (top, viewportHeight) => (top < viewportHeight * 0.5 ? 'instant' : 'animate');
 export const passedMiddle = (top, viewportHeight) => top < viewportHeight * 0.5;
+// A block the window jumped past (scrollTo, an anchor far down, a reload) never intersected the window, so it was
+// never revealed: once it lies wholly above the window it is shown at once. bottom: in the document, scrollY: px.
+export const jumpedPast = (bottom, scrollY) => bottom <= scrollY;
+
+// ---- Lead paragraphs filled in as they are read (data-fill) ----
+// Each word goes from the faint colour (0) to ink (1) as its line's middle crosses from 70% to 40% of the window's
+// height, the words of a line one after another (each over `word` of the line's travel), in steps of `step`.
+export const FILL = { from: 0.7, to: 0.4, word: 0.35, step: 0.04 };
+// A line's progress, 0 to 1: middle is the line's middle in the window (px from its top).
+export const lineFill = (middle, viewportHeight) => clamp((FILL.from * viewportHeight - middle) / Math.max(1, (FILL.from - FILL.to) * viewportHeight));
+// Word k of the n words of a line, at the line's progress p.
+export function wordFill(p, k, n) {
+  const start = n > 1 ? (k / (n - 1)) * (1 - FILL.word) : 0;
+  return +(Math.round(clamp((p - start) / FILL.word) / FILL.step) * FILL.step).toFixed(2);
+}
+// Text as words and the whitespace between them, kept exactly, so the words wrap where the sentence did.
+export const wordTokens = text => String(text).split(/(\s+)/).filter(Boolean).map(t => ({ text: t, word: !/^\s+$/.test(t) }));
+
+// ---- The drawn line down the page (frame()'s trace; site/DESIGN.md "Ornament") ----
+// rail: the gutter it runs down, `inset` px left of the reading column; loop: the radius of the orbit round each
+// chapter's dial; swing: how far into the column it swings in an empty gap (a share of the column, at most maxSwing);
+// lead: where its head is, as a share of the window's height below its top (the reading line).
+export const TRACE = { inset: 22, loop: 11, swing: 0.3, maxSwing: 300, minGap: 96, lead: 0.62 };
+const r1 = n => Math.round(n * 10) / 10;
+const cubicAt = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
+/**
+ * The path, in document px. start: [x, y] (the opening's eyebrow); end: [x, y] (just above the footer's invitation);
+ * stops: [{ from, to, dial }] in page order, a gap between two blocks (it swings out into it when the gap is tall
+ * enough) and, for a chapter, the y of its dial (an orbit loop there). Returns the SVG path data, its length and
+ * samples [length, x, y, reach] along it, where reach is the lowest y drawn so far (for the scroll to find it).
+ * Lines and cubic curves only, so it is measured here exactly as the browser will draw it.
+ */
+export function tracePath({ rail, start, end, stops = [], swing = 0, loop = TRACE.loop, minGap = TRACE.minGap }) {
+  const segs = [];
+  let at = [start[0], start[1]];
+  const line = (x, y) => { if (x === at[0] && y === at[1]) return; segs.push([at, [x, y]]); at = [x, y]; };
+  const curve = (x1, y1, x2, y2, x, y) => { segs.push([at, [x1, y1], [x2, y2], [x, y]]); at = [x, y]; };
+  // From the eyebrow's aurora dash, round into the gutter, heading down.
+  curve(start[0] - 14, start[1], rail, start[1] + 8, rail, start[1] + 34);
+  stops.forEach((stop, i) => {
+    const from = Math.max(stop.from, at[1]);
+    if (stop.to - from >= minGap && swing > 0) {
+      // An S out into the empty gap and back, vertical where it leaves and rejoins the gutter.
+      line(rail, from);
+      const h = stop.to - from;
+      const s = swing * (i % 2 ? 0.72 : 1);
+      const mid = from + h / 2;
+      curve(rail, from + h * 0.3, rail + s, mid - h * 0.32, rail + s, mid);
+      curve(rail + s, mid + h * 0.32, rail, stop.to - h * 0.3, rail, stop.to);
+    } else if (stop.to > at[1]) line(rail, stop.to);
+    if (stop.dial != null && stop.dial > at[1]) {
+      // An orbit round the dial: a circle on the gutter's outer side, tangent to the line, entered and left heading down.
+      line(rail, stop.dial);
+      const [cx, cy, k] = [rail - loop, stop.dial, 0.5523 * loop];
+      curve(cx + loop, cy + k, cx + k, cy + loop, cx, cy + loop);
+      curve(cx - k, cy + loop, cx - loop, cy + k, cx - loop, cy);
+      curve(cx - loop, cy - k, cx - k, cy - loop, cx, cy - loop);
+      curve(cx + k, cy - loop, cx + loop, cy - k, cx + loop, cy);
+    }
+  });
+  // Down to the invitation, turning right into it.
+  if (end && end[1] > at[1] + 40) {
+    line(rail, end[1] - 40);
+    curve(rail, end[1] - 12, rail + 12, end[1], Math.max(end[0], rail + 24), end[1]);
+  }
+  let length = 0;
+  let reach = start[1];
+  const samples = [[0, r1(start[0]), r1(start[1]), r1(reach)]];
+  const add = (x, y, from) => {
+    length += Math.hypot(x - from[0], y - from[1]);
+    reach = Math.max(reach, y);
+    samples.push([+length.toFixed(2), r1(x), r1(y), r1(reach)]);
+  };
+  let d = `M${r1(start[0])} ${r1(start[1])}`;
+  for (const seg of segs) {
+    if (seg.length === 2) {
+      add(seg[1][0], seg[1][1], seg[0]);
+      d += `L${r1(seg[1][0])} ${r1(seg[1][1])}`;
+      continue;
+    }
+    const [p0, p1, p2, p3] = seg;
+    let prev = p0;
+    for (let i = 1; i <= 20; i++) {
+      const t = i / 20;
+      const p = [cubicAt(p0[0], p1[0], p2[0], p3[0], t), cubicAt(p0[1], p1[1], p2[1], p3[1], t)];
+      add(p[0], p[1], prev);
+      prev = p;
+    }
+    d += `C${[p1, p2, p3].map(([x, y]) => `${r1(x)} ${r1(y)}`).join(' ')}`;
+  }
+  return { d, length: +length.toFixed(2), samples };
+}
+// How much of the line is drawn when its head has reached document y (the first point that low), interpolated.
+export function traceLengthAt(samples, y) {
+  if (!samples.length) return 0;
+  if (y <= samples[0][3]) return 0;
+  const last = samples[samples.length - 1];
+  if (y >= last[3]) return last[0];
+  let [lo, hi] = [0, samples.length - 1];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (samples[mid][3] >= y) hi = mid; else lo = mid; }
+  // a has not reached y and b has, so b is the lowest point so far and the stretch from a to b crosses y.
+  const [a, b] = [samples[lo], samples[hi]];
+  return b[2] === a[2] ? a[0] : lerp(a[0], b[0], clamp((y - a[2]) / (b[2] - a[2])));
+}
+// The point `length` along the line, interpolated between samples.
+export function tracePointAt(samples, length) {
+  if (!samples.length) return [0, 0];
+  if (length <= 0) return [samples[0][1], samples[0][2]];
+  const last = samples[samples.length - 1];
+  if (length >= last[0]) return [last[1], last[2]];
+  let [lo, hi] = [0, samples.length - 1];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (samples[mid][0] >= length) hi = mid; else lo = mid; }
+  const [a, b] = [samples[lo], samples[hi]];
+  const t = (length - a[0]) / Math.max(1e-6, b[0] - a[0]);
+  return [lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}
+// Where the head is meant to be: the reading line, moving down to the window's bottom over the last 12% of the page,
+// so the whole line is drawn when the reader reaches the end.
+export const traceTarget = (scrollY, viewportHeight, progress) => scrollY + viewportHeight * (TRACE.lead + (1 - TRACE.lead) * clamp((progress - 0.88) / 0.12));
 
 // Words to lines: tops are each word's offsetTop, in order. Words whose tops are within `tolerance` px share a line.
 export function groupLines(tops, tolerance = 3) {
@@ -153,6 +277,37 @@ export function quietZones(rects, width, height, max = 6) {
     if (bottom > y) out.push({ x, y, width: right - x, height: bottom - y });
   }
   return out.slice(0, max);
+}
+// One box round several ({ left, top, width, height }), or null for none.
+export function unionRect(rects) {
+  if (!rects.length) return null;
+  const left = Math.min(...rects.map(r => r.left));
+  const top = Math.min(...rects.map(r => r.top));
+  return { left, top, width: Math.max(...rects.map(r => r.left + r.width)) - left, height: Math.max(...rects.map(r => r.top + r.height)) - top };
+}
+// The boxes the sky keeps quiet, in document px ({ left, top, width, height }), measured with rectOf(element):
+// column, the reading column from the bottom of the opening (the top of <main> on a page without one) to the end of
+// <main>, so the hero illustration beside the title and the footer scene below keep their bright sky; and the rest,
+// in page order: the header, the opening's words as two boxes (the eyebrow and the title; what follows the title,
+// which is narrower and keeps left of the illustration), the footer's invitation (the whole footer on a page
+// without a scene) and the margin notes that are shown.
+export function skyBoxes(doc, rectOf) {
+  const main = doc.querySelector('main');
+  let column = null;
+  if (main) {
+    const m = rectOf(main);
+    const hero = doc.querySelector('.opening');
+    const h = hero ? rectOf(hero) : null;
+    const from = h ? Math.max(m.top, h.top + h.height) : m.top;
+    column = { left: m.left, top: from, width: m.width, height: Math.max(0, m.top + m.height - from) };
+  }
+  const header = doc.querySelector('.site-header');
+  const parts = [...doc.querySelectorAll('.opening-text > *')];
+  const cut = parts.findIndex(el => el.tagName === 'H1') + 1 || parts.length;
+  const words = [unionRect(parts.slice(0, cut).map(rectOf)), unionRect(parts.slice(cut).map(rectOf))].filter(Boolean);
+  const footer = doc.querySelector('.footer-call') || doc.querySelector('.site-footer');
+  const notes = [...doc.querySelectorAll('.margin-note')].filter(n => n.offsetParent).map(rectOf);
+  return { column, rest: [...(header ? [rectOf(header)] : []), ...words, ...(footer ? [rectOf(footer)] : []), ...notes] };
 }
 
 // ---- The browser part ----
@@ -229,6 +384,10 @@ export function boot(win = globalThis.window) {
     const r = el.getBoundingClientRect();
     return { top: r.top + win.scrollY, left: r.left, width: r.width, height: r.height };
   };
+  // An element's top in the document as laid out, ignoring transforms (a block still lowered for its reveal, a
+  // heading lagging in its parallax): the offsets up its offset parents (the body is the last, at 0).
+  const pageTop = el => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+  const wide = media('(min-width: 900px)');
 
   // ---- Reveals: every [data-reveal] block, once, as it comes into view ----
   // Blocks whose markup belongs to someone else (the stones' "next part" link) or is fixed by a test (the
@@ -343,18 +502,26 @@ export function boot(win = globalThis.window) {
         length = Math.max(length, odometerLength(dial.textContent));
         roll(dial);
       }
+      const art = el.dataset.reveal === 'art';
       revealing.set(el, {
         top: top + view.y,
         // Only a block met below the middle is held to "finish before the middle"; the first screen is above it.
         guard: !arriving && !passedMiddle(top, view.h),
-        timer: win.setTimeout(() => finish(el), delay + length + 60),
+        timer: win.setTimeout(() => finish(el), delay + length + 60 + (art ? TIMING.artWait : 0)),
       });
     });
-    // The start states are in place; the frame after next lets them go.
-    if (animate.length) win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
-      for (const [el] of animate) if (revealing.has(el)) el.classList.add('is-in');
+    // The start states are in place; the frame after next lets them go. The illustration waits for its image to be
+    // decoded (at most TIMING.artWait), so it never comes in empty and then pops.
+    const go = el => win.requestAnimationFrame(() => win.requestAnimationFrame(() => {
+      if (revealing.has(el)) el.classList.add('is-in');
       request();
     }));
+    for (const [el] of animate) {
+      if (el.dataset.reveal !== 'art') { go(el); continue; }
+      const img = el.querySelector('img');
+      const decoded = img?.decode ? img.decode().catch(() => {}) : Promise.resolve();
+      Promise.race([decoded, new Promise(resolve => win.setTimeout(resolve, TIMING.artWait))]).then(() => go(el));
+    }
   }
   tickers.add(() => {
     for (const [el, state] of revealing) if (state.guard && passedMiddle(state.top - view.y, view.h)) finish(el);
@@ -373,11 +540,15 @@ export function boot(win = globalThis.window) {
       const target = el.dataset.reveal === 'rule' && el.parentElement ? el.parentElement : el;
       watched.set(target, [...(watched.get(target) || []), el]);
     }
+    // A jump (scrollTo, an anchor far down) can carry blocks from below the window to above it without their ever
+    // intersecting it: anything wholly above the window is shown at once (as a block met above the middle is).
+    const bottoms = new Map(); // observed element, not yet revealed -> its bottom in the document
     const io = new win.IntersectionObserver(list => {
       const entering = [];
       for (const entry of list) {
         if (!entry.isIntersecting) continue;
         io.unobserve(entry.target);
+        bottoms.delete(entry.target);
         for (const el of watched.get(entry.target) || []) entering.push([el, entry.boundingClientRect.top]);
       }
       entering.sort((a, b) => order.get(a[0]) - order.get(b[0]));
@@ -385,6 +556,78 @@ export function boot(win = globalThis.window) {
       first = false;
     }, { rootMargin: '0px 0px -8% 0px' });
     for (const target of watched.keys()) io.observe(target);
+    onMeasure(() => {
+      for (const target of watched.keys()) {
+        if (!watched.get(target).some(el => !el.classList.contains('is-in') && !revealing.has(el))) { bottoms.delete(target); continue; }
+        const r = docRect(target);
+        bottoms.set(target, r.top + r.height);
+      }
+    });
+    tickers.add(() => {
+      const passed = [];
+      for (const [target, bottom] of bottoms) if (jumpedPast(bottom, view.y)) passed.push(target);
+      if (!passed.length) return false;
+      for (const target of passed) { io.unobserve(target); bottoms.delete(target); }
+      reveal(passed.flatMap(target => watched.get(target).map(el => [el, -1])).sort((a, b) => order.get(a[0]) - order.get(b[0])), false);
+      return false;
+    });
+  }
+
+  // ---- Lead paragraphs filled in as they are read (data-fill; FILL above; portfolio.css colours the words) ----
+  // A plain-text paragraph is split into words (aria-hidden) beside its original sentence (visually hidden, read by
+  // assistive technology, left out of a copied selection). The words are inline spans in the same order and with the
+  // same spaces, so nothing reflows. Find in page (Cmd/Ctrl+F) and reduced motion put the sentence back for good.
+  const fills = [];
+  if (!still()) {
+    for (const el of doc.querySelectorAll('[data-fill]')) {
+      const original = [...el.childNodes];
+      if (!original.length || original.some(node => node.nodeType !== 3)) continue;
+      const sr = doc.createElement('span');
+      sr.className = 'visually-hidden fill-sr';
+      sr.textContent = el.textContent;
+      const shown = doc.createElement('span');
+      shown.setAttribute('aria-hidden', 'true');
+      const words = [];
+      for (const { text, word } of wordTokens(el.textContent)) {
+        if (!word) { shown.append(text); continue; }
+        const w = doc.createElement('span');
+        w.className = 'fw';
+        w.textContent = text;
+        shown.append(w);
+        words.push({ el: w, f: -1 });
+      }
+      el.replaceChildren(sr, shown);
+      el.classList.add('is-filling');
+      fills.push({ el, original, words, lines: [] });
+    }
+  }
+  const paintFills = () => {
+    for (const f of fills) {
+      for (const line of f.lines) {
+        const p = lineFill(line.middle - view.y, view.h);
+        line.words.forEach((w, k) => {
+          const v = wordFill(p, k, line.words.length);
+          if (v !== w.f) { w.f = v; w.el.style.setProperty('--f', v); }
+        });
+      }
+    }
+  };
+  const unfill = () => {
+    for (const f of fills.splice(0)) { f.el.replaceChildren(...f.original); f.el.classList.remove('is-filling'); }
+  };
+  if (fills.length) {
+    onMeasure(() => {
+      // One read per word (its line), then the colours, before anything is painted.
+      for (const f of fills) {
+        const top = pageTop(f.el);
+        const tops = f.words.map(w => w.el.offsetTop);
+        f.lines = groupLines(tops).map(indices => ({ middle: top + tops[indices[0]] + f.words[indices[0]].el.offsetHeight / 2, words: indices.map(i => f.words[i]) }));
+      }
+      paintFills();
+    });
+    tickers.add(moving(() => { paintFills(); return false; }));
+    doc.addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && !event.altKey && String(event.key).toLowerCase() === 'f') unfill(); });
+    reduce.addEventListener?.('change', () => { if (reduce.matches) unfill(); });
   }
 
   // ---- Hover and focus: labels roll (any pointer; the first copy is the label, so nothing is hover-only) ----
@@ -460,7 +703,8 @@ export function boot(win = globalThis.window) {
     }));
   }
 
-  // ---- Parallax for large headings, where CSS view timelines are missing (portfolio.css has the other half) ----
+  // ---- Parallax for large headings and the scenes, where CSS view timelines are missing (portfolio.css has the
+  // other half). The amount is the element's --parallax, so a narrower screen's smaller amount holds here too. ----
   if (!still() && !timelines) {
     const parallax = [...doc.querySelectorAll('[data-parallax],[data-parallax-top],.stone-next .next')].map(el => ({ el, top: 'parallaxTop' in el.dataset, amount: +(el.dataset.parallax || el.dataset.parallaxTop) || 16, at: 0, height: 0, offset: 0 }));
     onMeasure(() => {
@@ -468,6 +712,7 @@ export function boot(win = globalThis.window) {
         const r = docRect(p.el);
         p.at = r.top - p.offset; // the box as laid out, without the offset this script gave it
         p.height = r.height;
+        p.amount = parseFloat(win.getComputedStyle(p.el).getPropertyValue('--parallax')) || p.amount;
       }
     });
     tickers.add(moving(() => {
@@ -479,6 +724,102 @@ export function boot(win = globalThis.window) {
       }
       return false;
     }));
+  }
+
+  // ---- The chapters' giant numerals drift against their pinned headings (900px and up), where CSS view timelines
+  // are missing: the same mapping as portfolio.css's m-parallax on the chapter's view timeline. ----
+  if (!still() && !timelines) {
+    const drifts = [...doc.querySelectorAll('[data-drift]')].map(el => ({ el, box: el.closest('.chapter') || el.parentElement, amount: +el.dataset.drift || 0, top: 0, height: 0, on: false }));
+    if (drifts.length) {
+      onMeasure(() => { for (const d of drifts) { d.top = pageTop(d.box); d.height = d.box.offsetHeight; } });
+      tickers.add(moving(() => {
+        for (const d of drifts) {
+          if (!wide.matches) { if (d.on) { d.el.style.removeProperty('transform'); d.on = false; } continue; }
+          const top = d.top - view.y;
+          if (top > view.h + 100 || top + d.height < -100) continue;
+          d.el.style.transform = `translate3d(0,${parallaxOffset(top, d.height, view.h, d.amount).toFixed(1)}px,0)`;
+          d.on = true;
+        }
+        return false;
+      }));
+    }
+  }
+
+  // ---- The hero illustration follows a mouse a few px (its outer layer has the scroll's parallax) ----
+  const artIn = doc.querySelector('.hero-art-in');
+  if (artIn && !still() && fine.matches) {
+    const at = { x: 0, y: 0 };
+    let box = null;
+    onMeasure(() => { box = docRect(artIn); });
+    tickers.add(moving(dt => {
+      const [tx, ty] = pointer.seen ? [pointer.nx * 10, pointer.ny * 6] : [0, 0];
+      at.x = damp(at.x, tx, 3, dt);
+      at.y = damp(at.y, ty, 3, dt);
+      if (box && box.top - view.y < view.h && box.top + box.height - view.y > 0) artIn.style.transform = `translate3d(${at.x.toFixed(2)}px,${at.y.toFixed(2)}px,0)`;
+      return Math.abs(at.x - tx) > 0.05 || Math.abs(at.y - ty) > 0.05;
+    }));
+  }
+
+  // ---- The drawn line down the page (frame()'s trace; tracePath above) ----
+  // Built from the page's layout at every measure: the reading column's left edge (the gutter is just outside it),
+  // the eyebrow it starts from, the gaps between the blocks of <main> (it swings out into the tall ones), each
+  // chapter's dial (an orbit loop) and the footer's invitation, where it ends. While motion runs it is drawn as far
+  // as the reading line, its aurora head there; under reduced motion it is drawn whole and fainter, once.
+  const trace = doc.querySelector('svg.trace');
+  if (trace) {
+    const path = trace.querySelector('.trace-path');
+    const head = trace.querySelector('.trace-head');
+    let built = null;
+    let drawn = -1;
+    const paintTrace = () => {
+      path.style.strokeDashoffset = (1000 * (1 - drawn / Math.max(1, built.length))).toFixed(2);
+      const [x, y] = tracePointAt(built.samples, drawn);
+      head?.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    };
+    onMeasure(() => {
+      built = null;
+      const main = doc.querySelector('main');
+      if (!wide.matches || !main || !path) { path?.removeAttribute('d'); return; }
+      const column = docRect(main);
+      const rail = column.left - Math.min(TRACE.inset, column.left * 0.5);
+      const loop = Math.max(4, Math.min(TRACE.loop, (rail - 4) / 2));
+      const startEl = doc.querySelector('[data-trace="start"]');
+      const endEl = doc.querySelector('[data-trace="end"]');
+      const start = startEl ? [column.left, pageTop(startEl) + startEl.offsetHeight / 2] : [column.left, column.top];
+      // The blocks of <main> in order (the page scale and anything else taken out of the flow aside).
+      const blocks = [...main.children].filter(el => el.offsetParent && !/^(?:absolute|fixed)$/.test(win.getComputedStyle(el).position)).map(el => {
+        // A chapter's dial, as laid out at the top of its rail (its heading may be pinned elsewhere just now).
+        const top = pageTop(el);
+        const railEl = el.matches('.chapter') ? el.querySelector('.chapter-rail') : null;
+        const dial = railEl?.querySelector('.dial');
+        return { top, bottom: top + el.offsetHeight, dial: dial ? pageTop(railEl) + dial.offsetTop + dial.offsetHeight / 2 : null };
+      });
+      const stops = blocks.slice(1).map((b, i) => ({ from: blocks[i].bottom, to: b.top, dial: b.dial }));
+      const end = endEl ? [column.left + 4, pageTop(endEl) - 20] : null;
+      if (end && blocks.length) stops.push({ from: blocks[blocks.length - 1].bottom, to: end[1] - 80, dial: null });
+      built = tracePath({ rail, start, end, stops, loop, swing: Math.min(TRACE.maxSwing, column.width * TRACE.swing) });
+      path.setAttribute('d', built.d);
+      trace.classList.toggle('is-live', !still());
+      trace.classList.toggle('is-still', still());
+      if (still()) { path.style.removeProperty('stroke-dashoffset'); return; }
+      // Met at the top, it draws itself in to the reading line; met further down (a reload), it is simply there.
+      if (drawn < 0) drawn = view.y < view.h * 0.5 ? 0 : traceLengthAt(built.samples, traceTarget(view.y, view.h, scrollProgress(view.y, view.docH, view.h)));
+      drawn = Math.min(drawn, built.length);
+      paintTrace();
+    });
+    tickers.add(moving(dt => {
+      if (!built) return false;
+      const target = traceLengthAt(built.samples, traceTarget(view.y, view.h, scrollProgress(view.y, view.docH, view.h)));
+      drawn = damp(drawn, target, 8, dt);
+      paintTrace();
+      return Math.abs(drawn - target) > 0.5;
+    }));
+    reduce.addEventListener?.('change', () => {
+      if (!reduce.matches) return;
+      trace.classList.remove('is-live');
+      trace.classList.add('is-still');
+      path?.style.removeProperty('stroke-dashoffset');
+    });
   }
 
   // ---- The crank at the top of the window, where CSS scroll timelines are missing ----
@@ -571,12 +912,13 @@ export function boot(win = globalThis.window) {
 // then a fade) itself. This loader is its only source of scroll and pointer: the sky listens to neither.
 // - setScroll(progress): how far down the page, 0 to 1 (the same reckoning as the crank and the page scale).
 // - setPointer(x, y): the pointer, -1 to 1 across the window each way, y down (0, 0 when there is none).
-// - setQuietZones(zones): where text sits, in CSS px of the window (the canvas is fixed at its top left): the
-//   reading column (<main>) as a full-height column { x, width }, then boxes { x, y, width, height } for the page
-//   scale and, while on screen, the header, the footer (both wider than the column on wide screens) and the margin
-//   notes; at most six, in that order. The sky keeps its brightness under a ceiling there; portfolio.css lays a
-//   night scrim there too (html.sky-live). Boxes are measured with the rest of the layout and sent only when they
-//   change, so the sky never reads layout itself.
+// - setQuietZones(zones): where text sits, in CSS px of the window (the canvas is fixed at its top left), as boxes
+//   { x, y, width, height } (skyBoxes()): the reading column (<main> from below the opening to its end, so neither the
+//   hero illustration nor the footer scene is dimmed into a box), the page scale, and while on screen the header, the
+//   opening's words, the footer's invitation (or the whole footer on a page without a scene) and the margin notes;
+//   at most six, in that order. The sky keeps its brightness under a ceiling there; portfolio.css lays a soft night
+//   scrim behind the same text (html.sky-live). Boxes are measured with the rest of the layout and sent only when
+//   they change, so the sky never reads layout itself.
 // Without the module (not built, failing, an unknown preset) or WebGL 2, the sky is disposed, the canvas removed and
 // the CSS sky and the static margin stars stay as they were. load: how the module is fetched (the tests pass the
 // source file).
@@ -604,17 +946,15 @@ export async function mountSky(win, canvas, { view, pointer, tickers, request, o
   if (!sky) return give();
   // The scrim goes on with the sky's first frame, not before; no frame (no WebGL 2, a shader error) and the canvas goes.
   Promise.resolve(sky.ready ?? true).then(ok => (ok ? !gone && root.classList.add('sky-live') : give()), give);
-  let column = null;
   let fixed = [];
   let boxes = [];
   onMeasure(() => {
-    const r = doc.querySelector('main')?.getBoundingClientRect();
-    column = r ? { x: r.left, width: r.width } : null;
+    // In the document's coordinates; the ticker moves them with the scroll and quietZones() drops those off screen.
+    const { column, rest } = skyBoxes(doc, docRect);
+    boxes = [column, ...rest];
     const scale = doc.querySelector('.page-scale .scale-track');
     const s = scale?.offsetParent ? scale.getBoundingClientRect() : null;
     fixed = s ? [{ x: s.left, y: s.top, width: s.width, height: s.height }] : [];
-    // In the document's coordinates; the ticker moves them with the scroll and quietZones() drops those off screen.
-    boxes = [...doc.querySelectorAll('.site-header,.site-footer'), ...[...doc.querySelectorAll('.margin-note')].filter(n => n.offsetParent)].map(docRect);
   });
   measure();
   let sent = '';
@@ -622,8 +962,9 @@ export async function mountSky(win, canvas, { view, pointer, tickers, request, o
     if (gone) { tickers.delete(feedSky); return false; }
     sky.setScroll(scrollProgress(view.y, view.docH, view.h));
     sky.setPointer(pointer.seen ? pointer.nx : 0, pointer.seen ? pointer.ny : 0);
-    const onScreen = boxes.map(b => ({ x: b.left, y: b.top - view.y, width: b.width, height: b.height }));
-    const zones = quietZones([...(column ? [column] : []), ...fixed, ...onScreen], view.w, view.h);
+    const onScreen = boxes.map(b => (b ? { x: b.left, y: b.top - view.y, width: b.width, height: b.height } : null));
+    // The reading column first, then the page scale (fixed), then the rest in page order.
+    const zones = quietZones([...onScreen.slice(0, 1).filter(Boolean), ...fixed, ...onScreen.slice(1)], view.w, view.h);
     const key = JSON.stringify(zones);
     if (key !== sent) { sent = key; sky.setQuietZones(zones); }
     return false;

@@ -268,13 +268,13 @@
     },
     {
       "file": "portfolio.css",
-      "bytes": 72119,
-      "sha256": "3f945439853bf61d151dd46501d070f4ee2dff34e9aeaf25b275407ecaed8d2f"
+      "bytes": 85131,
+      "sha256": "f776dbbd299f6c6b6877c351a5a60a5c2d8a004007dbfea903f247c701881903"
     },
     {
       "file": "portfolio.js",
-      "bytes": 4464,
-      "sha256": "6cdd838b0fa4c958fae3d0fcb7a22361fac096c537dc4e81997796497a093a52"
+      "bytes": 5104,
+      "sha256": "6e0a24f5dfbd1106a44e94e22472bd2034adceb4e7d08e4acfc9ae843d9e55a0"
     },
     {
       "file": "richard.jpg",

@@ -35,6 +35,15 @@ if (navigator.clipboard) for (const copy of document.querySelectorAll('[data-cop
   });
 }
 
+// Scenes (the large illustrations, site/pages.mjs SCENES) are optional: one whose image cannot load is taken out
+// (.is-missing, display:none in portfolio.css), so the page is composed without it. An eager image that already
+// failed before this script ran is complete with no size; one still loading, or a lazy one, reports its failure later.
+for (const img of document.querySelectorAll('[data-scene] img')) {
+  const missing = () => img.closest('[data-scene]')?.classList.add('is-missing');
+  if (img.loading !== 'lazy' && img.complete && !img.naturalWidth) missing();
+  else img.addEventListener('error', missing, { once: true });
+}
+
 // The page scale on instrument pages (pageScale() in site/ornament.mjs; wide screens only). Each section's
 // mark moves to the point of the scroll where that section reaches the reading line, 30% down the window;
 // the last mark passed is the current section (aria-current="location"); --p is how far down the page the

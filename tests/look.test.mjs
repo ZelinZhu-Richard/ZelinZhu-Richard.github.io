@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { pages, LOOKS, MOTION_BOOT } from '../site/pages.mjs';
+import { pages, LOOKS, MOTION_BOOT, SCENES, TRACE_SVG, yearOf, scenePicture } from '../site/pages.mjs';
 import { TIMING } from '../workspace/motion/motion.js';
 import { orrery, skySides, pageScale, marginNote, noteFilter, notePlot, noteYears, noteOrbits } from '../site/ornament.mjs';
 
@@ -140,9 +140,9 @@ export function resolve(selectors, property, width) {
   for (const rule of RULES) if (rule.selectors.some(s => selectors.includes(s)) && screenMatches(rule.media, width) && property in rule.declarations) value = rule.declarations[property];
   return value;
 }
-// px for a length like "18px" or "clamp(56px,34px + 3.8vw,104px)" at a window width.
-export function px(value, width) {
-  const js = value.replace(/(\d*\.?\d+)vw/g, (_, n) => `(${n}*${width / 100})`).replace(/(\d*\.?\d+)px/g, '$1')
+// px for a length like "18px" or "clamp(56px,34px + 3.8vw,104px)" at a window width (and height, for vh).
+export function px(value, width, height = 900) {
+  const js = value.replace(/(\d*\.?\d+)vw/g, (_, n) => `(${n}*${width / 100})`).replace(/(\d*\.?\d+)s?vh/g, (_, n) => `(${n}*${height / 100})`).replace(/(\d*\.?\d+)px/g, '$1')
     .replace(/clamp\(/g, 'clamp(').replace(/\bcalc\(/g, '(').replace(/\bmin\(/g, 'Math.min(').replace(/\bmax\(/g, 'Math.max(');
   assert.match(js, /^[\d.\s+\-*/(),a-zA-Z]*$/, `cannot read the length ${value}`);
   return Function('clamp', `return ${js}`)((lo, v, hi) => Math.min(Math.max(lo, v), hi));
@@ -285,11 +285,39 @@ test('the live sky is darker than its ceiling under the scrim, and the ceiling i
   // The sky's own ceiling (workspace/skyfield mountSkyfield's `ceiling`, 0.018) is under the one this test assumes.
   assert.ok(luminance(colour(night['--sky-ceiling'])) >= 0.018, '--sky-ceiling is at least as bright as the sky allows itself');
   assert.ok(colour(night['--scrim'])[3] <= 0.75, 'the scrim is a haze, not a panel');
-  // The scrims wait (at opacity 0) and fade in with the sky's first frame, when html.sky-live is set.
-  assert.match(css, /html\[data-look="instrument"\]:not\(\[data-theme="paper"\]\) body::after\{[^}]*opacity:0;[^}]*var\(--scrim\)/, 'the reading column has its scrim');
-  for (const part of [':is(.site-header,.site-footer)::before{', '.margin-note::before{']) assert.match(MOTION, new RegExp(`${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^}]*var\\(--scrim\\)`), `a scrim behind ${part}`);
-  assert.ok(MOTION.includes('html.sky-live[data-look="instrument"] :is(body::after,.site-header::before,.site-footer::before,.margin-note::before){opacity:1}'));
-  assert.match(MOTION, /html\.sky-live\[data-look="instrument"\] \.scale-track\{background:linear-gradient\(90deg,var\(--scrim\)/);
+  // A scrim behind every block of text, waiting at opacity 0 for the sky's first frame (html.sky-live).
+  const escaped = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const part of [':is(.opening-text,.readout,.chapter,.stone-next)::before{', ':is(.site-header,.site-footer:not(.site-footer--scene))::before{', '.margin-note::before{', '.scale-scrim{']) {
+    assert.match(MOTION, new RegExp(`${escaped(part)}[^}]*opacity:0;[^}]*var\\(--scrim\\)`), `a scrim behind ${part}`);
+  }
+  assert.ok(MOTION.includes('html.sky-live[data-look="instrument"] :is(.opening-text,.readout,.chapter,.stone-next,.site-header,.site-footer,.margin-note)::before,html.sky-live[data-look="instrument"] .scale-scrim{opacity:1}'));
+  // No scrim is a box with an edge: the block scrims and the page scale's are masked on both axes (feathered on every
+  // side), the header's, the footer's and the notes' are radial; nothing paints a scrim straight onto the scale.
+  for (const part of [':is(.opening-text,.readout,.chapter,.stone-next)::before{', '.scale-scrim{', '.footer-call::before{']) {
+    const at = css.indexOf(part);
+    assert.ok(at >= 0, part);
+    const rule = css.slice(at, css.indexOf('}', at));
+    assert.match(rule,/mask-image:linear-gradient\(90deg,transparent,[^;]+\),linear-gradient\(transparent,[^;]+\);/, `${part} is feathered across and down`);
+    assert.match(rule, /mask-composite:intersect/, `${part}: the two fades intersect`);
+  }
+  assert.doesNotMatch(css, /\.scale-track\{background:/, 'the page scale has no scrim box of its own');
+  // The scrims never lie over the scenes: none on the footer with a scene; the opening's stops short of its illustration.
+  assert.match(css, /@media\(min-width:900px\)\{html\[data-look="instrument"\] \.opening--art \.opening-text::before\{right:30%\}\}/);
+});
+
+test('pseudo-elements never sit inside :is() or :where() (a selector like that matches nothing)', () => {
+  for (const rule of RULES) for (const selector of rule.selectors) {
+    for (const m of selector.matchAll(/:(?:is|where)\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) assert.doesNotMatch(m[1], /::/, selector);
+  }
+});
+
+test('the wide-screen frame is not overridden by a later default: the column leaves room for both margins', () => {
+  for (const width of [1100, 1440, 1920]) {
+    assert.match(resolve(['html[data-look="instrument"]'], '--column', width), /var\(--m\)/, `${width}px: --column`);
+    assert.match(resolve(['html[data-look="instrument"]'], '--G', width), /clamp\(/, `${width}px: --G`);
+  }
+  assert.equal(resolve(['html[data-look="instrument"]'], '--column', 900), 'min(1240px,92%)');
+  assert.equal(resolve(['html[data-look="instrument"]'], '--column', 390), 'calc(100% - 32px)');
 });
 
 test('nothing is hidden without html.motion: every start state needs the class, a screen and motion welcome', () => {
@@ -326,7 +354,7 @@ test('motion moves transform and opacity only, with the timings motion.js plans 
     for (const [, props] of body.matchAll(/\{([^}]*)\}/g)) for (const decl of props.split(';').filter(Boolean)) assert.match(decl, /^(transform|transform-origin|opacity):/, `${name}: ${decl}`);
   }
   const ms = name => parseInt(resolve(['html[data-look="instrument"]'], name, 1440), 10);
-  const mirror = { '--m-rise': 'rise', '--m-lines': 'lines', '--m-line-step': 'lineStep', '--m-items': 'items', '--m-item-step': 'itemStep', '--m-rule': 'rule', '--m-marks': 'marks', '--m-plot': 'plot', '--m-odo': 'odo', '--m-odo-step': 'odoStep', '--m-dash': 'dash', '--m-orrery-step': 'orreryStep' };
+  const mirror = { '--m-rise': 'rise', '--m-lines': 'lines', '--m-line-step': 'lineStep', '--m-items': 'items', '--m-item-step': 'itemStep', '--m-rule': 'rule', '--m-marks': 'marks', '--m-plot': 'plot', '--m-odo': 'odo', '--m-odo-step': 'odoStep', '--m-dash': 'dash', '--m-orrery-step': 'orreryStep', '--m-art': 'art' };
   for (const [property, key] of Object.entries(mirror)) assert.equal(ms(property), TIMING[key], `${property} is TIMING.${key}`);
 });
 
@@ -364,7 +392,9 @@ test('the reveal hooks are on the Research page in reading order, and the rules 
   const research = pages().get('research/index.html');
   const body = research.slice(research.indexOf('<body'));
   const kinds = [...body.matchAll(/data-reveal="([\w-]+)"/g)].map(m => m[1]);
-  assert.deepEqual(kinds.slice(0, 8), ['header', 'eyebrow', 'lines', 'lines', 'rise', 'orrery', 'rule', 'items'], 'the first screen: header, title, lede, readout');
+  assert.deepEqual(kinds.slice(0, 6), ['header', 'eyebrow', 'lines', 'rise', 'rise', 'art'], 'the first screen: header, eyebrow, title, lede, interests, the illustration');
+  assert.deepEqual(kinds.slice(6, 9), ['rule', 'orrery', 'items'], 'then, below the fold, the readout: its rule, the orrery, the four entries');
+  assert.deepEqual(kinds.slice(-2), ['scene', 'footer'], 'the page ends with the footer scene, then the index');
   assert.ok(kinds.includes('plate') && kinds.includes('plot') && kinds.filter(k => k === 'rule').length === 5, 'the plate, the margin figures, the readout and chapter rules');
   assert.equal((body.match(/<span class="dial" data-count>03\.\d<\/span>/g) || []).length, 4, 'each chapter dial rolls');
   assert.equal((body.match(/<span class="plate-marks" aria-hidden="true"><i><\/i><i><\/i><i><\/i><i><\/i><\/span>/g) || []).length, 1, 'four registration marks');
@@ -376,4 +406,162 @@ test('the reveal hooks are on the Research page in reading order, and the rules 
   const drift = +body.match(/<h1 [^>]*data-parallax-top="(\d+)"/)[1];
   for (const width of WIDTHS) assert.ok(drift < px(resolve(['html[data-look="instrument"] h1'], 'margin-bottom', width), width), `${width}px`);
   assert.equal(resolve(['[data-parallax-top="14"]'], '--parallax', 1440), String(drift));
+});
+
+// ---- The fourth round (site/DESIGN.md "Layout" and "Scenes"): one large illustration, very large type, lead
+// paragraphs that fill in, one drawn line, an illustrated footer, and room around all of it ----
+const researchHtml = () => pages().get('research/index.html');
+// A shorthand's values split at its top-level spaces ("0 0 clamp(28px,16px + 1.4vw,44px) -.045em").
+const shorthand = value => {
+  const out = [''];
+  let depth = 0;
+  for (const ch of value) {
+    depth += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+    if (ch === ' ' && !depth) out.push('');
+    else out[out.length - 1] += ch;
+  }
+  return out.filter(Boolean);
+};
+
+test('the opening has one subject: a title over half the window, and the hero illustration, optional, off the right edge', () => {
+  const html = researchHtml();
+  const at = html.indexOf('<section class="opening');
+  const opening = html.slice(at, html.indexOf('</section>', at));
+  assert.match(opening, /^<section class="opening opening--art" aria-labelledby="research-title">/);
+  // The illustration: a <picture> with the small file under 900px, sizes on both, decorative, fetched first.
+  assert.deepEqual(SCENES.researchHero, { src: '/scenes/research-hero.webp', sm: '/scenes/research-hero-sm.webp', width: 1800, height: 1500, smWidth: 900, smHeight: 750 });
+  assert.ok(opening.includes(`<div class="hero-art" aria-hidden="true" data-scene data-parallax-top="72">\n<div class="hero-art-in" data-reveal="art">\n${scenePicture(SCENES.researchHero, { eager: true })}\n</div>\n</div>`));
+  assert.match(scenePicture(SCENES.researchHero, { eager: true }), /^<picture>\n<source media="\(max-width: 899px\)" srcset="\/scenes\/research-hero-sm\.webp" width="900" height="750">\n<img src="\/scenes\/research-hero\.webp" alt="" width="1800" height="1500" loading="eager" fetchpriority="high" decoding="async">\n<\/picture>$/);
+  // One subject: the orrery has moved down to mark the readout.
+  assert.doesNotMatch(opening, /class="orrery"/);
+  assert.match(html, /<nav class="readout" aria-label="On this page">\n<span class="rule rule--down"[^\n]*\n<svg class="orrery"/);
+  // The title: "Research" in the system sans at 600, tracked -0.058em, is 3.75 to 3.95em wide (an estimate from the
+  // system font's advances; the browser check confirms it): 55 to 60% of a 1440px window, and it fits a phone.
+  const title = ['html[data-look="instrument"] .opening h1'];
+  const size = width => px(resolve(title, 'font-size', width), width);
+  const share = (size(1440) * 3.85) / 1440;
+  assert.ok(share >= 0.55 && share <= 0.6, `the title spans ${(share * 100).toFixed(1)}% of a 1440px window`);
+  assert.ok(size(360) * 4.1 <= 360 - 32, 'it fits a 360px phone, even in a wider fallback face');
+  assert.ok(size(1440) / px(resolve(TYPE['section heading'], 'font-size', 1440), 1440) >= 4, 'far above the section headings');
+  assert.ok(parseFloat(resolve(title, 'letter-spacing', 1440)) <= -0.05, 'tight');
+  // Its parallax drift stays under the gap to the lede at every width.
+  for (const width of WIDTHS) assert.ok(14 < px(shorthand(resolve(title, 'margin', width))[2], width), `${width}px`);
+  // The illustration bleeds off the right edge (clipped by the page, never a sideways scroll), behind the words.
+  assert.match(resolve(['.hero-art'], 'right', 1440), /^calc\(50% - 50vw - \d+vw\)$/);
+  assert.equal(resolve(['.hero-art'], 'z-index', 1440), '0'); // above the sky canvas; the words are positioned later in the document, so they stay on top
+  assert.equal(resolve(['.hero-art'], 'pointer-events', 1440), 'none');
+  assert.match(resolve(['.hero-art'], 'width', 1440), /^min\(55vw,/);
+  for (const selector of ['html[data-look="instrument"]', 'html[data-look="instrument"] body']) assert.equal(resolve([selector], 'overflow-x', 1440), 'clip', selector);
+  // A window of room on the first screen: the readout waits below the fold on wide screens.
+  assert.equal(resolve(['.opening'], 'min-height', 1440), 'max(560px,calc(100svh - 96px))');
+  // Optional: a scene whose image fails is taken out (portfolio.js), and the page is composed without it.
+  assert.equal(resolve(['[data-scene].is-missing'], 'display', 1440), 'none');
+  return readFile(new URL('../public/portfolio.js', import.meta.url), 'utf8').then(js => {
+    assert.match(js, /querySelectorAll\('\[data-scene\] img'\)/);
+    assert.match(js, /classList\.add\('is-missing'\)/);
+  });
+});
+
+test('each chapter has a giant numeral behind its pinned heading: hidden, outlined, from the data, drifting', () => {
+  const html = researchHtml();
+  const numerals = [...html.matchAll(/<header class="chapter-rail"><span class="chapter-numeral" aria-hidden="true" data-drift="(\d+)">([^<]+)<\/span><h2 /g)].map(m => m[2]);
+  // UNC PRIMES's date is "Now": no year, so Experience keeps its number. No date is ever made up.
+  assert.deepEqual(numerals, ['01', '02', '03', '04']);
+  assert.equal(yearOf('Now'), '');
+  assert.equal(yearOf('Nov 2025–Jun 2026'), '2025');
+  // Outlined in the major-tick colour with no fill: very low contrast, never read, never selected.
+  const n = ['.chapter-numeral'];
+  assert.equal(resolve(n, 'color', 1440), 'transparent');
+  assert.equal(resolve(n, '-webkit-text-stroke', 1440), '1px var(--line-strong)');
+  assert.equal(resolve(n, 'user-select', 1440), 'none');
+  assert.ok(px(resolve(n, 'font-size', 1440), 1440) >= 5 * px(resolve(TYPE['section heading'], 'font-size', 1440), 1440), 'giant');
+  // Pinned with the heading from 900px; in the flow above it on phones.
+  assert.equal(resolve(n, 'position', 1440), 'sticky');
+  assert.equal(resolve(n, 'position', 390), undefined);
+  // It drifts against the heading on its chapter's view timeline (motion.js does the same where there is none).
+  assert.match(css, /html\[data-look="instrument"\] \.chapter\{view-timeline-name:--chapter\}/);
+  assert.match(css, /html\.motion \[data-drift\]\{animation-name:m-parallax;[^}]*animation-timeline:--chapter;animation-range:cover\}/);
+  assert.equal(resolve(['[data-drift="44"]'], '--parallax', 1440), '44');
+  // The small mono dial stays for the precise reading.
+  assert.equal((html.match(/<span class="dial" data-count>03\.\d<\/span>/g) || []).length, 4);
+});
+
+test('the lede and each chapter lead fill in word by word as they are read, and only while motion runs', () => {
+  const html = researchHtml();
+  const fills = [...html.matchAll(/<p class="(lede|chapter-lead)" data-reveal="rise" data-fill>([^<]+)<\/p>/g)].map(m => m[1]);
+  assert.deepEqual(fills, ['lede', 'chapter-lead', 'chapter-lead', 'chapter-lead', 'chapter-lead'], 'plain text, so motion.js can split it');
+  // The leads say what is in the data, no more.
+  assert.match(html, /An accepted poster at the Agenthon Workshop, NeurIPS 2026: a benchmark with a hidden ground truth/);
+  assert.match(html, /What the work runs on, in three groups: AI &amp; ML, languages and tooling\./);
+  // The colours exist only under html.motion, on a screen, with motion welcome, once the words are split. No
+  // transition: the scroll scrubs them, both ways.
+  const fill = MOTION_RULES.find(rule => rule.selectors.includes('html.motion [data-fill].is-filling .fw'));
+  assert.ok(fill, 'the fill rule');
+  assert.match(fill.media, /screen/);
+  assert.match(fill.media, /prefers-reduced-motion:no-preference/);
+  assert.equal(fill.declarations.color, 'color-mix(in oklab,var(--ink) calc(var(--f,1) * 100%),var(--faint))');
+  assert.equal(fill.declarations.transition, undefined);
+  // The sentence kept for assistive technology stays out of a copied selection; words never shift (relative box only).
+  assert.equal(resolve(['.fill-sr'], 'user-select', 1440), 'none');
+  assert.equal(resolve(['[data-fill]'], 'position', 1440), 'relative');
+  // Without motion every word is ink: the lede's own colour is ink, not the faint start.
+  assert.equal(resolve(['.opening .lede'], 'color', 1440), 'var(--ink)');
+  assert.equal(resolve(['.chapter-lead'], 'color', 1440), 'var(--ink)');
+});
+
+test('the drawn line: one hidden svg, wide screens only, thin violet with an aurora head, anchored to the page', () => {
+  const html = researchHtml();
+  assert.equal(html.split('<svg class="trace"').length, 2, 'one line');
+  assert.match(TRACE_SVG, /^<svg class="trace" aria-hidden="true" focusable="false"><path class="trace-path" pathLength="1000"\/><circle class="trace-head" r="2.5"\/><\/svg>$/);
+  assert.ok(html.includes(`${TRACE_SVG}\n<a class="skip-link"`), 'behind everything that follows it');
+  assert.doesNotMatch(TRACE_SVG, / d="/, 'no path until motion.js has measured the page');
+  // Its anchors: where it starts, the four chapters it orbits, where it ends.
+  assert.deepEqual(['start', 'stop', 'end'].map(kind => (html.match(new RegExp(`data-trace="${kind}"`, 'g')) || []).length), [1, 4, 1]);
+  const display = width => resolve(['.trace', 'html[data-look="instrument"] .trace'], 'display', width);
+  assert.equal(display(390), 'none');
+  assert.equal(display(899), 'none');
+  assert.equal(display(900), 'block');
+  assert.equal(resolve(['.trace'], 'pointer-events', 1440), 'none');
+  assert.equal(resolve(['.trace-path'], 'stroke', 1440), 'var(--violet)');
+  assert.equal(resolve(['.trace-path'], 'stroke-width', 1440), '1');
+  assert.equal(resolve(['.trace-head'], 'fill', 1440), 'var(--accent)');
+  assert.equal(resolve(['.trace.is-live .trace-path'], 'stroke-dasharray', 1440), '1000');
+  assert.ok(+resolve(['.trace.is-still .trace-path'], 'stroke-opacity', 1440) < +resolve(['.trace-path'], 'stroke-opacity', 1440), 'drawn whole, fainter, without motion');
+  // Its frame of reference is the page: the body.
+  assert.equal(resolve(['html[data-look="instrument"] body'], 'position', 1440), 'relative');
+  for (const [file, page] of pages()) if (file !== 'research/index.html') assert.ok(!page.includes('class="trace"'), file);
+});
+
+test('the footer is a full-bleed scene with the invitation in its sky, over a scrim that keeps ink at 7:1 on any image', () => {
+  const html = researchHtml();
+  const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+  assert.ok(footer.startsWith(`<footer class="site-footer site-footer--scene">\n<div class="footer-scene" data-reveal="scene">\n<div class="footer-scene-art" aria-hidden="true" data-scene data-parallax="24">\n${scenePicture(SCENES.footer)}\n</div>\n<p class="footer-call" data-trace="end" data-parallax="12">Questions, or want to build something? <a href="mailto:`), footer.slice(0, 400));
+  assert.deepEqual(SCENES.footer, { src: '/scenes/footer.webp', sm: '/scenes/footer-sm.webp', width: 2400, height: 900, smWidth: 1200, smHeight: 450 });
+  assert.match(scenePicture(SCENES.footer), /<source media="\(max-width: 899px\)" srcset="\/scenes\/footer-sm\.webp" width="1200" height="450">\n<img src="\/scenes\/footer\.webp" alt="" width="2400" height="900" loading="lazy" decoding="async">/);
+  // The index after it, on solid night.
+  assert.ok(footer.indexOf('<nav class="footer-index"') > footer.indexOf('class="footer-call"'));
+  assert.match(footer, /<div class="footer-base">\n<div class="footer-frame" data-reveal="footer">/);
+  assert.equal(resolve(['.footer-base'], 'background', 1440), 'var(--sky-top)');
+  // The band: about 70% of the window, never shorter than the image is at full width (2400x900: 37.5vw).
+  assert.equal(resolve(['.footer-scene'], 'height', 1440), 'max(70vh,37.5vw)');
+  assert.ok(Math.abs(37.5 - (SCENES.footer.height / SCENES.footer.width) * 100) < 1e-9);
+  // The invitation is set large, in the reading column.
+  assert.ok(px(resolve(['.footer-call'], 'font-size', 1440), 1440) >= 56);
+  // Its scrim: --ink over --scrim-deep over a pure white pixel (the brightest the illustration could be) is 7:1.
+  const ratio = contrast(colour(night['--ink']), over(colour(night['--scrim-deep']), [255, 255, 255, 1]));
+  assert.ok(ratio >= 7, `ink over the deep scrim over white is ${ratio.toFixed(2)}:1`);
+  // No header-and-footer scrim on the scene (it would dim it into a box).
+  assert.match(css, /:is\(\.site-header,\.site-footer:not\(\.site-footer--scene\)\)::before\{/);
+  // Pages on the old look keep the plain footer; and only the instrument look can ask for a scene or the line.
+  assert.match(pages().get('about/index.html'), /<footer class="site-footer">\n<p>Questions, or want to build something\?/);
+});
+
+test('room: a quarter of a window between chapters on wide screens, and the phone layout stays short', () => {
+  const gap = (width, height) => px(resolve(['.chapter'], 'margin-top', width), width, height);
+  for (const [width, height] of [[1280, 800], [1440, 900], [1920, 1080]]) {
+    const g = gap(width, height);
+    assert.ok(g >= 0.22 * height && g <= 0.28 * height, `${width}x${height}: ${g}px between chapters`);
+  }
+  assert.ok(gap(390, 844) <= 96, 'phones');
+  assert.ok(gap(800, 1024) <= 128, 'tablets');
 });

@@ -32,6 +32,7 @@ import { buildHome, shipsFromPublic } from '../workspace/home/build.mjs';
 import { buildMotion } from '../workspace/motion/build.mjs';
 import { buildCanvasUi } from '../workspace/canvasui/build.mjs';
 import { buildSkyfield } from '../workspace/skyfield/build.mjs';
+import { buildScenes } from '../workspace/scenes/build.mjs';
 import { siteIndex } from '../workspace/palette/index.mjs';
 await verifyManifest();
 await rm('dist', { recursive: true, force: true });
@@ -66,10 +67,12 @@ await buildStones('dist');
 await buildHeroName('dist');
 await buildMusic('dist');
 // The instrument pages' motion (/motion/), Canvas UI effects (/canvasui/) and live sky (/skyfield/, which
-// motion.js loads after the page; without it the pages keep their CSS sky).
+// motion.js loads after the page; without it the pages keep their CSS sky), and their scene illustrations
+// (/scenes/, the asset contract in workspace/scenes/build.mjs and SCENES in site/pages.mjs).
 await buildMotion('dist');
 await buildCanvasUi('dist');
 await buildSkyfield('dist');
+await buildScenes('dist');
 // These two edit pages other steps wrote, so they come after every step that writes HTML.
 await buildPalette('dist');
 await buildSharkBackground('dist');

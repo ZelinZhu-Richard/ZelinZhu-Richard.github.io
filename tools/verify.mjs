@@ -35,6 +35,18 @@ function localReference(ref, from) {
   }
 }
 
+// A srcset attribute's value: comma-separated candidates, each a URL and an optional width or density descriptor.
+const srcsetUrls = value => value.split(',').map(candidate => candidate.trim().split(/\s+/)[0]).filter(Boolean);
+// A WebP's pixel size from its first chunk (VP8X canvas, lossy VP8 frame or lossless VP8L), or null if it is not one.
+function webpSize(buf) {
+  if (buf.length < 30 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return null;
+  const kind = buf.toString('ascii', 12, 16);
+  if (kind === 'VP8X') return { width: buf.readUIntLE(24, 3) + 1, height: buf.readUIntLE(27, 3) + 1 };
+  if (kind === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+  if (kind === 'VP8L') { const bits = buf.readUInt32LE(21); return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 }; }
+  return null;
+}
+
 // Choices is intentionally unlisted: its URL must not be advertised by other pages.
 function choicesLink(ref, from) {
   if (from === 'choices/index.html') return false;
@@ -82,6 +94,8 @@ for (const [file, text] of documents) {
       localReference(m[1], file);
       if (choicesLink(m[1], file)) errors.push(`Unlisted Choices page linked from ${file}`);
     }
+    // A <picture>'s <source srcset> is fetched as surely as an <img src> (the small scene under 900px, for one).
+    for (const m of text.matchAll(/\ssrcset=["']([^"']+)["']/g)) for (const url of srcsetUrls(m[1])) localReference(url, file);
     // A share image on this site must be a file the build produced: a missing one shows as a blank link preview.
     for (const [tag] of text.matchAll(/<meta\b[^>]*>/g)) {
       if (!/["'](?:og:image|twitter:image)["']/.test(tag)) continue;
@@ -138,6 +152,23 @@ for (const file of ['canvasui/vendor/ripple.js', 'canvasui/vendor/glass.js']) {
   const text = documents.get(file) || '';
   if (!text.startsWith('/*') || !text.includes('MIT + Commons Clause License Condition v1.0') || !text.includes('Copyright (c) 2026 David Haz') || !text.includes('do not sell, sublicense, or redistribute the components themselves')) errors.push(`Canvas UI licence notice missing: ${file}`);
 }
+// The scene illustrations (workspace/scenes/build.mjs, SCENES in site/pages.mjs). A page that shows one names its large
+// file (<img src>) and its small one (<source srcset>): each must ship, and be a WebP whose own size is the width and
+// height the tag declares, so the page reserves the right box and nothing is stretched.
+for (const [file, text] of documents) {
+  if (!file.endsWith('.html')) continue;
+  for (const [tag] of text.matchAll(/<(?:img|source)\b[^>]*>/g)) {
+    const attr = name => new RegExp(`\\s${name}=["']([^"']*)["']`).exec(tag)?.[1];
+    for (const ref of [attr('src'), ...srcsetUrls(attr('srcset') || '')].filter(ref => ref?.startsWith('/scenes/'))) {
+      const path = ref.slice(1);
+      if (!names.has(path)) { errors.push(`Missing scene image ${ref} in ${file}`); continue; }
+      const size = webpSize(await readFile(`${root}/${path}`));
+      const declared = `${attr('width')}x${attr('height')}`;
+      if (!size) errors.push(`Scene image is not a WebP: ${ref} in ${file}`);
+      else if (`${size.width}x${size.height}` !== declared) errors.push(`Scene image ${ref} is ${size.width}x${size.height}, but ${file} declares ${declared}`);
+    }
+  }
+}
 // motion.js loads these by absolute path, which the module-path check above does not follow.
 const motionImports = [...(documents.get('motion/motion.js') || '').matchAll(/import\(\s*["'](\/[^"']+)["']\s*\)/g)].map(m => m[1]);
 for (const path of motionImports) if (!names.has(path.slice(1))) errors.push(`Missing module ${path} imported by motion/motion.js`);
@@ -168,6 +199,10 @@ for (const [file, text] of documents) {
     const path = new URL(url, `https://local.test/${file}`).pathname.slice(1);
     if (path.endsWith('.js') || path.endsWith('.mjs')) instrumentRuntime.add(path);
     if (path.endsWith('.css')) instrumentStyles.add(path);
+  }
+  for (const m of text.matchAll(/<(?:img|source)\b[^>]*\ssrcset=["']([^"']+)["']/g)) for (const candidate of srcsetUrls(m[1])) {
+    const url = candidate.replaceAll('&amp;', '&');
+    if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(url) && !/^data:/i.test(url)) errors.push(`External request from an instrument page: ${url} in ${file}`);
   }
   for (const [, inline] of text.matchAll(/<script(?![^>]*\ssrc=)(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g)) {
     if (REMOTE.test(code(inline)) || REQUESTS.test(code(inline))) errors.push(`Inline script on an instrument page requests another host: ${file}`);

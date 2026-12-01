@@ -7,7 +7,8 @@ import { readFile, stat } from 'node:fs/promises';
 import {
   TIMING, revealLength, odometerLength, batchDelay, arrivalPlan, clamp, lerp, damp, easeOutCubic, scrollProgress, viewProgress,
   parallaxOffset, parallaxTop, revealMode, passedMiddle, groupLines, odometer, countAt, tilt, ORRERY, orreryPose, crankPose, skyOptions,
-  quietZones, ROLL, TILT, LATE, boot,
+  quietZones, ROLL, TILT, LATE, boot, jumpedPast, FILL, lineFill, wordFill, wordTokens, TRACE, tracePath, traceLengthAt, tracePointAt,
+  traceTarget, unionRect, skyBoxes,
 } from '../motion.js';
 import { SKYFIELD_PRESET_NAMES } from '../../skyfield/skyfield.js';
 import { pages } from '../../../site/pages.mjs';
@@ -55,7 +56,7 @@ test('a block met above the middle appears at once; one met lower must be done b
 });
 
 test('reveal lengths: every kind finishes, staggers are capped, and the first screen assembles in under 900ms', () => {
-  for (const kind of ['rise', 'lines', 'items', 'rule', 'plate', 'plot', 'orrery', 'header', 'footer', 'eyebrow', 'eyebrow']) {
+  for (const kind of ['rise', 'lines', 'items', 'rule', 'plate', 'plot', 'orrery', 'header', 'footer', 'eyebrow', 'art', 'scene']) {
     const ms = revealLength(kind, 3);
     assert.ok(ms > 0 && ms <= 1100, `${kind}: ${ms}ms`);
   }
@@ -64,14 +65,132 @@ test('reveal lengths: every kind finishes, staggers are capped, and the first sc
   assert.equal(batchDelay(0, false), 0);
   assert.equal(batchDelay(99, false), TIMING.stepCap);
   assert.equal(batchDelay(99, true), TIMING.arriveCap);
-  // The arrival as it is on the Research page: the first eight blocks, in order, with the most lines and items
-  // any width can give them (a +40ms allowance covers the two frames between arming a block and letting it go).
+  // The arrival as it is on the Research page: the opening's six blocks, in order, with the most lines and items any
+  // width can give them (a +40ms allowance covers the two frames between arming a block and letting it go). The
+  // illustration also waits for its image to decode (at most TIMING.artWait): that wait is the network's, not the plan's.
   const body = research.slice(research.indexOf('<body'));
-  const first = [...body.matchAll(/data-reveal="([\w-]+)"/g)].slice(0, 8).map(m => m[1]);
-  assert.deepEqual(first, ['header', 'eyebrow', 'lines', 'lines', 'rise', 'orrery', 'rule', 'items']);
-  const plan = arrivalPlan(first.map(kind => [kind, kind === 'items' ? 4 : 99]));
+  const first = [...body.matchAll(/data-reveal="([\w-]+)"/g)].slice(0, 6).map(m => m[1]);
+  assert.deepEqual(first, ['header', 'eyebrow', 'lines', 'rise', 'rise', 'art']);
+  const plan = arrivalPlan(first.map(kind => [kind, 99]));
   assert.ok(plan.end + 40 < 900, `the first screen assembles in ${plan.end}ms (+40)`);
-  assert.deepEqual(plan.starts, [...plan.starts].sort((a, b) => a - b), 'in order: header, title, lede, readout');
+  assert.deepEqual(plan.starts, [...plan.starts].sort((a, b) => a - b), 'in order: header, eyebrow, title, lede, interests, illustration');
+  // The readout below it would still fit, were a short window to show it on arrival.
+  const all = [...body.matchAll(/data-reveal="([\w-]+)"/g)].slice(0, 9).map(m => m[1]);
+  assert.ok(arrivalPlan(all.map(kind => [kind, kind === 'items' ? 4 : 99])).end + 40 < 900);
+});
+
+test('a block the window jumped past is shown at once', () => {
+  assert.equal(jumpedPast(1200, 1500), true, 'wholly above the window');
+  assert.equal(jumpedPast(1500, 1500), true);
+  assert.equal(jumpedPast(1600, 1500), false, 'still reaching into the window: the observer has it');
+  // In reveal(), a block given a top above the middle (-1 here) appears instantly.
+  assert.equal(revealMode(-1, 900), 'instant');
+});
+
+test('lead paragraphs: each line fills from 70% to 40% of the window, its words one after another, in steps', () => {
+  const h = 1000;
+  assert.equal(lineFill(700, h), 0, 'at 70%: not yet');
+  assert.equal(lineFill(900, h), 0, 'below');
+  assert.equal(lineFill(400, h), 1, 'at 40%: done');
+  assert.equal(lineFill(100, h), 1, 'above');
+  assert.ok(Math.abs(lineFill(550, h) - 0.5) < 1e-9, 'half way');
+  // Words: the first starts with the line, the last finishes with it, each in turn; reversible (a function of p only).
+  const n = 9;
+  for (let k = 0; k < n; k++) {
+    assert.equal(wordFill(0, k, n), 0);
+    assert.equal(wordFill(1, k, n), 1);
+  }
+  assert.ok(wordFill(0.2, 0, n) > wordFill(0.2, 4, n), 'the first word ahead of the middle one');
+  assert.equal(wordFill(0.2, n - 1, n), 0, 'the last not started');
+  assert.equal(wordFill(0.5, 0, 1), 1, 'a one-word line fills over the first part of the travel');
+  for (let p = 0; p <= 1; p += 0.01) for (const k of [0, 3, 8]) {
+    const v = wordFill(p, k, n);
+    assert.ok(v >= 0 && v <= 1 && Math.abs(v / FILL.step - Math.round(v / FILL.step)) < 1e-6, `${v} in steps of ${FILL.step}`);
+  }
+  // Words and their spaces, exactly: joining them gives the sentence back, so nothing reflows.
+  const text = 'Deep learning on  brain imaging\ndata, at UNC PRIMES.';
+  const tokens = wordTokens(text);
+  assert.equal(tokens.map(t => t.text).join(''), text);
+  assert.deepEqual(tokens.filter(t => t.word).map(t => t.text), ['Deep', 'learning', 'on', 'brain', 'imaging', 'data,', 'at', 'UNC', 'PRIMES.']);
+});
+
+test('the drawn line: from the eyebrow to the invitation, an orbit round each dial, a swing in each tall gap', () => {
+  const input = {
+    rail: 227, start: [249, 170], end: [253, 5200], swing: 280, loop: 11,
+    stops: [
+      { from: 900, to: 1125, dial: 1163 },   // readout to Experience: a 225px gap, then its dial
+      { from: 2000, to: 2225, dial: 2263 },
+      { from: 3000, to: 3040, dial: 3078 },  // a gap too short to swing in
+      { from: 4200, to: 5100, dial: null },  // the last chapter to the footer's invitation
+    ],
+  };
+  const a = tracePath(input);
+  assert.deepEqual(tracePath(input), a, 'deterministic');
+  assert.match(a.d, /^M249 170C/, 'starts at the eyebrow');
+  assert.match(a.d, /C\d+(?:\.\d)? 5188 239 5200 253 5200$/, 'ends turning right into the invitation');
+  assert.doesNotMatch(a.d, /[^MLC\d .-]/, 'lines and cubic curves only');
+  const xs = a.samples.map(s => s[1]);
+  const ys = a.samples.map(s => s[2]);
+  // Never into the reading column except in a gap; never further left than its loops.
+  for (const [length, x, y] of a.samples) {
+    if (x > 249 + 0.5) assert.ok(input.stops.some(s => y >= s.from - 1 && y <= s.to + 1) || y <= 220 || y >= 5150, `x ${x} at y ${y} (length ${length})`);
+    assert.ok(x >= 227 - 2 * 11 - 0.5, `x ${x}`);
+  }
+  assert.ok(Math.max(...xs) >= 227 + 280 - 1, 'it swings out as far as asked');
+  // An orbit round each dial: a full circle left of the gutter, back where it began.
+  for (const dial of [1163, 2263, 3078]) {
+    const near = a.samples.filter(([, x, y]) => Math.abs(y - dial) <= 11.5 && x < 227);
+    assert.ok(near.some(([, x]) => x <= 227 - 21.5), `the loop at ${dial} reaches the far side`);
+  }
+  // The short gap is a straight run: no point right of the gutter between 3000 and 3040.
+  assert.ok(a.samples.filter(([, , y]) => y > 2990 && y < 3050).every(([, x]) => x <= 227.5));
+  // Lengths grow along it; the reach (the lowest point drawn so far) never goes back up.
+  a.samples.forEach((s, i) => { if (i) { assert.ok(s[0] >= a.samples[i - 1][0]); assert.ok(s[3] >= a.samples[i - 1][3]); } });
+  assert.equal(a.samples.at(-1)[0], a.length);
+  assert.ok(Math.max(...ys) === 5200);
+  // The scroll finds it: drawn as far as the head has reached, from none to all of it.
+  assert.equal(traceLengthAt(a.samples, 0), 0);
+  assert.equal(traceLengthAt(a.samples, 99999), a.length);
+  let last = -1;
+  for (let y = 0; y <= 5300; y += 37) { const l = traceLengthAt(a.samples, y); assert.ok(l >= last); last = l; }
+  const mid = traceLengthAt(a.samples, 2600);
+  const [hx, hy] = tracePointAt(a.samples, mid);
+  assert.ok(Math.abs(hy - 2600) < 2 && Math.abs(hx - 227) < 1, `the head at ${hx},${hy}`);
+  assert.deepEqual(tracePointAt(a.samples, a.length).map(Math.round), [253, 5200]);
+  // The head is on the reading line (62% down the window), then runs to the bottom over the page's last 12%.
+  assert.equal(traceTarget(1000, 900, 0.5), 1000 + 900 * TRACE.lead);
+  assert.equal(traceTarget(1000, 900, 1), 1900);
+  assert.ok(traceTarget(1000, 900, 0.94) > traceTarget(1000, 900, 0.88));
+  // With no gaps tall enough and no swing, it is the gutter and the loops only.
+  const plain = tracePath({ ...input, swing: 0 });
+  assert.ok(Math.max(...plain.samples.map(s => s[1])) <= 253 + 0.5);
+});
+
+test('the quiet boxes for the sky leave the hero illustration and the footer scene bright', () => {
+  // A stand-in page: main from 70 to 5000 with the opening's bottom at 900; the opening's words; a footer scene.
+  const els = {
+    main: { top: 70, left: 249, width: 942, height: 4930 },
+    '.opening': { top: 70, left: 249, width: 942, height: 830 },
+    '.site-header': { top: 0, left: 36, width: 1368, height: 70 },
+    '.footer-call': { top: 5300, left: 249, width: 700, height: 140 },
+    '.site-footer': { top: 5100, left: 0, width: 1440, height: 1200 },
+  };
+  // The eyebrow, the title, the lede, the interests at the opening's foot.
+  const words = [['P', { top: 150, left: 249, width: 300, height: 20 }], ['H1', { top: 190, left: 245, width: 830, height: 190 }], ['P', { top: 420, left: 249, width: 600, height: 100 }], ['P', { top: 820, left: 249, width: 400, height: 22 }]];
+  const notes = [{ rect: { top: 1200, left: 1240, width: 170, height: 160 }, offsetParent: {} }, { rect: { top: 2200, left: 1240, width: 170, height: 160 }, offsetParent: null }];
+  const doc = {
+    querySelector: s => (els[s] ? { rect: els[s] } : null),
+    querySelectorAll: s => (s === '.opening-text > *' ? words.map(([tagName, rect]) => ({ tagName, rect })) : s === '.margin-note' ? notes : []),
+  };
+  const { column, rest } = skyBoxes(doc, el => el.rect);
+  assert.deepEqual(column, { left: 249, top: 900, width: 942, height: 4100 }, 'the column starts under the opening and ends with <main>');
+  // The words as two boxes: the eyebrow and the wide title; then the narrower lede and interests, left of the
+  // illustration (one box round all four would dim the sky behind its left half).
+  assert.deepEqual(rest, [els['.site-header'], { left: 245, top: 150, width: 830, height: 230 }, { left: 249, top: 420, width: 600, height: 422 }, els['.footer-call'], notes[0].rect], 'the header, the words, the invitation (not the whole footer), a shown note');
+  assert.equal(unionRect([]), null);
+  // A page without a scene or an opening: the column from <main>'s top, and the whole footer.
+  const plain = { querySelector: s => (s === 'main' ? { rect: els.main } : s === '.site-footer' ? { rect: els['.site-footer'] } : null), querySelectorAll: () => [] };
+  assert.deepEqual(skyBoxes(plain, el => el.rect), { column: { left: 249, top: 70, width: 942, height: 4930 }, rest: [els['.site-footer']] });
 });
 
 test('words become lines by their tops; dials roll digit by digit and count from zero', () => {

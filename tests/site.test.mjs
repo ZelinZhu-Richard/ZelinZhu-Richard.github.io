@@ -4,13 +4,14 @@ import { join } from 'node:path';
 import { PARTS } from '../workspace/stones/parts.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pages } from '../site/pages.mjs';
+import { pages, SCENES } from '../site/pages.mjs';
 import { PROJECTS, LINKS } from '../site/content.mjs';
 import { homeContent } from '../workspace/home/content.mjs';
 import { RELEASE_DIR, readStamp } from '../workspace/home/stamp.mjs';
 import { HOME_FEED_LINK, HOME_FILES, HOME_INDEX_STYLE, RETIRED_PUBLIC, SHARED_FONTS, homeIndex, shipsFromPublic, withHomeIndex } from '../workspace/home/build.mjs';
 import { isUnlisted, siteIndex } from '../workspace/palette/index.mjs';
 import { FEED_PATH } from '../workspace/blog/feed.mjs';
+import { SCENE_ASSETS } from '../workspace/scenes/build.mjs';
 
 const release = file => readFile(join(RELEASE_DIR, file), 'utf8');
 
@@ -166,13 +167,19 @@ test('Research wears the instrument look: four numbered chapters under a readout
   // No sharks: the shark runtime's own opt-out. The canvas itself is still added by the build (tools/verify.mjs).
   assert.match(html, /<body data-ambient-background="off">/);
   assert.doesNotMatch(html, /tag-bubbles/, 'the soap bubbles stay on About');
-  // Each chapter opens with its graduated rule (an element, so it can be drawn), then the rail: a rolling dial and the heading.
-  const chapters = [...html.matchAll(/<section id="([\w-]+)" class="chapter" aria-labelledby="\1-title">\n<span class="rule rule--down" aria-hidden="true" data-reveal="rule"><span><\/span><\/span>\n<header class="chapter-rail"><h2 id="\1-title" data-reveal="lines"><span class="dial" data-count>(03\.\d)<\/span> ([^<]+)<\/h2>/g)].map(m => [m[1], m[2], m[3]]);
+  // Each chapter opens with its graduated rule (an element, so it can be drawn), then the rail: the giant numeral (hidden
+  // from assistive technology), a rolling dial and the heading; the drawn line loops round it (data-trace="stop").
+  const chapters = [...html.matchAll(/<section id="([\w-]+)" class="chapter" aria-labelledby="\1-title" data-trace="stop">\n<span class="rule rule--down" aria-hidden="true" data-reveal="rule"><span><\/span><\/span>\n<header class="chapter-rail"><span class="chapter-numeral" aria-hidden="true" data-drift="44">\d{2,4}<\/span><h2 id="\1-title" data-reveal="lines"><span class="dial" data-count>(03\.\d)<\/span> ([^<]+)<\/h2>/g)].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(chapters, [['experience', '03.1', 'Experience'], ['publications', '03.2', 'Publication'], ['methods', '03.3', 'Where the methods show up'], ['tools', '03.4', 'Tools']]);
   const readout = html.slice(html.indexOf('<nav class="readout" aria-label="On this page">'), html.indexOf('</nav>', html.indexOf('class="readout"')));
   assert.deepEqual([...readout.matchAll(/<a href="#([\w-]+)"><span class="dial">(03\.\d) · /g)].map(m => [m[1], m[2]]), chapters.map(([id, n]) => [id, n]));
   assert.ok(html.includes(`<p class="interests" data-reveal="rise"><span>Interests</span> ${RESEARCH.interests.join(' · ')}</p>`));
   assert.match(html, /<svg class="orrery"[^>]*aria-hidden="true"/);
+  // The scenes are named in the asset contract only (workspace/scenes builds them); every one is in a <picture> with
+  // its small file, and nothing else on the page points into /scenes/.
+  const scenes = [...html.matchAll(/(?:src|srcset)="(\/scenes\/[^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(scenes, ['/scenes/research-hero-sm.webp', '/scenes/research-hero.webp', '/scenes/footer-sm.webp', '/scenes/footer.webp']);
+  assert.equal((html.match(/<img src="\/scenes\/[^"]+" alt=""/g) || []).length, 2, 'decorative');
   // The live sky's canvas (workspace/skyfield) with this page's preset, behind everything and hidden from assistive
   // technology; the crank at the top of the window, also hidden. Without JavaScript both stay empty.
   assert.match(html, /<body data-ambient-background="off">\n<canvas class="skyfield" aria-hidden="true" data-preset="research"><\/canvas>\n<div class="sky-sides"/);
@@ -212,7 +219,16 @@ test('Al9ha reads as a past project and ZeroMind as the current one', async () =
   assert.ok(output.get('about/index.html').includes('<p class="org">ZeroMind</p>'));
   for (const [file, html] of output) {
     assert.doesNotMatch(html, /phoenix/i, `${file} still mentions the phoenix`);
-    if (html.includes('class="site-footer"')) assert.ok(html.includes('<a href="/">Back to the homepage</a>'), file);
-    if (html.includes('class="site-footer"')) assert.ok(html.includes('<li><a href="/contacts/">Contact</a></li>'), `${file}: the footer index links the Contact page`);
+    const hasFooter = /<footer class="site-footer[ "]/.test(html);
+    if (hasFooter) assert.ok(html.includes('<a href="/">Back to the homepage</a>'), file);
+    if (hasFooter) assert.ok(html.includes('<li><a href="/contacts/">Contact</a></li>'), `${file}: the footer index links the Contact page`);
   }
+  assert.ok(/<footer class="site-footer site-footer--scene">/.test(output.get('research/index.html')), 'Research has the scene footer, and the checks above cover it');
+});
+
+test('the pages name the scene images at the sizes workspace/scenes makes them', () => {
+  // SCENES (site/pages.mjs) writes the <picture> tags; SCENE_ASSETS (workspace/scenes/build.mjs) is what ships, and its
+  // own test reads each file's WebP header. Together: every declared width and height is the file's real size.
+  const named = Object.values(SCENES).flatMap(s => [`${s.src} ${s.width}x${s.height}`, `${s.sm} ${s.smWidth}x${s.smHeight}`]);
+  assert.deepEqual(named.sort(), SCENE_ASSETS.map(a => `/scenes/${a.file} ${a.width}x${a.height}`).sort());
 });
