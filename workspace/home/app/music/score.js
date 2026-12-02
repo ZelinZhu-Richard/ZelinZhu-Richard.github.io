@@ -1,25 +1,58 @@
-// The ambient music, as data: its tuning, the four chords and how they are voiced, the
-// bell walk, the mix, the reverb's impulse response and the level budget.
-// Pure: no imports, no globals, no Math.random, so plain node can check every note.
-// ambient.js plays it with WebAudio; tests/music.test.mjs checks it.
+// The lo-fi beat, as data: its tuning, tempo and swing, the chords and how they are voiced,
+// the form, the melody's hooks, every part's notes and hits (seeded), every envelope as gain
+// breakpoints, and the mix. Pure: no imports, no globals, no Math.random, so plain node can
+// check every note. ambient.js plays it with WebAudio, sounds.js makes its drum and noise
+// buffers, scripts/lofi-preview.mjs renders it offline to a WAV, tests/music.test.mjs checks it.
 //
-// The piece: D major, four chords of 16 s each (Dmaj9, Bm11, Gmaj9, A6/9), voiced so the
-// tones two chords share keep sounding across the change. A soft pad (a sine and a quiet
-// triangle per tone, 3 cents apart, under a gentle low-pass), a very quiet sub on each
-// root, and every 3 to 8 s one bell from the D major pentatonic, chosen by a seeded random
-// walk that prefers steps. At a change, a tone that leaves next to one that arrives (a
-// step, a third or a fourth away) fades quickly, so the two never beat at equal level.
-// Everything is tuned to the hover notes' D5 in just intonation, so a hover note (the
-// engine's, or the app's own without WebGL, useSound.js) lands on a pitch of the piece.
+// The piece: D major at 76 bpm, 4/4, swung sixteenths (60 %), the keys and the snare a
+// little behind the beat. An electric piano plays rolled, rooted seventh and ninth chords
+// whose top voice moves, and a singable hook (a call and its answer over two bars each),
+// over a round bass that locks to the kick, a soft kick, a late snare on 2 and 4, swung
+// hats with ghost notes, and the record's crackle.
+//   intro (2 bars: the keys and the hook's answer, muffled) | Em9 | A9sus4 |
+//   A   | Gmaj9 | F#m11 | Em9 | A9sus4 | Gmaj9 | F#m11 | Em9 | A9sus4 |
+//   A2  | Gmaj9 | F#m11 | Em9 | A9sus4 | Gmaj9 | F#m11 | Em9 A9sus4 | D6/9 |
+//   B   | Bm11 | E9sus4 | Gmaj7 | A9sus4 | Bm11 | E9sus4 | Gmaj9 | A9sus4 |
+// then A A2 B A2 over and over (101 s). The hooks come back every section; each section
+// draws only their ornaments and endings, its 2-bar comping, kick and bass cells and its hat
+// figure from the seed, and every 8 or 16 bars a breath: the drums drop out for a bar or
+// half a bar, the melody plays only its answers or rests, the hats change.
+//
+// No C# sounds anywhere. The hover notes are the D major pentatonic, and the first and most
+// frequent of them, D5, would sit a minor ninth or a semitone over any C# under it, so the
+// chords are voiced without it (the dominant is a sus chord) and the melody is the hover
+// notes' own pentatonic.
+//
+// Tuning: the chords are quarter-comma meantone on the hover notes' D5 (pure major thirds,
+// fifths 5.4 cents narrow; the hover notes' D and F# exactly, A and B within 5.4 cents, E
+// within 10.8). The melody, a single line in the hover notes' register, takes the hover
+// notes' own just pitches, except where the chord under it holds the same note: there it
+// takes the chord's pitch, so it never beats against the chord.
 
 // ---- tuning ---------------------------------------------------------------------------
 
 /** D5 in Hz: the hover notes' root (engine/audio/tuning.js; the test holds the two equal). */
 export const D5 = 587.33;
-/** Just ratios over D for the seven notes of D major. The hover pentatonic is D E F# A B. */
-export const RATIOS = Object.freeze({ D: 1, E: 9 / 8, 'F#': 5 / 4, G: 4 / 3, A: 3 / 2, B: 5 / 3, 'C#': 15 / 8 });
-/** The D major pentatonic: the hover notes' scale, and the only notes the bells play. */
+/** The meantone fifth: four of them make a pure major third, 5/4, two octaves up. */
+export const FIFTH = 5 ** 0.25;
+/** Each note of D major, in fifths from D. */
+const FIFTHS_FROM_D = Object.freeze({ G: -1, D: 0, A: 1, E: 2, B: 3, 'F#': 4, 'C#': 5 });
+/** @param {number} r */
+function octaveReduce(r) {
+  let x = r;
+  while (x >= 2) x /= 2;
+  while (x < 1) x *= 2;
+  return x;
+}
+/** Ratios over D, in [1, 2), for the seven notes of D major (meantone). */
+export const RATIOS = Object.freeze(Object.fromEntries(Object.entries(FIFTHS_FROM_D).map(([pc, k]) => [pc, octaveReduce(FIFTH ** k)])));
+/** The hover notes' just ratios over D (engine/audio/tuning.js): the melody's own tuning. */
+export const JUST_RATIOS = Object.freeze({ D: 1, E: 9 / 8, 'F#': 5 / 4, A: 3 / 2, B: 5 / 3 });
+/** D major, and its pentatonic: the hover notes' scale. */
+export const SCALE = Object.freeze(['D', 'E', 'F#', 'G', 'A', 'B', 'C#']);
 export const PENTATONIC = Object.freeze(['D', 'E', 'F#', 'A', 'B']);
+/** Scientific octaves start at C, so C# opens each octave, just under its D. */
+const OCTAVE_ORDER = Object.freeze(['C#', 'D', 'E', 'F#', 'G', 'A', 'B']);
 
 /**
  * 'F#4' -> ['F#', 4]. Only the seven notes of D major exist here.
@@ -33,8 +66,8 @@ export function parseNote(name) {
 }
 
 /**
- * A note's frequency: D4 (D5 / 2) times a power of two times its just ratio. Octave
- * numbers are scientific, so C# sits below D in its octave (C#5 = D4 * 15/8).
+ * A note's frequency in the chords' meantone: D4 (D5 / 2) times a power of two times its
+ * ratio. C#5 sits just under D5 (D4 * ratio(C#)).
  * @param {string} name
  */
 export function noteHz(name) {
@@ -42,8 +75,34 @@ export function noteHz(name) {
   return (D5 / 2) * 2 ** (octave - 4 - (pc === 'C#' ? 1 : 0)) * RATIOS[pc];
 }
 
+/**
+ * A pentatonic note at the hover notes' just pitch (D5 * 9/8 for E5, and so on).
+ * @param {string} name
+ */
+export function justHz(name) {
+  const [pc, octave] = parseNote(name);
+  if (!Object.hasOwn(JUST_RATIOS, pc)) throw new RangeError(`music: not a pentatonic note: ${name}`);
+  return (D5 / 2) * 2 ** (octave - 4) * JUST_RATIOS[/** @type {keyof typeof JUST_RATIOS} */ (pc)];
+}
+
 /** @param {string} name */
 export const pitchClass = name => parseNote(name)[0];
+/** A note's place on the D major scale, in scale steps (C#0 = 0). @param {string} name */
+export function degree(name) {
+  const [pc, octave] = parseNote(name);
+  return 7 * octave + OCTAVE_ORDER.indexOf(pc);
+}
+/** The note at a scale step (the inverse of degree). @param {number} d */
+export function noteAt(d) {
+  const octave = Math.floor(d / 7);
+  return `${OCTAVE_ORDER[d - 7 * octave]}${octave}`;
+}
+/** Signed distance in cents from b to a. @param {number} a @param {number} b */
+export const cents = (a, b) => 1200 * Math.log2(a / b);
+/** Pitch classes in semitones from C, for interval checks. */
+export const SEMITONES = Object.freeze({ 'C#': 1, D: 2, E: 4, 'F#': 6, G: 7, A: 9, B: 11 });
+/** Whether two pitch classes are a semitone apart (a minor second, seventh or ninth). @param {string} a @param {string} b */
+export const semitoneApart = (a, b) => [1, 11].includes((((SEMITONES[/** @type {'D'} */ (a)] - SEMITONES[/** @type {'D'} */ (b)]) % 12) + 12) % 12);
 
 // ---- seeded randomness ----------------------------------------------------------------
 // The engine's generator (engine/core/rng.js: sfc32 seeded by cyrb128), repeated here
@@ -92,50 +151,617 @@ export function rngFor(seed, key) {
   return next;
 }
 
-/** The seed of every draw in the piece (the bell walk, the reverb's and the air's noise). */
-export const MUSIC_SEED = 'home-music';
+/** The seed of every draw in the piece. */
+export const MUSIC_SEED = 'home-lofi';
+
+/** @param {() => number} rng @param {number} lo @param {number} hi */
+const between = (rng, lo, hi) => lo + (hi - lo) * rng();
+
+// ---- time -----------------------------------------------------------------------------
+
+export const BPM = 76;
+export const BEAT_S = 60 / BPM;
+export const BAR_S = 4 * BEAT_S;
+/** Sixteenths per bar. */
+export const STEPS = 16;
+/** Swung sixteenths: the first of each pair takes 60 % of the eighth. */
+export const SWING = 0.6;
+
+/**
+ * Seconds from the bar line to sixteenth `step` (0..16, or more for a note's end): eighths
+ * are even, the off-sixteenths come late.
+ * @param {number} step
+ */
+export const stepTime = step => (Math.floor(step / 2) + (step % 2 ? SWING : 0)) * BEAT_S / 2;
+
+/**
+ * How far behind the grid each part plays (seconds, [least, most]): the keys and the bass
+ * lay back, the snare drags, the kick sits on the beat. Every offset is positive, so no
+ * event comes before its bar line. The hats' feel depends on where they fall (HAT_FEEL).
+ */
+export const FEEL = Object.freeze({
+  keys: Object.freeze([0.006, 0.016]),
+  melody: Object.freeze([0.004, 0.014]),
+  bass: Object.freeze([0.008, 0.016]),
+  kick: Object.freeze([0, 0.004]),
+  snare: Object.freeze([0.012, 0.02]),
+  rim: Object.freeze([0.01, 0.018]),
+  hat: Object.freeze([0, 0.016]),
+});
+/**
+ * The hats' pocket: on the beat they are tight, the off-eighths (the 'and's) drag 10 to
+ * 16 ms, the swung sixteenths sit on their (already late) swung place.
+ */
+export const HAT_FEEL = Object.freeze({ beat: Object.freeze([0, 0.003]), off: Object.freeze([0.01, 0.016]), swung: Object.freeze([0, 0.003]) });
+/** @param {number} step */
+export const hatFeel = step => (step % 4 === 0 ? HAT_FEEL.beat : step % 2 === 0 ? HAT_FEEL.off : HAT_FEEL.swung);
+/** The keys roll each chord, bottom to top or top to bottom, over this many seconds in all (least, most). */
+export const ROLL_S = Object.freeze([0.015, 0.039]);
+/** The latest any event comes after its grid time (seconds): the most feel plus a whole roll. */
+export const MAX_LATE_S = FEEL.keys[1] + ROLL_S[1];
 
 // ---- harmony --------------------------------------------------------------------------
 
-/** Seconds per chord. The four chords cycle every 64 s. */
-export const CHORD_S = 16;
 /**
- * A tone held across chords is struck afresh after this many chords, so every tone is a
- * finite event the scheduler can pick up again on a resume. F#4 is in all four chords, so
- * it is the one tone this happens to. The new copy rises over exactly the time the old one
- * falls, and ambient.js starts both on a whole cycle of the song clock, so the two are in
- * phase and sum to a steady tone: the restrike is not heard.
- */
-export const MAX_HOLD_CHORDS = 3;
-
-/**
- * @typedef {Readonly<{ name: string, pad: readonly string[], sub: string, bells: readonly string[] }>} Chord
- *   pad: the voicing, low to high; sub: the root an octave under the pad's lowest tone;
- *   bells: the pentatonic pitch classes a bell may play over it.
+ * @typedef {Readonly<{
+ *   name: string, root: string, tones: readonly string[], avoid: readonly string[],
+ *   voicing: readonly string[], bass: string, fifth: string,
+ * }>} Chord
+ *   tones: the pitch classes that sound in it (the keys' voicing and the bass); avoid:
+ *   pentatonic notes the melody never plays over it; voicing: the keys' notes, low to high;
+ *   bass: its root in the bass register; fifth: the bass's other note, the fifth above that
+ *   root (F#m11, which has no fifth here, takes the fourth: B).
  */
 
-/** @type {readonly Chord[]} */
-export const CHORDS = Object.freeze([
-  // D3 A3 C#4 E4 F#4: root, fifth, major seventh, ninth, third.
-  { name: 'Dmaj9', pad: ['D3', 'A3', 'C#4', 'E4', 'F#4'], sub: 'D2', bells: [...PENTATONIC] },
-  // A3, E4 and F#4 hold; C#4 steps up to D4; the bass falls a third.
-  { name: 'Bm11', pad: ['B2', 'A3', 'D4', 'E4', 'F#4'], sub: 'B1', bells: [...PENTATONIC] },
-  // A3, D4 and F#4 hold; E4 settles on B3.
-  { name: 'Gmaj9', pad: ['G2', 'A3', 'B3', 'D4', 'F#4'], sub: 'G1', bells: [...PENTATONIC] },
-  // B3 and F#4 hold; D4 steps down to C#4; E4 comes back. No D bell over its C#.
-  { name: 'A6/9', pad: ['A2', 'B3', 'C#4', 'E4', 'F#4'], sub: 'A1', bells: ['E', 'F#', 'A', 'B'] },
-].map(chord => Object.freeze({ ...chord, pad: Object.freeze(chord.pad), bells: Object.freeze(chord.bells) })));
+/** @type {Readonly<Record<string, Chord>>} */
+export const CHORDS = Object.freeze(Object.fromEntries([
+  // Rooted voicings: the left hand's root (or a shell) above the bass, the right hand open
+  // up to B4, so each chord reads as itself on a small speaker without the bass, and the
+  // top voice has a line of its own (A4 A4 F#4 B4 in A, E4 F#4 F#4 B4 in B). No C#.
+  { name: 'Gmaj9', root: 'G', tones: ['G', 'B', 'F#', 'A', 'D'], avoid: [], voicing: ['G3', 'B3', 'F#4', 'A4'], bass: 'G2', fifth: 'D3' },
+  { name: 'F#m11', root: 'F#', tones: ['F#', 'B', 'E', 'A'], avoid: ['D'], voicing: ['F#3', 'B3', 'E4', 'A4'], bass: 'F#2', fifth: 'B2' },
+  { name: 'Em9', root: 'E', tones: ['E', 'G', 'D', 'F#', 'B'], avoid: [], voicing: ['E3', 'G3', 'D4', 'F#4'], bass: 'E2', fifth: 'B2' },
+  { name: 'A9sus4', root: 'A', tones: ['A', 'D', 'G', 'B', 'E'], avoid: [], voicing: ['A3', 'D4', 'G4', 'B4'], bass: 'A2', fifth: 'E3' },
+  { name: 'D6/9', root: 'D', tones: ['D', 'F#', 'B', 'E', 'A'], avoid: [], voicing: ['D3', 'F#3', 'B3', 'E4', 'A4'], bass: 'D2', fifth: 'A2' },
+  { name: 'Bm11', root: 'B', tones: ['B', 'A', 'D', 'E', 'F#'], avoid: [], voicing: ['B2', 'A3', 'D4', 'E4'], bass: 'B2', fifth: 'F#3' },
+  { name: 'E9sus4', root: 'E', tones: ['E', 'A', 'D', 'F#', 'B'], avoid: [], voicing: ['E3', 'A3', 'D4', 'F#4'], bass: 'E2', fifth: 'B2' },
+  { name: 'Gmaj7', root: 'G', tones: ['G', 'B', 'D', 'F#'], avoid: [], voicing: ['G3', 'B3', 'D4', 'F#4'], bass: 'G2', fifth: 'D3' },
+].map(c => [c.name, Object.freeze({ ...c, tones: Object.freeze(c.tones), avoid: Object.freeze(c.avoid), voicing: Object.freeze(c.voicing) })])));
 
-/** @param {number} k chord index from the start of the piece */
-export const chordOf = k => CHORDS[((k % CHORDS.length) + CHORDS.length) % CHORDS.length];
+/** Bars before the first section: the keys alone. */
+export const INTRO_BARS = 2;
+export const SECTION_BARS = 8;
+/** The sections, in order, over and over. */
+export const FORM = Object.freeze(['A', 'A2', 'B', 'A2']);
+/** Each kind's bars: one chord, or two (the second on beat 3). */
+export const HARMONY = Object.freeze({
+  intro: Object.freeze([['Em9'], ['A9sus4']]),
+  A: Object.freeze([['Gmaj9'], ['F#m11'], ['Em9'], ['A9sus4'], ['Gmaj9'], ['F#m11'], ['Em9'], ['A9sus4']]),
+  A2: Object.freeze([['Gmaj9'], ['F#m11'], ['Em9'], ['A9sus4'], ['Gmaj9'], ['F#m11'], ['Em9', 'A9sus4'], ['D6/9']]),
+  B: Object.freeze([['Bm11'], ['E9sus4'], ['Gmaj7'], ['A9sus4'], ['Bm11'], ['E9sus4'], ['Gmaj9'], ['A9sus4']]),
+});
+/** The second chord of a two-chord bar comes at this step (beat 3). */
+export const SPLIT_STEP = 8;
+
+/** @param {number} bar */
+function checkBar(bar) {
+  if (!Number.isInteger(bar) || bar < 0) throw new RangeError(`music: bad bar ${bar}`);
+  return bar;
+}
+
+/** Section index of a bar; -1 in the intro. @param {number} bar */
+export const sectionOf = bar => (checkBar(bar) < INTRO_BARS ? -1 : Math.floor((bar - INTRO_BARS) / SECTION_BARS));
+/** The kind of section s ('intro' for -1). @param {number} s */
+export const kindOf = s => (s < 0 ? 'intro' : FORM[s % FORM.length]);
+/** The first bar of section s. @param {number} s */
+export const sectionStart = s => (s < 0 ? 0 : INTRO_BARS + s * SECTION_BARS);
 
 /**
- * The chord sounding at song time t (seconds).
+ * The chords of a bar: [{ chord, step }], one or two.
+ * @param {number} bar
+ * @returns {{ chord: Chord, step: number }[]}
+ */
+export function harmonyOf(bar) {
+  const s = sectionOf(bar);
+  const names = HARMONY[/** @type {keyof typeof HARMONY} */ (kindOf(s))][bar - sectionStart(s)];
+  return names.map((name, i) => ({ chord: CHORDS[name], step: i === 0 ? 0 : SPLIT_STEP }));
+}
+
+/**
+ * The chord sounding at song time t (by the harmonic grid, not the keys' anticipations).
  * @param {number} t
  */
 export function chordAt(t) {
-  const index = Math.max(0, Math.floor(t / CHORD_S));
-  return { index, chord: chordOf(index), start: index * CHORD_S, end: (index + 1) * CHORD_S };
+  const bar = Math.max(0, Math.floor(t / BAR_S));
+  const into = t - bar * BAR_S;
+  const chords = harmonyOf(bar);
+  const now = chords.length > 1 && into >= stepTime(SPLIT_STEP) ? chords[1] : chords[0];
+  return { bar, chord: now.chord, name: now.chord.name };
+}
+
+/** The chord at a step of a bar. @param {number} bar @param {number} step */
+export function chordOfStep(bar, step) {
+  const chords = harmonyOf(bar);
+  return chords.length > 1 && step >= SPLIT_STEP ? chords[1].chord : chords[0].chord;
+}
+
+/** The pitch classes a chord holds: its keys' voicing and its bass's root and second note. @param {Chord} chord */
+export const heldBy = chord => new Set([...chord.voicing, chord.bass, chord.fifth].map(pitchClass));
+
+/**
+ * The melody's pitch over a chord: the chord's own (meantone) pitch where the chord holds
+ * that note, the hover notes' just pitch everywhere else.
+ * @param {string} note @param {Chord} chord
+ */
+export const melodyHz = (note, chord) => (heldBy(chord).has(pitchClass(note)) ? noteHz(note) : justHz(note));
+
+// ---- the form -------------------------------------------------------------------------
+
+/**
+ * @typedef {Readonly<{
+ *   section: number, kind: string,
+ *   melody: 'full' | 'answers' | 'rest',
+ *   hats: 'eighths' | 'sixteenths',
+ *   end: 'on' | 'drop' | 'half' | 'kickless',
+ *   comp: number, fill: number, two: number, kicks: number, kickFill: number, fifths: boolean,
+ * }>} SectionPlan
+ *   melody: which of the four two-bar phrases play (answers: the second and fourth); hats:
+ *   the closed-hat figure; end: the last bar's drums (drop: none, half: only its first two
+ *   beats, kickless: snare and hats only); comp, fill, two: the keys' 2-bar cell, its
+ *   bar 4 and 8 variation and its two-chord figure; kicks, kickFill: the kick's 2-bar cell
+ *   and its bar 4 pickup; fifths: the bass goes to the fifth on the 'and' of 3.
+ */
+
+/** Phrases (0..3) that play in each melody mode. */
+export const MELODY_PHRASES = Object.freeze({
+  full: Object.freeze([0, 1, 2, 3]), answers: Object.freeze([1, 3]), rest: Object.freeze([]),
+});
+
+/**
+ * What changes in section s: drawn from its own stream of the seed. The first section has
+ * the whole melody; every second section ends with the drums out for a bar or half a bar;
+ * only a B section may leave the melody out altogether.
+ * @param {number} s @param {number | string} [seed]
+ * @returns {SectionPlan}
+ */
+export function sectionPlan(s, seed = MUSIC_SEED) {
+  if (!Number.isInteger(s) || s < 0) throw new RangeError(`music: bad section ${s}`);
+  const rng = rngFor(seed, `lofi:section:${s}`);
+  const kind = kindOf(s);
+  const m = rng();
+  /** @type {SectionPlan['melody']} */
+  let melody;
+  if (s === 0) melody = 'full';
+  else if (kind === 'B') melody = m < 0.4 ? 'full' : m < 0.7 ? 'answers' : 'rest';
+  else melody = m < 0.65 ? 'full' : 'answers';
+  const h = rng();
+  const hats = kind === 'B' ? (h < 0.7 ? 'sixteenths' : 'eighths') : (h < 0.75 ? 'eighths' : 'sixteenths');
+  const e = rng();
+  const end = s % 2 === 1 ? (e < 0.5 ? 'drop' : 'half') : s > 0 && e < 0.35 ? 'kickless' : 'on';
+  const g = rngFor(seed, `lofi:groove:${s}`);
+  const comp = Math.floor(g() * COMP_CELLS.length);
+  const fill = Math.floor(g() * COMP_FILLS.length);
+  const two = Math.floor(g() * COMP_TWO.length);
+  const kickCells = KICK_CELLS[kind === 'B' ? 'B' : 'A'];
+  const kicks = Math.floor(g() * kickCells.length);
+  const kickFill = Math.floor(g() * KICK_FILLS[kind === 'B' ? 'B' : 'A'].length);
+  const fifths = g() < 0.5;
+  return Object.freeze({ section: s, kind, melody, hats, end, comp, fill, two, kicks, kickFill, fifths });
+}
+
+/**
+ * The drums of a bar: 'none' in the intro, else 'on' or its section's ending in the last bar.
+ * @param {number} bar @param {number | string} [seed]
+ */
+export function drumsOf(bar, seed = MUSIC_SEED) {
+  const s = sectionOf(bar);
+  if (s < 0) return 'none';
+  return bar - sectionStart(s) === SECTION_BARS - 1 ? sectionPlan(s, seed).end : 'on';
+}
+
+// ---- events ---------------------------------------------------------------------------
+
+/**
+ * @typedef {{ part: 'keys', role: 'chord' | 'melody', chord: string, bar: number, step: number, note: string, hz: number, time: number, dur: number, velocity: number }} KeysEvent
+ * @typedef {{ part: 'bass', role: 'root' | 'fifth' | 'approach', chord: string, target: string, bar: number, step: number, note: string, hz: number, time: number, dur: number, velocity: number }} BassEvent
+ * @typedef {{ part: 'kick' | 'snare' | 'rim' | 'hat' | 'open', bar: number, step: number, time: number, velocity: number, variant: number, choke: number | null }} DrumEvent
+ * @typedef {KeysEvent | BassEvent | DrumEvent} MusicEvent
+ *   Song time in seconds. A keys or bass note sounds from `time` for `dur`, then releases.
+ *   choke: when an open hat is cut by the next closed one.
+ */
+
+/** The parts that are drum hits (one buffer each). */
+export const DRUM_PARTS = Object.freeze(['kick', 'snare', 'rim', 'hat', 'open']);
+
+/**
+ * The keys' comping, a 2-bar cell per section: [step, length in steps, velocity scale] for
+ * each of its two bars. It repeats through the section; bars 4 and 8 take its variation.
+ */
+const COMP_CELLS = Object.freeze([
+  [[[0, 6, 1], [7, 9, 0.8]], [[2, 12, 1]]], // a hit, a push on the 'a' of 2 held; then laid back on the 'and' of 1
+  [[[0, 14, 1]], [[0, 5, 1], [10, 6, 0.85]]], // the whole bar; then 1 and the 'and' of 3
+  [[[0, 5, 1], [10, 6, 0.85]], [[2, 12, 1]]],
+  [[[2, 12, 1]], [[0, 6, 1], [7, 9, 0.8]]],
+]);
+/** Bars 4 and 8: three short stabs, the whole bar, or the push. */
+const COMP_FILLS = Object.freeze([
+  [[0, 3, 1], [6, 3, 0.75], [10, 6, 0.85]],
+  [[0, 14, 1]],
+  [[0, 6, 1], [7, 9, 0.8]],
+]);
+/** A bar with the drums out: one chord, held. */
+const COMP_HELD = Object.freeze([[0, 15, 1]]);
+/** Comping in a two-chord bar: [step, length, velocity scale, which chord]. */
+const COMP_TWO = Object.freeze([
+  [[0, 7, 1, 0], [8, 8, 0.9, 1]],
+  [[0, 6, 1, 0], [7, 9, 0.9, 1]], // the second chord anticipated on the 'a' of 2
+]);
+/** The intro's two bars. */
+const COMP_INTRO = Object.freeze([[[0, 14, 1]], [[0, 6, 1], [7, 9, 0.8]]]);
+
+/** Kick steps, a 2-bar cell per section (the snare is always on 4 and 12: beats 2 and 4). */
+const KICK_CELLS = Object.freeze({
+  A: Object.freeze([[[0, 10], [0, 7, 10]], [[0, 7, 10], [0, 10]], [[0, 10], [0, 3, 10]]]),
+  B: Object.freeze([[[0, 3, 10], [0, 10]], [[0, 10], [0, 3, 10]], [[0, 7, 10], [0, 10]]]),
+});
+/** Bar 4 of a section: a pickup into bar 5 (step 15 is the swung 'a' of 4). */
+const KICK_FILLS = Object.freeze({
+  A: Object.freeze([[0, 10, 15], [0, 7, 10, 15]]),
+  B: Object.freeze([[0, 10, 13], [0, 3, 10, 13]]),
+});
+/** Kick steps that are pickups, played softer. */
+const PICKUPS = Object.freeze([13, 15]);
+export const SNARE_STEPS = Object.freeze([4, 12]);
+
+/**
+ * The bass under each kick pattern: [step, 'R' root | '5' fifth | 'A' an approach to the
+ * next bar's root, length in steps]. It hits with the kick.
+ */
+const BASS_FOR_KICKS = Object.freeze({
+  '0,10': [[0, 'R', 8], [10, 'R', 4], [14, 'A', 2]],
+  '0,7,10': [[0, 'R', 6], [7, 'R', 3], [10, '5', 3], [14, 'A', 2]],
+  '0,3,10': [[0, 'R', 3], [3, 'R', 5], [10, '5', 4], [14, 'A', 2]],
+  '0,10,13': [[0, 'R', 8], [10, 'R', 3], [13, 'A', 3]],
+  '0,3,10,13': [[0, 'R', 3], [3, 'R', 5], [10, '5', 3], [13, 'A', 3]],
+  '0,10,15': [[0, 'R', 8], [10, '5', 4], [15, 'A', 1]],
+  '0,7,10,15': [[0, 'R', 6], [7, 'R', 3], [10, '5', 4], [15, 'A', 1]],
+});
+/** Two chords: 'R' the first root, 'S' the second. */
+const BASS_TWO = Object.freeze([[0, 'R', 6], [8, 'S', 5], [14, 'A', 2]]);
+/** A bar without drums: one long root. */
+const BASS_HELD = Object.freeze([[0, 'R', 15]]);
+
+/** Closed hats: [step, velocity]. Accented on the beat, the 'and's softer, swung ghost sixteenths between. */
+export const HATS = Object.freeze({
+  eighths: Object.freeze([[0, 0.5], [2, 0.36], [3, 0.14], [4, 0.46], [6, 0.36], [7, 0.16], [8, 0.5], [10, 0.36], [11, 0.14], [12, 0.46], [14, 0.36], [15, 0.2]].map(h => Object.freeze(h))),
+  sixteenths: Object.freeze([[0, 0.46], [2, 0.34], [3, 0.22], [4, 0.42], [5, 0.12], [6, 0.34], [7, 0.2], [8, 0.46], [10, 0.34], [11, 0.22], [12, 0.42], [13, 0.12], [14, 0.32], [15, 0.24]].map(h => Object.freeze(h))),
+});
+/** The open hat, on the 'and' of 4 in these bars of a section, when the drums play on. */
+const OPEN_BARS = Object.freeze([3, 7]);
+export const OPEN_STEP = 14;
+/** Ghost notes on the rim: [bar of the section, step, velocity]. */
+export const GHOSTS = Object.freeze([[1, 7, 0.22], [5, 7, 0.22], [3, 15, 0.28], [7, 15, 0.28]].map(g => Object.freeze(g)));
+
+/** The melody's notes: A4 to F#5, the hover notes' pentatonic, over the chords' top voice. */
+export const MELODY_RANGE = Object.freeze(['A4', 'F#5']);
+/** A phrase's notes end by this step from its start: the last beat and a half of its two bars stay empty. */
+export const PHRASE_END = 26;
+/** The melody's notes as scale steps, low to high: A4 B4 D5 E5 F#5. */
+const MELODY_DEGREES = Object.freeze((() => {
+  const out = [];
+  for (let d = degree(MELODY_RANGE[0]); d <= degree(MELODY_RANGE[1]); d++) if (PENTATONIC.includes(pitchClass(noteAt(d)))) out.push(d);
+  return out;
+})());
+/** The notes a melody may play over a chord, low to high. @param {Chord} chord */
+export const melodyNotes = chord => MELODY_DEGREES.map(noteAt).filter(n => !chord.avoid.includes(pitchClass(n)));
+
+/** @param {[number, number, string][]} list */
+const phrase = list => Object.freeze(list.map(([step, len, note]) => Object.freeze({ step, len, note })));
+/**
+ * The hooks, written out: [step from the phrase's first bar line, length in steps, note].
+ * A: the call rises A-B-D-E and falls back (Gmaj9 | F#m11); the answer peaks on F#5 and
+ * lands on D5 (Em9 | A9sus4); the call comes again ending a step higher, a question; the
+ * close falls from F#5 to the open fifth (A), or rises to F#5 and lands home on D5 over
+ * D6/9 (A2). B falls from F#5 for contrast and answers by rising to it again.
+ */
+export const HOOKS = Object.freeze({
+  A: Object.freeze({
+    call: phrase([[2, 2, 'A4'], [4, 2, 'B4'], [6, 4, 'D5'], [10, 2, 'E5'], [12, 4, 'D5'], [18, 2, 'B4'], [20, 6, 'A4']]),
+    answer: phrase([[2, 2, 'A4'], [4, 2, 'B4'], [6, 4, 'D5'], [10, 2, 'F#5'], [12, 4, 'E5'], [16, 8, 'D5']]),
+    again: phrase([[2, 2, 'A4'], [4, 2, 'B4'], [6, 4, 'D5'], [10, 2, 'E5'], [12, 4, 'D5'], [18, 2, 'A4'], [20, 6, 'B4']]),
+    close: phrase([[0, 2, 'F#5'], [2, 2, 'E5'], [4, 4, 'D5'], [10, 2, 'B4'], [12, 4, 'D5'], [16, 8, 'E5']]),
+    land: phrase([[2, 2, 'A4'], [4, 2, 'B4'], [6, 2, 'D5'], [8, 4, 'E5'], [12, 4, 'F#5'], [16, 10, 'D5']]),
+  }),
+  B: Object.freeze({
+    call: phrase([[0, 4, 'F#5'], [4, 2, 'E5'], [6, 6, 'D5'], [18, 2, 'B4'], [20, 4, 'D5']]),
+    answer: phrase([[2, 2, 'B4'], [4, 2, 'D5'], [6, 6, 'F#5'], [16, 8, 'E5']]),
+    again: phrase([[0, 4, 'F#5'], [4, 2, 'E5'], [6, 6, 'D5'], [18, 2, 'D5'], [20, 4, 'E5']]),
+    close: phrase([[2, 2, 'B4'], [4, 2, 'D5'], [6, 4, 'F#5'], [10, 2, 'E5'], [12, 4, 'D5'], [16, 8, 'B4']]),
+  }),
+});
+/** Each kind's four phrases. */
+const PHRASES = Object.freeze({
+  A: Object.freeze([HOOKS.A.call, HOOKS.A.answer, HOOKS.A.again, HOOKS.A.close]),
+  A2: Object.freeze([HOOKS.A.call, HOOKS.A.answer, HOOKS.A.again, HOOKS.A.land]),
+  B: Object.freeze([HOOKS.B.call, HOOKS.B.answer, HOOKS.B.again, HOOKS.B.close]),
+});
+
+/** @typedef {{ step: number, len: number, deg: number }} Tone a melody note, step counted from its phrase's first bar line */
+
+/** The chord under step `step` of a phrase that starts on bar `bar`. @param {number} bar @param {number} step */
+const chordUnder = (bar, step) => chordOfStep(bar + Math.floor(step / STEPS), step % STEPS);
+/** @param {number} deg */
+const pcOf = deg => pitchClass(noteAt(deg));
+
+/**
+ * The melody's rules for one phrase over the chords from bar `bar` on: the pentatonic in
+ * range, nothing the chord avoids, no overlaps, leaps of at most four scale steps, never
+ * one note three times running, done by PHRASE_END, and the last note a chord tone.
+ * @param {Tone[]} tones @param {number} bar
+ */
+export function phraseOk(tones, bar) {
+  if (!tones.length) return false;
+  for (let i = 0; i < tones.length; i++) {
+    const n = tones[i];
+    if (!MELODY_DEGREES.includes(n.deg) || !(n.len >= 1) || n.step < 0) return false;
+    const chord = chordUnder(bar, n.step);
+    if (chord.avoid.includes(pcOf(n.deg))) return false;
+    const next = tones[i + 1];
+    if (next) {
+      if (n.step + n.len > next.step || Math.abs(next.deg - n.deg) > 4) return false;
+    } else if (n.step + n.len > PHRASE_END || !chord.tones.includes(pcOf(n.deg))) return false;
+    if (i >= 2 && n.deg === tones[i - 1].deg && n.deg === tones[i - 2].deg) return false;
+  }
+  return true;
+}
+
+/** Same notes on the same steps. @param {Tone[]} a @param {Tone[]} b */
+const samePhrase = (a, b) => a.length === b.length && a.every((n, i) => n.step === b[i].step && n.deg === b[i].deg && n.len === b[i].len);
+/** The pentatonic note above (1) or below (-1) a melody note, or undefined at the range's ends. @param {number} deg @param {number} dir */
+const neighbour = (deg, dir) => MELODY_DEGREES[MELODY_DEGREES.indexOf(deg) + dir];
+
+/**
+ * The ornaments a section may put on a hook, each giving every way it fits (copies): a
+ * grace note a sixteenth before the first note, a note pushed a (swung) sixteenth early, a
+ * long note turned (the note, its neighbour, the note), another chord tone to end on, or a
+ * short inner note left out.
+ * @type {readonly ((t: Tone[], bar: number) => Tone[][])[]}
+ */
+const ORNAMENTS = Object.freeze([
+  function pickup(t) {
+    const first = t[0];
+    if (first.step < 1) return [];
+    return [1, -1].map(dir => neighbour(first.deg, dir)).filter(d => d !== undefined).map(deg => [{ step: first.step - 1, len: 1, deg: /** @type {number} */ (deg) }, ...t]);
+  },
+  function anticipate(t) {
+    return t.map((_, i) => i).filter(i => i > 0 && t[i].step % 2 === 0 && t[i - 1].step + t[i - 1].len <= t[i].step - 1)
+      .map(i => t.map((n, k) => (k === i ? { ...n, step: n.step - 1, len: n.len + 1 } : n)));
+  },
+  function turn(t) {
+    return t.map((_, i) => i).filter(i => i < t.length - 1 && t[i].len >= 4).flatMap(i => [1, -1].map(dir => {
+      const n = t[i];
+      const other = neighbour(n.deg, dir);
+      return other === undefined ? null : [...t.slice(0, i), { step: n.step, len: 2, deg: n.deg }, { step: n.step + 2, len: 1, deg: other }, { step: n.step + 3, len: n.len - 3, deg: n.deg }, ...t.slice(i + 1)];
+    })).filter(v => v !== null);
+  },
+  function ending(t, bar) {
+    const last = /** @type {Tone} */ (t.at(-1));
+    const chord = chordUnder(bar, last.step);
+    return MELODY_DEGREES.filter(d => d !== last.deg && Math.abs(d - last.deg) <= 2 && chord.tones.includes(pcOf(d))).map(deg => [...t.slice(0, -1), { ...last, deg }]);
+  },
+  function space(t) {
+    return t.map((_, i) => i).filter(i => i > 0 && i < t.length - 1 && t[i].len <= 2).map(i => t.filter((_, k) => k !== i));
+  },
+]);
+
+/**
+ * A phrase and every distinct way one ornament can change it within the rules, in a fixed
+ * order: the phrase itself first.
+ * @param {Tone[]} tones @param {number} bar
+ * @returns {Tone[][]}
+ */
+export function variantsOf(tones, bar) {
+  /** @type {Tone[][]} */
+  const out = [tones];
+  for (const make of ORNAMENTS) {
+    for (const v of make(tones, bar)) if (phraseOk(v, bar) && !out.some(o => samePhrase(o, v))) out.push(v);
+  }
+  return out;
+}
+
+/** How many sections of the same group (A and A2 share their answer; B has its own) come before section s. @param {number} s */
+const groupOrdinal = s => (kindOf(s) === 'B' ? Math.floor(s / 4) : s - Math.floor((s + 1) / 4));
+
+/** @param {number} a @param {number} b @returns {number} */
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+/** @param {readonly { step: number, len: number, note: string }[]} hook @returns {Tone[]} */
+const tonesOf = hook => hook.map(n => ({ step: n.step, len: n.len, deg: degree(n.note) }));
+
+/**
+ * The melody of section s: its kind's four two-bar phrases (a call, its answer, the call
+ * again, a close), each the written hook or the hook with one ornament, of which its
+ * plan's mode keeps some. The call is mostly as written, the call again and the close
+ * drawn for the section, and the answer steps through its variants section by section.
+ * s = -1: the intro, the A answer over its two bars, as written.
+ * @param {number} s @param {number | string} [seed]
+ * @returns {{ phrase: number, bar: number, step: number, len: number, note: string }[]}
+ */
+export function melodyOf(s, seed = MUSIC_SEED) {
+  if (s === -1) return HOOKS.A.answer.map(n => ({ phrase: 1, bar: Math.floor(n.step / STEPS), step: n.step % STEPS, len: n.len, note: n.note }));
+  const plan = sectionPlan(s, seed);
+  const rng = rngFor(seed, `lofi:melody:${s}`);
+  const first = sectionStart(s);
+  const hooks = PHRASES[/** @type {'A'} */ (plan.kind)];
+  const played = MELODY_PHRASES[plan.melody];
+  const phrases = hooks.map((hook, p) => {
+    const variants = variantsOf(tonesOf(hook), first + 2 * p);
+    if (p === 1) {
+      // The answer walks through all its variants, one section of its group after another, so
+      // no section's tune comes back until the walk has gone round (more than four minutes).
+      const group = plan.kind === 'B' ? 'B' : 'A';
+      const offset = Math.floor(rngFor(seed, `lofi:answers:${group}`)() * variants.length);
+      const stride = [3, 7, 1].find(k => gcd(k, variants.length) === 1) ?? 1;
+      return variants[(offset + stride * groupOrdinal(s)) % variants.length];
+    }
+    return rng() < (p === 0 ? 0.25 : 0.55) && variants.length > 1 ? variants[1 + Math.floor(rng() * (variants.length - 1))] : variants[0];
+  });
+  const out = [];
+  for (const p of played) {
+    for (const n of phrases[p]) out.push({ phrase: p, bar: first + 2 * p + Math.floor(n.step / STEPS), step: n.step % STEPS, len: n.len, note: noteAt(n.deg) });
+  }
+  return out;
+}
+
+/** @param {number} x */
+const clamp01 = x => Math.min(1, Math.max(0, x));
+
+/**
+ * A rolled chord: each note a little after the one below (or above), all let go together,
+ * a little before the bar line when held up to it (the hand lifts for the next chord).
+ * @param {KeysEvent[]} out @param {Chord} chord @param {number} bar @param {number} step @param {number} len @param {number} velocity @param {() => number} rng
+ */
+function rollChord(out, chord, bar, step, len, velocity, rng) {
+  const t0 = bar * BAR_S + stepTime(step) + between(rng, ...FEEL.keys);
+  const hold = stepTime(step + len) - stepTime(step) - (step + len >= STEPS ? 0.03 : 0);
+  const gap = between(rng, ...ROLL_S) / (chord.voicing.length - 1);
+  const notes = rng() < 0.7 ? chord.voicing : [...chord.voicing].reverse();
+  notes.forEach((note, i) => {
+    const time = t0 + i * gap;
+    const top = note === chord.voicing.at(-1) ? 0.03 : 0;
+    out.push({ part: 'keys', role: 'chord', chord: chord.name, bar, step, note, hz: noteHz(note), time, dur: Math.max(0.05, hold - i * gap - 0.02), velocity: clamp01(velocity + top + between(rng, -0.04, 0.04)) });
+  });
+}
+
+/**
+ * The note that leads the bass into the next bar's root: a scale step below it (or above),
+ * never the root it leaves and never a semitone from a note the chord holds; failing both,
+ * the next root's fifth, then its third, above it (a leap down into the root).
+ * @param {Chord} chord the chord under the approach @param {Chord} next @param {number} side -1 below first, 1 above first
+ */
+export function approachNote(chord, next, side) {
+  const held = heldBy(chord);
+  const target = degree(next.bass);
+  for (const d of [target + side, target - side, target + 4, target + 2]) {
+    const note = noteAt(d);
+    const pc = pitchClass(note);
+    if (pc !== chord.root && ![...held].some(h => semitoneApart(h, pc))) return note;
+  }
+  return next.bass;
+}
+
+/**
+ * Everything section s plays (s = -1: the intro), sorted by time.
+ * @param {number} s @param {number | string} [seed]
+ * @returns {MusicEvent[]}
+ */
+export function sectionEvents(s, seed = MUSIC_SEED) {
+  if (!Number.isInteger(s) || s < -1) throw new RangeError(`music: bad section ${s}`);
+  /** @type {MusicEvent[]} */
+  const out = [];
+  const first = sectionStart(s);
+  const bars = s < 0 ? INTRO_BARS : SECTION_BARS;
+  const plan = s < 0 ? null : sectionPlan(s, seed);
+  const melody = melodyOf(s, seed);
+
+  for (let bar = first; bar < first + bars; bar++) {
+    const index = bar - first;
+    const t0 = bar * BAR_S;
+    const chords = harmonyOf(bar);
+    const drums = drumsOf(bar, seed);
+
+    // ---- keys: rolled chords, the section's 2-bar cell
+    const keys = rngFor(seed, `lofi:keys:${bar}`);
+    const base = 0.44 + (plan?.kind === 'B' ? 0.03 : 0) + (plan?.melody === 'rest' ? 0.03 : 0) + (s < 0 ? 0 : between(keys, -0.04, 0.04));
+    if (chords.length > 1) {
+      for (const [step, len, scale, which] of COMP_TWO[plan ? plan.two : 0]) rollChord(/** @type {KeysEvent[]} */ (out), chords[which].chord, bar, step, len, base * scale, keys);
+    } else {
+      const figure = !plan ? COMP_INTRO[index] : drums === 'drop' ? COMP_HELD : index === 3 || index === 7 ? COMP_FILLS[(plan.fill + (index === 7 ? 1 : 0)) % COMP_FILLS.length] : COMP_CELLS[plan.comp][index % 2];
+      for (const [step, len, scale] of figure) rollChord(/** @type {KeysEvent[]} */ (out), chords[0].chord, bar, step, len, base * scale, keys);
+    }
+    if (!plan) continue;
+
+    // ---- drums' pattern for this bar, which the bass follows
+    const kind = plan.kind === 'B' ? 'B' : 'A';
+    /** @type {readonly number[]} */
+    const kicks = drums === 'drop' || drums === 'kickless' ? [] : index === 3 ? KICK_FILLS[kind][plan.kickFill] : KICK_CELLS[kind][plan.kicks][index % 2];
+
+    // ---- bass
+    const bassRng = rngFor(seed, `lofi:bass:${bar}`);
+    const next = harmonyOf(bar + 1)[0].chord;
+    /** @type {readonly (readonly [number, string, number])[]} */
+    const figure = /** @type {any} */ (drums === 'drop' ? BASS_HELD : chords.length > 1 ? BASS_TWO : BASS_FOR_KICKS[/** @type {'0,10'} */ ((kicks.length ? kicks : [0, 10]).join(','))]);
+    const side = bassRng() < 0.6 ? -1 : 1;
+    figure.forEach(([step, what, len], i) => {
+      const chord = what === 'S' ? chords[1].chord : chordOfStep(bar, step);
+      const fifth = what === '5' || (what === 'R' && step === 10 && plan.fifths);
+      const note = what === 'A' ? approachNote(chord, next, side) : fifth ? chord.fifth : chord.bass;
+      const role = what === 'A' ? 'approach' : fifth ? 'fifth' : 'root';
+      const time = t0 + stepTime(step) + between(bassRng, ...FEEL.bass);
+      const hold = stepTime(step + len) - stepTime(step) - 0.03;
+      const velocity = (i === 0 ? 0.9 : what === 'A' ? 0.72 : 0.8) + between(bassRng, -0.05, 0.05);
+      out.push({ part: 'bass', role, chord: chord.name, target: next.bass, bar, step, note, hz: noteHz(note), time, dur: hold, velocity: clamp01(velocity) });
+    });
+
+    // ---- drums
+    if (drums === 'drop') continue;
+    const hits = rngFor(seed, `lofi:drums:${bar}`);
+    const upTo = drums === 'half' ? SPLIT_STEP : STEPS;
+    /** @param {DrumEvent['part']} part @param {number} step @param {number} velocity @param {readonly number[]} feel @param {number} [variant] @param {number | null} [choke] */
+    const hit = (part, step, velocity, feel, variant = 0, choke = null) => {
+      if (step >= upTo) return;
+      out.push({ part, bar, step, time: t0 + stepTime(step) + between(hits, feel[0], feel[1]), velocity: clamp01(velocity + between(hits, -0.05, 0.05)), variant, choke });
+    };
+    kicks.forEach(step => hit('kick', step, step === 0 ? 0.92 : PICKUPS.includes(step) ? 0.62 : 0.76, FEEL.kick));
+    for (const step of SNARE_STEPS) hit('snare', step, 0.8, FEEL.snare);
+    for (const [at, step, velocity] of GHOSTS) if (at === index) hit('rim', step, velocity, FEEL.rim);
+    const open = OPEN_BARS.includes(index) && (drums === 'on' || drums === 'kickless') && plan.hats === 'eighths';
+    let variant = Math.floor(hits() * 2);
+    for (const [step, velocity] of HATS[plan.hats]) {
+      if (open && step === OPEN_STEP) {
+        const nextBar = bar + 1;
+        const choke = drumsOf(nextBar, seed) === 'drop' ? null : nextBar * BAR_S;
+        hit('open', step, 0.42, hatFeel(step), 0, choke);
+        continue;
+      }
+      if (open && step > OPEN_STEP) continue; // the open hat rings over the last sixteenth
+      hit('hat', step, velocity, hatFeel(step), variant);
+      variant = 1 - variant;
+    }
+  }
+
+  // ---- melody
+  const feel = rngFor(seed, `lofi:melody-feel:${s}`);
+  melody.forEach((n, i) => {
+    const time = n.bar * BAR_S + stepTime(n.step) + between(feel, ...FEEL.melody);
+    const after = melody[i + 1];
+    const end = after ? after.bar * BAR_S + stepTime(after.step) : Infinity;
+    const length = stepTime(n.step + n.len) - stepTime(n.step);
+    const dur = Math.min(length * 0.92, end - time - 0.02);
+    const chord = chordOfStep(n.bar, n.step);
+    const accent = n.len >= 6 ? 0.05 : n.len === 1 ? -0.08 : 0;
+    out.push({ part: 'keys', role: 'melody', chord: chord.name, bar: n.bar, step: n.step, note: n.note, hz: melodyHz(n.note, chord), time, dur, velocity: clamp01(0.8 + accent + between(feel, -0.06, 0.07)) });
+  });
+
+  return out.sort((a, b) => a.time - b.time);
+}
+
+/**
+ * Everything that starts in song time [from, to). The same seed always gives the same
+ * piece, and a window gives exactly what the whole piece has there.
+ * @param {number} from @param {number} to @param {number | string} [seed]
+ * @returns {MusicEvent[]}
+ */
+export function events(from, to, seed = MUSIC_SEED) {
+  if (!(Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to >= from)) throw new RangeError(`music: bad range ${from}..${to}`);
+  if (to === from) return [];
+  const sections = new Set();
+  // Events start at most MAX_LATE_S after their grid time, never before it.
+  for (let bar = Math.max(0, Math.floor((from - MAX_LATE_S) / BAR_S)); bar * BAR_S < to; bar++) sections.add(sectionOf(bar));
+  /** @type {MusicEvent[]} */
+  const out = [];
+  for (const s of [...sections].sort((a, b) => a - b)) for (const ev of sectionEvents(s, seed)) if (ev.time >= from && ev.time < to) out.push(ev);
+  return out;
 }
 
 // ---- the mix --------------------------------------------------------------------------
@@ -144,265 +770,59 @@ export function chordAt(t) {
 export const dbToGain = db => 10 ** (db / 20);
 /** @param {number} gain */
 export const gainToDb = gain => 20 * Math.log10(gain);
-/** A second-order low-pass with this Q (dB, as WebAudio reads it) is Butterworth: no peak above 0 dB. */
-const BUTTERWORTH_Q_DB = 20 * Math.log10(Math.SQRT1_2);
+/** A second-order low- or high-pass with this Q (dB, as WebAudio reads it) is Butterworth: no peak above 0 dB. */
+export const BUTTERWORTH_Q_DB = 20 * Math.log10(Math.SQRT1_2);
 
-/**
- * Levels in dB, times in seconds. Each pad tone and each bell peaks at its level before the
- * master; the master sets where the whole piece sits (see levelBudget).
- */
+/** Levels in dB, times in seconds, frequencies in Hz. */
 export const MIX = Object.freeze({
-  // release: the long tail of a tone that leaves on its own, and the crossfade of a tone
-  // struck afresh over itself; stepRelease: a tone that leaves next to an arriving one.
-  pad: Object.freeze({ db: -33, triangle: 0.22, detuneCents: 3, attack: 4, release: 6, stepRelease: 2, reverbDb: -12 }),
-  // Each sub leaves as the next root arrives a step, a third or a fourth away: short.
-  sub: Object.freeze({ db: -34, attack: 4, release: 2 }),
-  bell: Object.freeze({
-    db: -28, attack: 0.012, length: 7, floorDb: -60,
-    // FM shimmer: a modulator an octave up plus 0.7 Hz, its index fading over the first 2.4 s.
-    fmRatio: 2, fmBeatHz: 0.7, fmIndex: 0.8, fmLength: 2.4,
-    delayDb: -9, reverbDb: -10,
+  keys: Object.freeze({
+    db: -14, // the keys bus
+    attack: Object.freeze([0.006, 0.0025]), // soft to hard
+    dropDb: 3, dropS: 0.25, // the strike's first fall
+    decayDb: Object.freeze([2.5, 3.5]), // then dB per second: a + b * (hz / 440)
+    release: 0.32,
+    // The 1:1 FM index: a warm floor (the 2nd harmonic 7 dB under the fundamental, the 3rd
+    // 22 dB, as a pickup gives it), a bark above it by velocity, falling back within 0.45 s.
+    // It never passes 1.08, so the fundamental always leads (J0 - J2 >= 0.59).
+    index: Object.freeze({ floor: 0.72, bark: 0.36, fall: 0.45 }),
+    tine: Object.freeze({ low: 7, high: 5, split: 450, level: Object.freeze([0.04, 0.2]), seconds: 0.32 }),
+    thump: 0.09, // the hammer, against the note's peak
+    warmth: 0.4, // the suitcase preamp: y = x + 0.4 x^2 on the keys bus, a touch of even harmonics
   }),
-  // A fixed low-pass well above the pad's fundamentals (98 to 367 Hz): it only softens the
-  // triangles' upper harmonics.
-  filter: Object.freeze({ hz: 1000, qDb: BUTTERWORTH_Q_DB }),
-  delay: Object.freeze({ seconds: 0.45, feedback: 0.35, toneHz: 2400, toneQDb: BUTTERWORTH_Q_DB, reverbDb: -12 }),
-  reverb: Object.freeze({ seconds: 3, preDelay: 0.018, brightHz: 6500, darkHz: 1400 }),
-  // -10 dB: the music sits several dB under a hover note on equal 400 ms windows
-  // (tests/music.test.mjs measures both).
-  master: Object.freeze({ db: -10, fadeIn: 3, fadeOut: 1.5 }),
-  // Gentle: 2:1 above -24 dBFS, which only the loudest moments reach. Hard knee, so the
-  // automatic makeup gain is exact and the trim after it takes it back out.
-  compressor: Object.freeze({ threshold: -24, knee: 0, ratio: 2, attack: 0.03, release: 0.4 }),
+  tremolo: Object.freeze({ hz: BPM / 60, depth: 0.14 }),
+  wow: Object.freeze([Object.freeze({ hz: 0.33, cents: 3 }), Object.freeze({ hz: 1.13, cents: 0.9 })]),
+  bass: Object.freeze({ drive: 1, toneHz: 1400, db: -20, attack: 0.012, dropDb: 2, dropS: 0.35, decayDb: 2.5, release: 0.07 }),
+  kick: Object.freeze({ db: -12 }),
+  snare: Object.freeze({ db: -10.5 }),
+  rim: Object.freeze({ db: -12 }),
+  hat: Object.freeze({ db: -5, pan: 0.2 }),
+  open: Object.freeze({ db: -9, choke: 0.03 }),
+  vinyl: Object.freeze({ db: -37, fade: 0.5 }),
+  reverb: Object.freeze({ keysDb: -12, snareDb: -10, returnDb: -2 }),
+  pump: Object.freeze({ db: -2.5, attack: 0.012, release: 0.22 }),
+  // The master: high-pass, warm low-pass (muffled to introHz over the intro, opening over its
+  // last openS seconds as the beat comes in), the hover dip, the soft clip, the fades.
+  master: Object.freeze({ highpassHz: 32, lowpassHz: 5200, introHz: 1600, openS: 2 * BEAT_S, qDb: BUTTERWORTH_Q_DB, drive: 2, fadeIn: 2, fadeOut: 1.5 }),
+  // Under a hover note: the music dips db (all of it) and dipDb more around dipHz (a peaking
+  // filter, Q dipQ), in attack, for hold, back over release.
+  duck: Object.freeze({ db: -2, dipDb: -6, dipHz: 800, dipQ: 0.7, attack: 0.006, hold: 0.3, release: 0.5 }),
 });
 
-/** The piece's peak never goes above this (dBFS), by the budget below. */
-export const PEAK_LIMIT_DB = -12;
-
+/** The output's peak never goes above this (dBFS): the master's soft clip ends under it. */
+export const PEAK_LIMIT_DB = -6;
 /**
- * Gain bounds of the generated impulse response at the frequencies the piece plays
- * (pieceFrequencies): `peak` bounds |H(f)| (a tone's wet amplitude over its dry one),
- * `power` bounds the mean |H(f)|^2. tests/music.test.mjs measures both at 44.1 and 48 kHz.
+ * How many voices may sound at once (each with its release), by part. The score keeps
+ * under it (tests/music.test.mjs counts an hour); ambient.js builds a voice of nodes per event.
  */
-export const REVERB_BOUND = Object.freeze({ peak: 4, power: 3.5 });
-
-/**
- * WebAudio's compressor adds makeup gain of (1 / curve(1))^0.6. With a hard knee that is
- * 0.6 * -threshold * (1 - 1 / ratio) dB (as in engine/audio/player.js).
- * @param {{ threshold: number, ratio: number }} compressor
- */
-export const compressorMakeupDb = ({ threshold, ratio }) => 0.6 * -threshold * (1 - 1 / ratio);
-
-/** Every linear gain the player sets. */
-export function mixGains() {
-  return Object.freeze({
-    pad: dbToGain(MIX.pad.db),
-    padReverb: dbToGain(MIX.pad.reverbDb),
-    sub: dbToGain(MIX.sub.db),
-    bell: dbToGain(MIX.bell.db),
-    bellDelay: dbToGain(MIX.bell.delayDb),
-    bellReverb: dbToGain(MIX.bell.reverbDb),
-    delayReverb: dbToGain(MIX.delay.reverbDb),
-    master: dbToGain(MIX.master.db),
-    trim: dbToGain(-compressorMakeupDb(MIX.compressor)),
-  });
-}
-
-// ---- events ---------------------------------------------------------------------------
-
-/**
- * @typedef {{ part: 'pad' | 'sub', note: string, hz: number, start: number, end: number, attack: number, release: number, level: number }} ToneEvent
- *   Song time in seconds: the tone rises over `attack` from `start`, holds to `end`, then
- *   falls to silence over `release`.
- * @typedef {{ part: 'bell', n: number, note: string, hz: number, time: number, velocity: number }} BellEvent
- * @typedef {[number, number, ('linear' | 'exp')?][]} Plan
- *   Gain breakpoints [time, value, how the ramp into it runs]. The first is always value 0.
- */
-
-/** @param {string} note @param {number} k */
-const inChord = (note, k) => k >= 0 && chordOf(k).pad.includes(note);
-/** Notes in every chord: their run starts at chord 0. */
-const EVERYWHERE = new Set(CHORDS[0].pad.filter(note => CHORDS.every(chord => chord.pad.includes(note))));
-
-/** First chord of the unbroken run of chords up to k that all contain `note`. @param {string} note @param {number} k */
-function runStart(note, k) {
-  if (EVERYWHERE.has(note)) return 0;
-  let r = k;
-  while (r > 0 && inChord(note, r - 1)) r--;
-  return r;
-}
-
-/** @param {number} k */
-function checkChord(k) {
-  if (!Number.isInteger(k) || k < 0) throw new RangeError(`music: bad chord index ${k}`);
-  return k;
-}
-
-/**
- * Two tones this close (a step, a third or a fourth, either way) sit in one critical band
- * in the pad's register: sounding together at nearly equal level, they beat (6 to 25 Hz).
- */
-export const NEAR_RATIO = 4 / 3;
-/** @param {string} a @param {string} b */
-export const nearNotes = (a, b) => {
-  const r = noteHz(a) / noteHz(b);
-  return Math.max(r, 1 / r) <= NEAR_RATIO * (1 + 1e-9);
-};
-/** The pad notes that arrive at chord k: in it, not in the chord before. @param {number} k */
-const arriving = k => chordOf(k).pad.filter(note => !inChord(note, k - 1));
-
-/**
- * The pad and sub tones that begin at chord k. A tone already sounding from the chord
- * before is not struck again (it holds), unless it has held MAX_HOLD_CHORDS chords: then
- * it is struck afresh and rises over MIX.pad.release, the time its old copy takes to fall.
- * A tone that leaves where a tone near it arrives falls over MIX.pad.stepRelease; any other
- * falls over MIX.pad.release.
- * @param {number} k
- * @returns {ToneEvent[]}
- */
-export function tonesAt(k) {
-  checkChord(k);
-  /** @type {ToneEvent[]} */
-  const out = [];
-  for (const note of chordOf(k).pad) {
-    const first = runStart(note, k);
-    if ((k - first) % MAX_HOLD_CHORDS !== 0) continue;
-    let e = k + 1;
-    while (e - k < MAX_HOLD_CHORDS && inChord(note, e)) e++;
-    const attack = k > first ? MIX.pad.release : MIX.pad.attack;
-    const release = !inChord(note, e) && arriving(e).some(other => nearNotes(note, other)) ? MIX.pad.stepRelease : MIX.pad.release;
-    out.push({ part: 'pad', note, hz: noteHz(note), start: k * CHORD_S, end: e * CHORD_S, attack, release, level: 1 });
-  }
-  const sub = chordOf(k).sub;
-  out.push({ part: 'sub', note: sub, hz: noteHz(sub), start: k * CHORD_S, end: (k + 1) * CHORD_S, attack: MIX.sub.attack, release: MIX.sub.release, level: 1 });
-  return out;
-}
-
-/** The bell register, low to high: A4 to D6. */
-export const BELL_NOTES = Object.freeze(['A4', 'B4', 'D5', 'E5', 'F#5', 'A5', 'B5', 'D6']);
-/** Bells are this far apart, at least and at most (seconds). */
-export const BELL_GAP_S = Object.freeze([3, 8]);
-/** The first bell comes this long after the start, at the earliest (seconds). */
-export const FIRST_BELL_S = 2.5;
-/** In the last seconds of a chord a bell must also suit the next chord, since it rings on into it. */
-const BELL_OVERHANG_S = 3;
-
-/**
- * The bells, one after another, from a seeded random walk over BELL_NOTES: mostly a step
- * of one or two, sometimes a leap of three or a repeat, never one note three times in a
- * row, and only notes that suit the chord under them. Gaps are 3 to 8 s (most near 5.5).
- * @param {number | string} [seed]
- * @returns {{ next(): BellEvent }}
- */
-export function bellStream(seed = MUSIC_SEED) {
-  const rng = rngFor(seed, 'music:bells');
-  const top = BELL_NOTES.length - 1;
-  let time = FIRST_BELL_S + 2 * rng();
-  let at = 4;
-  let dir = rng() < 0.5 ? -1 : 1;
-  let last = -1;
-  let run = 0;
-  let n = 0;
-  return {
-    next() {
-      const chord = chordAt(time);
-      let allowed = chord.chord.bells;
-      if (chord.end - time < BELL_OVERHANG_S) allowed = allowed.filter(pc => chordOf(chord.index + 1).bells.includes(pc));
-      let target = at;
-      if (n > 0) {
-        const r = rng();
-        const step = r < 0.5 ? 1 : r < 0.8 ? 2 : r < 0.92 ? 0 : 3;
-        if (rng() < 0.35) dir = -dir;
-        if (at <= 1) dir = 1;
-        else if (at >= top - 1) dir = -1;
-        target = Math.min(top, Math.max(0, at + dir * step));
-      }
-      // The nearest allowed note to the target, ties broken in the walk's direction.
-      let pick = -1;
-      for (let d = 0; d <= top && pick < 0; d++) {
-        for (const i of [target + dir * d, target - dir * d]) {
-          if (i < 0 || i > top) continue;
-          if (!allowed.includes(pitchClass(BELL_NOTES[i]))) continue;
-          if (i === last && run >= 2) continue;
-          pick = i;
-          break;
-        }
-      }
-      if (pick === last) run++;
-      else { last = pick; run = 1; }
-      at = pick;
-      const note = BELL_NOTES[pick];
-      const event = /** @type {BellEvent} */ ({ part: 'bell', n: n++, note, hz: noteHz(note), time, velocity: 0.72 + 0.28 * rng() });
-      time += BELL_GAP_S[0] + (BELL_GAP_S[1] - BELL_GAP_S[0]) * (rng() + rng()) / 2;
-      return event;
-    },
-  };
-}
-
-/**
- * Everything that sounds in song time [from, to): the chords, the pad and sub tones that
- * overlap it (with their tails), and the bells that start in it. The same seed always
- * gives the same piece, and a window gives what the whole piece has there.
- * @param {number} from @param {number} to @param {number | string} [seed]
- */
-export function schedule(from, to, seed = MUSIC_SEED) {
-  if (!(Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to >= from)) throw new RangeError(`music: bad range ${from}..${to}`);
-  const chords = [];
-  for (let k = Math.floor(from / CHORD_S); k * CHORD_S < to; k++) chords.push({ index: k, name: chordOf(k).name, start: k * CHORD_S, end: (k + 1) * CHORD_S });
-  /** @type {ToneEvent[]} */
-  const tones = [];
-  for (let k = Math.max(0, Math.floor(from / CHORD_S) - MAX_HOLD_CHORDS); k * CHORD_S < to; k++) {
-    for (const tone of tonesAt(k)) if (tone.end + tone.release > from) tones.push(tone);
-  }
-  /** @type {BellEvent[]} */
-  const bells = [];
-  const stream = bellStream(seed);
-  for (let bell = stream.next(); bell.time < to; bell = stream.next()) if (bell.time >= from) bells.push(bell);
-  return { chords, pad: tones.filter(t => t.part === 'pad'), sub: tones.filter(t => t.part === 'sub'), bells };
-}
+export const VOICE_BUDGET = Object.freeze({ keys: 12, bass: 2, drums: 4, total: 16 });
 
 // ---- envelopes ------------------------------------------------------------------------
 
-/** When a tone is picked up part-way (a resume, a late scheduler tick), it fades in over this (s). */
-export const JOIN_S = 1;
-
 /**
- * A tone's gain breakpoints from song time `at` on: linear ramps only, from 0 and back to
- * 0, so the gain never jumps. A tone joined after its start fades in over JOIN_S. Null
- * once the tone has begun to fall (it is not struck again).
- * @param {ToneEvent} tone @param {number} [at]
- * @returns {Plan | null}
+ * @typedef {[number, number, ('linear' | 'exp')?][]} Plan
+ *   Gain breakpoints [time, value, how the ramp into it runs]. A voice's plan starts and
+ *   ends at exactly 0; the pump's starts and ends at 1.
  */
-export function tonePlan(tone, at = tone.start) {
-  const { start, end, attack, release, level } = tone;
-  if (!(at < end)) return null;
-  if (at <= start) return [[start, 0], [start + attack, level], [end, level], [end + release, 0]];
-  const peak = Math.min(end, Math.max(start + attack, at + JOIN_S));
-  return peak < end ? [[at, 0], [peak, level], [end, level], [end + release, 0]] : [[at, 0], [peak, level], [end + release, 0]];
-}
-
-/**
- * A bell's gain breakpoints, starting at song time `at` (its own time unless it is late):
- * a 12 ms rise, an exponential fall to -60 dB, then a short linear close to exact zero.
- * @param {BellEvent} bell @param {number} [at]
- * @returns {Plan}
- */
-export function bellPlan(bell, at = bell.time) {
-  const { attack, length, floorDb } = MIX.bell;
-  return [[at, 0], [at + attack, bell.velocity], [at + length - 0.25, bell.velocity * dbToGain(floorDb), 'exp'], [at + length, 0]];
-}
-
-/**
- * The bell's FM depth (Hz of deviation): up with the strike, then fading, so the shimmer
- * is in the attack and the tail is a plain sine.
- * @param {BellEvent} bell @param {number} [at]
- * @returns {Plan}
- */
-export function bellFmPlan(bell, at = bell.time) {
-  const { attack, fmRatio, fmBeatHz, fmIndex, fmLength } = MIX.bell;
-  const depth = fmIndex * (bell.hz * fmRatio + fmBeatHz);
-  return [[at, 0], [at + attack, depth], [at + fmLength - 0.2, depth * 0.01, 'exp'], [at + fmLength, 0]];
-}
 
 /**
  * The value of a plan at time t, as WebAudio would ramp it.
@@ -420,150 +840,137 @@ export function planValue(plan, t) {
   return plan[plan.length - 1][1];
 }
 
-// ---- generated buffers ----------------------------------------------------------------
-
-/** @param {number} sampleRate */
-function checkRate(sampleRate) {
-  if (!Number.isFinite(sampleRate) || sampleRate < 8000 || sampleRate > 384000) throw new RangeError(`music: bad sample rate ${sampleRate}`);
-  return sampleRate;
-}
-
-/** 20 Hz DC blocker, in place. @param {Float64Array} x @param {number} sr */
-function dcBlock(x, sr) {
-  const R = Math.exp(-2 * Math.PI * 20 / sr);
-  let px = 0, py = 0;
-  for (let i = 0; i < x.length; i++) { const y = x[i] - px + R * py; px = x[i]; py = y; x[i] = y; }
-  return x;
-}
-
-/** The reverb's low-pass moves slowly, so its coefficient is worked out once per this many samples. */
-const COEF_STEP = 32;
-
 /**
- * The reverb: two channels (decorrelated) of white noise through a one-pole low-pass that
- * darkens from 6.5 kHz to 1.4 kHz as it decays to -60 dB over 3 s, after an 18 ms
- * pre-delay. It rises over 4 ms and ends on a 0.2 s fade to exact zero. Its energy is
- * 48000 / sampleRate: unit energy at 48 kHz, and the same gain in Hz at any rate (its
- * noise is band-limited, so at a higher rate the same energy would sit in fewer of the
- * band's hertz and come out louder). The decay is one multiply per sample and the filter
- * coefficient is recomputed every COEF_STEP samples: about 7 ms per call on a 2024 laptop
- * at 44.1 or 48 kHz (it was 14 ms with an exp() and a pow() per sample).
- * @param {number} sampleRate @param {number | string} [seed]
- * @returns {Float32Array[]} [left, right]
+ * A strike: up from zero over `attack` to `peak`, down by `dropDb` over `dropS`, then
+ * `rateDb` dB per second for as long as it is held.
+ * @param {number} t @param {number} peak @param {number} attack @param {number} dropDb @param {number} dropS @param {number} rateDb
+ * @returns {Plan}
  */
-export function impulseResponse(sampleRate, seed = MUSIC_SEED) {
-  const sr = checkRate(sampleRate);
-  const { seconds, preDelay, brightHz, darkHz } = MIX.reverb;
-  const n = Math.round(seconds * sr);
-  const start = Math.round(preDelay * sr);
-  const span = seconds - preDelay;
-  const tau = span / Math.log(1000);
-  const decay = Math.exp(-1 / (tau * sr));
-  const rise = Math.round(0.004 * sr), fall = Math.round(0.2 * sr);
-  return [0, 1].map(channel => {
-    const rng = rngFor(seed, `music:reverb:${channel}`);
-    const x = new Float64Array(n);
-    let y = 0, a = 0, env = 1;
-    for (let i = start; i < n; i++) {
-      const j = i - start;
-      if (j % COEF_STEP === 0) a = 1 - Math.exp(-2 * Math.PI * brightHz * (darkHz / brightHz) ** (j / sr / span) / sr);
-      y += a * (rng() * 2 - 1 - y);
-      let g = env;
-      env *= decay;
-      if (j < rise) g *= j / rise;
-      if (n - i <= fall) g *= 0.5 - 0.5 * Math.cos(Math.PI * (n - 1 - i) / fall);
-      x[i] = y * g;
-    }
-    dcBlock(x, sr);
-    x[n - 1] = 0;
-    let energy = 0;
-    for (let i = 0; i < n; i++) energy += x[i] * x[i];
-    const g = energy > 0 ? Math.sqrt(48000 / sr / energy) : 0;
-    const out = new Float32Array(n);
-    for (let i = 0; i < n; i++) out[i] = x[i] * g;
-    return out;
-  });
-}
-
-// ---- level budget ---------------------------------------------------------------------
-
-/** Every frequency the piece feeds the reverb: pad tones with their detune, subs, bells and their FM sidebands. */
-export function pieceFrequencies() {
-  const set = new Set();
-  const cents = MIX.pad.detuneCents;
-  for (const chord of CHORDS) {
-    for (const note of chord.pad) for (const c of [-cents, 0, cents]) set.add(noteHz(note) * 2 ** (c / 1200));
-    set.add(noteHz(chord.sub));
-  }
-  const { fmRatio, fmBeatHz } = MIX.bell;
-  for (const note of BELL_NOTES) {
-    const fc = noteHz(note), fm = fc * fmRatio + fmBeatHz;
-    for (const f of [fc, Math.abs(fc - fm), fc + fm, Math.abs(fc - 2 * fm), fc + 2 * fm]) set.add(f);
-  }
-  return [...set].sort((a, b) => a - b);
+function strikePlan(t, peak, attack, dropDb, dropS, rateDb) {
+  const a = t + attack, b = a + dropS, tail = 30;
+  const held = peak * dbToGain(-dropDb);
+  return [[t, 0], [a, peak], [b, held, 'exp'], [b + tail, held * dbToGain(-rateDb * tail), 'exp']];
 }
 
 /**
- * The piece's level, computed from its gain structure over `seconds` of the schedule, in
- * steps of `step` seconds. The compressor and its trim never raise the level, so the sum
- * at the master is an upper bound on the output.
- * - peak: the worst case, every source at its own peak and in phase: each tone's sine and
- *   triangle, through the filter (Butterworth, never above 0 dB), plus the reverb at its
- *   largest gain; each bell with every echo of the delay (sum of feedback^n) and the reverb
- *   of both; the sub.
- * - rms: sources added as power (incoherent), the reverb at its mean power gain. A tone
- *   struck afresh over itself is in phase with its old copy (ambient.js), so the two are
- *   added as amplitudes first.
- * @param {{ seconds?: number, step?: number, seed?: number | string, reverb?: { peak: number, power: number } }} [options]
+ * The plan up to time T, ending on its value there (reached the way the plan reaches it).
+ * @param {Plan} plan @param {number} T
+ * @returns {Plan}
  */
-export function levelBudget({ seconds = 3600, step = 0.25, seed = MUSIC_SEED, reverb = REVERB_BOUND } = {}) {
-  const g = mixGains();
-  const echo = g.bellDelay / (1 - MIX.delay.feedback);
-  const echoPower = g.bellDelay ** 2 / (1 - MIX.delay.feedback ** 2);
-  const tri = MIX.pad.triangle;
-  const pad = { peak: g.pad * (1 + tri) * (1 + g.padReverb * reverb.peak), power: g.pad ** 2 * (0.5 + tri * tri / 3) * (1 + g.padReverb ** 2 * reverb.power) };
-  const sub = { peak: g.sub, power: g.sub ** 2 * 0.5 };
-  const bell = {
-    peak: g.bell * (1 + echo + g.bellReverb * reverb.peak + echo * g.delayReverb * reverb.peak),
-    power: g.bell ** 2 * 0.5 * (1 + echoPower + (g.bellReverb ** 2 + echoPower * g.delayReverb ** 2) * reverb.power),
-  };
-
-  const { pad: pads, sub: subs, bells } = schedule(0, seconds, seed);
-  const events = [
-    ...pads.map(tone => ({ kind: pad, pitch: `pad ${tone.note}`, plan: /** @type {Plan} */ (tonePlan(tone)) })),
-    ...subs.map(tone => ({ kind: sub, pitch: `sub ${tone.note}`, plan: /** @type {Plan} */ (tonePlan(tone)) })),
-    ...bells.map(b => ({ kind: bell, pitch: '', plan: bellPlan(b) })),
-  ].sort((a, b) => a.plan[0][0] - b.plan[0][0]);
-
-  let peak = 0;
-  const rms = [];
-  /** @type {typeof events} */
-  let live = [];
-  let next = 0;
-  for (let t = 0; t <= seconds; t += step) {
-    while (next < events.length && events[next].plan[0][0] <= t) live.push(events[next++]);
-    live = live.filter(e => e.plan[e.plan.length - 1][0] > t);
-    let sum = 0, power = 0;
-    /** @type {Map<string, { kind: typeof pad, v: number }>} */
-    const tones = new Map();
-    for (const e of live) {
-      const v = planValue(e.plan, t);
-      sum += e.kind.peak * v;
-      if (!e.pitch) power += e.kind.power * v * v;
-      else {
-        const same = tones.get(e.pitch);
-        tones.set(e.pitch, { kind: e.kind, v: (same?.v || 0) + v });
-      }
-    }
-    for (const { kind, v } of tones.values()) power += kind.power * v * v;
-    peak = Math.max(peak, sum);
-    rms.push(Math.sqrt(power));
+export function cutPlan(plan, T) {
+  /** @type {Plan} */
+  const out = [];
+  for (const point of plan) {
+    if (point[0] < T) out.push(point);
+    else break;
   }
-  rms.sort((a, b) => a - b);
-  const db = (/** @type {number} */ x) => gainToDb(x * g.master);
-  return {
-    peakDb: db(peak),
-    rmsDb: { median: db(rms[rms.length >> 1]), max: db(rms[rms.length - 1]) },
-    parts: { pad, sub, bell },
-  };
+  if (out.length === plan.length) return out;
+  const kind = plan[out.length][2];
+  out.push(kind === 'exp' ? [T, planValue(plan, T), 'exp'] : [T, planValue(plan, T)]);
+  return out;
+}
+
+/**
+ * A release from the plan's last point: exponential to a thousandth over `seconds`, then
+ * a short close to exact zero, so nothing is cut off.
+ * @param {Plan} plan @param {number} seconds
+ * @returns {Plan}
+ */
+function releasePlan(plan, seconds) {
+  const [T, v] = /** @type {[number, number]} */ (plan.at(-1));
+  if (!(v > 0)) return [...plan, [T + 0.01, 0]];
+  return [...plan, [T + seconds, v * 1e-3, 'exp'], [T + seconds + 0.01, 0]];
+}
+
+/** The keys' tine partial: 7 times the note under 450 Hz, 5 times above (it stays under 3.7 kHz). @param {number} hz */
+export const tineHz = hz => hz * (hz < MIX.keys.tine.split ? MIX.keys.tine.low : MIX.keys.tine.high);
+
+/** The keys' 1:1 FM index at the strike, by velocity: the floor plus the bark. @param {number} velocity */
+export const strikeIndex = velocity => MIX.keys.index.floor + MIX.keys.index.bark * velocity ** 1.5;
+
+/**
+ * The gain breakpoints of one keys note, and its tine and hammer: the body's amplitude,
+ * the FM depth (Hz of deviation: a bark at the strike by velocity, then the warm floor),
+ * the tine's ping (brighter and louder the harder the note), and the hammer thump's level
+ * and playback rate. Velocity sets the level, the attack and the brightness.
+ * @param {KeysEvent} ev
+ */
+export function keysPlans(ev) {
+  const K = MIX.keys;
+  const { time: t, dur, hz, velocity: v } = ev;
+  const peak = v ** 1.3 * (330 / hz) ** 0.15;
+  const attack = K.attack[0] + (K.attack[1] - K.attack[0]) * v;
+  const end = t + dur;
+  const amp = releasePlan(cutPlan(strikePlan(t, peak, attack, K.dropDb, K.dropS, K.decayDb[0] + K.decayDb[1] * hz / 440), end), K.release);
+  const index = strikeIndex(v);
+  const floor = K.index.floor;
+  const depth = releasePlan(cutPlan([[t, 0], [t + attack, index * hz], [t + attack + K.index.fall, floor * hz, 'exp'], [t + attack + K.index.fall + 30, floor * hz]], end), K.release);
+  const ping = peak * (K.tine.level[0] + (K.tine.level[1] - K.tine.level[0]) * v * v);
+  /** @type {Plan} */
+  const tine = [[t, 0], [t + 0.002, ping], [t + 0.002 + K.tine.seconds, ping * 1e-3, 'exp'], [t + 0.012 + K.tine.seconds, 0]];
+  return { amp, depth, tine, tineHz: tineHz(hz), thump: { gain: K.thump * peak, rate: (hz / 262) ** 0.25 } };
+}
+
+/**
+ * A bass note's gain breakpoints: a soft 12 ms rise, a short settle, a slow fall, a 70 ms release.
+ * @param {BassEvent} ev
+ * @returns {Plan}
+ */
+export function bassPlan(ev) {
+  const B = MIX.bass;
+  return releasePlan(cutPlan(strikePlan(ev.time, ev.velocity, B.attack, B.dropDb, B.dropS, B.decayDb), ev.time + ev.dur), B.release);
+}
+
+/**
+ * The sidechain: the keys, the bass and the room dip under each kick and come back.
+ * @param {number} t the kick's time
+ * @returns {Plan}
+ */
+export function pumpPlan(t) {
+  const P = MIX.pump;
+  return [[t, 1], [t + P.attack, dbToGain(P.db)], [t + P.attack + P.release, 1]];
+}
+
+/**
+ * The master low-pass's cutoff over the intro, from a start at song time `from` (Hz,
+ * [song time, Hz, ramp]): muffled while the keys play alone, opening exponentially over the
+ * intro's last two beats as the beat comes in. A start after the intro opens it at once.
+ * @param {number} from
+ * @returns {Plan}
+ */
+export function introFilterPlan(from) {
+  const M = MIX.master;
+  const open = INTRO_BARS * BAR_S;
+  if (from >= open) return [[from, M.lowpassHz]];
+  return [[from, M.introHz], [Math.max(from, open - M.openS), M.introHz], [open, M.lowpassHz, 'exp']];
+}
+
+/**
+ * A drum hit's gain: its part's level times its velocity (each buffer peaks at 1).
+ * @param {DrumEvent} ev
+ */
+export const drumGain = ev => dbToGain(MIX[ev.part].db) * ev.velocity ** 1.2;
+
+/**
+ * An open hat cut by the next closed hat: from its level to zero in 30 ms at `choke`.
+ * Null when nothing cuts it (it rings out).
+ * @param {DrumEvent} ev
+ * @returns {Plan | null}
+ */
+export function chokePlan(ev) {
+  if (ev.part !== 'open' || ev.choke === null) return null;
+  const g = drumGain(ev);
+  return [[ev.choke, g], [ev.choke + MIX.open.choke, 0]];
+}
+
+/**
+ * How long each part's voice lasts after its event's time (seconds), with its release:
+ * what the voice budget counts.
+ * @param {MusicEvent} ev @param {Readonly<Record<string, number>>} drumSeconds each drum buffer's length
+ */
+export function voiceSpan(ev, drumSeconds) {
+  if (ev.part === 'keys') return ev.dur + MIX.keys.release + 0.01;
+  if (ev.part === 'bass') return ev.dur + MIX.bass.release + 0.01;
+  if (ev.part === 'open' && ev.choke !== null) return Math.min(drumSeconds.open, ev.choke + MIX.open.choke - ev.time);
+  return drumSeconds[ev.part];
 }

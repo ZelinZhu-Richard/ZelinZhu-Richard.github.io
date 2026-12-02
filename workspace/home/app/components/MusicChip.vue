@@ -11,7 +11,7 @@
 // - Hiding the card (the chip again, Escape, or opening a stone's panel) keeps a loaded
 //   player, which plays on; the chip stays in the accent colour while it does. Close (the
 //   card's x) removes the iframe, which stops the playlist.
-// - Opening the card turns the page's own sound off (the ambient music fades out); turning
+// - Opening the card turns the page's own sound off (the lo-fi music fades out); turning
 //   sound on again unloads the player (SoundToggle.vue), so two things never play at once.
 //   Either change is read out politely to a screen reader.
 // - Focus moves into the card when it opens (to "Load player", or to the card itself when
@@ -46,7 +46,7 @@ const chip = ref(/** @type {HTMLElement | null} */ (null));
 const card = ref(/** @type {HTMLElement | null} */ (null));
 const loadButton = ref(/** @type {HTMLButtonElement | null} */ (null));
 
-/** The page's own sound off, so the playlist never plays over the ambient music. */
+/** The page's own sound off, so the playlist never plays over the page's own music. */
 function soundOff() {
   const api = contract();
   if (!api?.sound) return;

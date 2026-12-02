@@ -1,16 +1,18 @@
 // Sound: the stored preference, unlocking audio inside a user gesture, the stones' hover
-// sound and the ambient music. Sound starts off on every page load (window.__home.sound
-// starts false). The choice is written to localStorage under SOUND_KEY, but nothing turns
-// sound back on from it: a new page never starts audio by itself, and the toggle shows
-// off until it is pressed. Browsers start audio only inside a user gesture, so
-// unlockAudio() runs inside the sound toggle's click.
+// sound and the music (a lo-fi beat with electric piano, made in code). Sound starts off on
+// every page load (window.__home.sound starts false). The choice is written to localStorage
+// under SOUND_KEY, but nothing turns sound back on from it: a new page never starts audio
+// by itself, and the toggle shows off until it is pressed. Browsers start audio only inside
+// a user gesture, so unlockAudio() runs inside the sound toggle's click.
 //
 // The hover sound: the engine plays its own (scene.playHover). Without a scene (no WebGL),
 // a short synthesised note plays here instead (WebAudio, no files), on the same just-tuned
 // D major pentatonic as the engine's notes and the music.
 //
-// The music (music/ambient.js) follows the Sound setting: setMusic(on). It plays on this
-// module's AudioContext, the one unlockAudio() makes inside the click.
+// The music (music/ambient.js, from music/score.js) follows the Sound setting: setMusic(on).
+// It plays on this module's AudioContext, the one unlockAudio() makes inside the click, and
+// for a moment under each hover note it dips 2 dB, and 6 dB more around the notes' own band,
+// so the note sits on top.
 import { HOME_GLOBAL } from '../../contract.mjs';
 import { sceneRef } from './useScene.js';
 
@@ -109,7 +111,7 @@ function soundOn() {
 }
 
 /**
- * The ambient music on (fading in over 3 s) or off (fading out over 1.5 s). Its code loads
+ * The music on (fading in over 2 s) or off (fading out over 1.5 s). Its code loads
  * on the first "on" (a small chunk of its own; the context is already unlocked by then). It
  * needs the AudioContext unlockAudio() makes inside a gesture; if sound was turned on some
  * other way first (window.__home.setSound outside a gesture), the music waits for the next
@@ -157,6 +159,8 @@ export function playHover(index) {
   const now = Date.now();
   if (now - lastHover < HOVER_GAP_MS) return;
   lastHover = now;
+  // The music makes room for the note (a short dip, never louder).
+  music?.duck();
   const scene = /** @type {any} */ (sceneRef.value);
   if (scene && typeof scene.playHover === 'function') {
     try {

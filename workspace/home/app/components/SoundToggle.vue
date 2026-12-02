@@ -1,11 +1,11 @@
 <script setup>
 // Sound on or off: the one toggle (aria-pressed) for everything the page plays, the stones'
-// hover notes and the ambient music (music/ambient.js). Off on every page load. A press
-// turns both on (the music fades in over 3 s); the next press turns both off (it fades
-// out over 1.5 s). The choice is written to localStorage (useSound.js, SOUND_KEY), but a
-// new page never starts audio by itself. It goes through the window contract, so
-// window.__home.setSound and this button always agree. Audio is unlocked inside the click
-// itself, the one place browsers let it start.
+// hover notes and the music (a lo-fi beat made in code, music/ambient.js). Off on every page
+// load. A press turns both on (the music fades in over 2 s); the next press turns both off
+// (it fades out over 1.5 s). The choice is written to localStorage (useSound.js,
+// SOUND_KEY), but a new page never starts audio by itself. It goes through the window
+// contract, so window.__home.setSound and this button always agree. Audio is unlocked
+// inside the click itself, the one place browsers let it start.
 // The page never plays two things at once: opening the Spotify card turns sound off
 // (MusicChip.vue), and turning sound on here unloads the Spotify player (read out politely
 // to a screen reader). Its description says what "on" plays: the music and the hover notes.

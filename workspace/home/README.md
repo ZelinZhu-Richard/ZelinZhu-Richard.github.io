@@ -33,6 +33,6 @@ Do not edit `release/` by hand. It holds `index.html`, `contacts/index.html`, th
 | `modules/site-content.js` | Turns `homeContent()` into the build template `#build/site-content.mjs`. |
 | `app/` | `app.vue`, the two pages, components, the window-contract plugin and `assets/css/home.css`. |
 | `engine/` | The scene facade (`index.js`), its heavy half (`stage.js`) and `core/rng.js`. |
-| `app/music/` | The ambient music: `score.js` (the piece as data, pure) and `ambient.js` (WebAudio). Loaded on the first press of Sound. CONTRACTS.md section 5. |
+| `app/music/` | The music, a lo-fi beat with electric piano made in code: `score.js` (the piece as data, pure: the chords, the written hooks and their ornaments, the groove, the mix), `sounds.js` (its drum, hammer, vinyl and room buffers, pure) and `ambient.js` (the WebAudio player). Loaded on the first press of Sound. CONTRACTS.md section 5. |
 | `contract.mjs`, `CONTRACTS.md` | The names shared by the app, the engine and the rest of the site, and what they mean. |
-| `stamp.mjs`, `scripts/`, `build.mjs` | The release: stamp, generate, check and copy. |
+| `stamp.mjs`, `scripts/`, `build.mjs` | The release: stamp, generate, check and copy. `scripts/lofi-preview.mjs` renders 60 s of the music offline to `_dev/music/lofi-preview.wav` and prints its levels, spectral balance, tempo, how it fares on rough laptop and phone speaker models, and how far each hover note stands over it. |
