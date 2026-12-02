@@ -109,6 +109,34 @@ for (const [file, route, path] of [['index.html', 'story', '/'], ['contacts/inde
   });
 }
 
+for (const file of ['index.html', 'contacts/index.html']) {
+  test(`${file}: exactly one "Switch to static page" link, a plain link to /static/ in the prerendered header`, async () => {
+    const html = await read(file);
+    const text = 'Switch to static page';
+    assert.equal(html.split(text).length - 1, 1, `the words appear once in ${file}`);
+    const links = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].filter(m => m[2].replace(/<[^>]*>/g, '').trim() === text);
+    assert.equal(links.length, 1, `one <a> reads "${text}"`);
+    const [anchor, attrs, inner] = links[0];
+    assert.equal(inner, text, 'the link text is exactly the words, nothing else inside');
+    assert.match(attrs, /\shref="\/static\/"/);
+    assert.match(attrs, /\sclass="static-switch"/);
+    assert.doesNotMatch(attrs, /\s(?:hidden|inert|aria-hidden|tabindex|target|style)\b/, 'nothing hides it, takes it out of the tab order or opens a new tab');
+    // Server-rendered inside the app root's header: there without JavaScript or WebGL.
+    const header = html.match(/<header class="masthead">[\s\S]*?<\/header>/)?.[0] || '';
+    assert.ok(header.includes(anchor), 'the link is in the prerendered header');
+    assert.ok(html.indexOf('<div id="__home">') < html.indexOf(anchor));
+  });
+}
+
+test('the shipped stylesheet places the static-page link and never hides it', async () => {
+  const sheet = (await listFiles(RELEASE_DIR)).find(file => /^_home\/entry\.[\w-]+\.css$/.test(file));
+  assert.ok(sheet, 'the entry stylesheet');
+  const css = await read(sheet);
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].includes('.static-switch'));
+  assert.ok(rules.some(m => /position:absolute/.test(m[2]) && /min-height:var\(--switch-h\)/.test(m[2])), 'positioned under the header, 44px tall');
+  for (const [, selector, body] of rules) assert.doesNotMatch(body, /display:none|visibility:hidden|opacity:0(?:[;}]|$)/, `${selector.trim()} hides the link`);
+});
+
 test('index.html: one section per chapter, in order', async () => {
   const html = await read('index.html');
   const ids = [...html.matchAll(/<section\b[^>]*\bid="(c\d\d)"/g)].map(m => m[1]);

@@ -67,6 +67,8 @@ function publicIndex() {
         { title: 'Contact', hint: 'Email, GitHub, LinkedIn and X.', href: '/contacts/', keywords: 'email reach' },
         { title: 'CV', hint: 'My CV as a PDF.', href: LINKS.resume, keywords: 'resume pdf' },
         { title: 'Homepage', hint: 'A 3D scene you scroll through. Heavy: it loads 3D models and WebGL code.', href: '/', keywords: 'home landing 3d scene scroll' },
+        // workspace/static: every page of the look links it from its corner too (frame()'s STATIC_SWITCH).
+        { title: 'Static page', hint: 'One plain page: who I am, the seven sections and how to reach me, over a painting.', href: '/static/', keywords: 'plain simple light text painting shanghai northern lights' },
       ],
     },
     {

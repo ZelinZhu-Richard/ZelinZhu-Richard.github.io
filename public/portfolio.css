@@ -589,6 +589,50 @@ html[data-look="instrument"] .footer-bottom a{border-bottom:0}
 html[data-look="instrument"] .motion-toggle{min-height:24px;padding:4px 0;border:0;background:none;color:var(--muted);font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-strong);text-underline-offset:.24em;cursor:pointer}
 html[data-look="instrument"] .motion-toggle[aria-pressed="true"]{color:var(--ink);text-decoration-color:var(--accent)}
 @media(hover:hover) and (pointer:fine){html[data-look="instrument"] .motion-toggle:hover{color:var(--ink)}}
+/* The corner (frame()'s STATIC_SWITCH, site/DESIGN.md "The corner"): the way to the static page, always on screen and
+   never in the menu, in the plain style of the header's buttons: the sans, a hairline, solid night, no glow. Under
+   1245px it is the link alone in the window's bottom right, a 44px target. From 1245px (where the label fits the margin
+   on one line) it sits in the left margin's foot, in the column of the page scale and below it (the scale's foot is
+   96px above the window's foot at any scroll), clear of the drawn line; from 1280px motion.js puts the visitor's
+   pause above the link (CORNER_GROUP), one group under one hairline. The footer keeps room at its foot, so its last
+   line is never under the corner, and the page keeps room at the window's foot for focus (scroll-padding-bottom), so
+   a control the keyboard reaches is scrolled clear of it. On the app pages it keeps off each app's main action (see
+   below). Hidden with the header (Paper Piano's performance view hides it), outside an element in fullscreen, and in
+   print. */
+html[data-look="instrument"]{scroll-padding-bottom:80px}
+html[data-look="instrument"] .site-corner{position:fixed;z-index:9;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;border:1px solid var(--line-strong);background:var(--paper)}
+html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle){display:flex;align-items:center;min-height:44px;margin:0;padding:6px 14px;border:0;background:none;font-family:var(--font-ui);font-size:13px;font-weight:400;line-height:1.3;letter-spacing:0;text-align:left;text-decoration:none;color:var(--muted)}
+html[data-look="instrument"] .site-corner .motion-toggle+.corner-link{border-top:1px solid var(--line)}
+html[data-look="instrument"] .site-corner .motion-toggle[aria-pressed="true"]{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle):hover{color:var(--ink)}}
+html[data-look="instrument"] .footer-frame{padding-bottom:max(28px,88px + env(safe-area-inset-bottom))}
+@media(min-width:1245px){
+  html[data-look="instrument"]{scroll-padding-bottom:116px}
+  html[data-look="instrument"] .site-corner{right:auto;left:max(var(--g),(100% - var(--column)) / 2 - var(--G) - var(--m));bottom:16px;max-width:calc(var(--m) + var(--G) - 34px)}
+  html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle){min-height:32px;padding:5px 12px;font-size:12.5px}
+  html[data-look="instrument"] .footer-frame{padding-bottom:124px}
+  /* The app pages but Flash: the app's panel runs into both margins here, and its main action (Gym's and Domain
+     Expansion's "Start camera") is at the panel's left, so the corner takes the window's bottom right instead. */
+  html[data-look="instrument"] body:has(.app-panel):not(:has(.panel-footer)) .site-corner{left:auto;right:max(16px,env(safe-area-inset-right))}
+}
+/* A finger on a wide screen (a tablet in landscape): 44px rows; the scale ends higher to clear them (below). */
+@media(min-width:1245px) and (pointer:coarse){
+  html[data-look="instrument"]{scroll-padding-bottom:128px}
+  html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle){min-height:44px}
+  html[data-look="instrument"] .scale-track{height:calc(100vh - 190px)}
+  html[data-look="instrument"] .footer-frame{padding-bottom:136px}
+}
+/* Flash: its editor's footer, with Export at its right end, sits at the foot of the station. On phones it is held at
+   the window's foot (position:sticky), so the corner stands above it; from 801px the corner takes the bottom left,
+   over the foot of the card's dark stage, which is kept empty (its 92px padding), until the margin takes it. */
+@media(max-width:800px){
+  html[data-look="instrument"]:has(.panel-footer){scroll-padding-bottom:146px}
+  html[data-look="instrument"] body:has(.panel-footer) .site-corner{bottom:calc(82px + env(safe-area-inset-bottom))}
+  html[data-look="instrument"] body:has(.panel-footer) .footer-frame{padding-bottom:calc(154px + env(safe-area-inset-bottom))}
+}
+@media(min-width:801px) and (max-width:1244px){
+  html[data-look="instrument"] body:has(.panel-footer) .site-corner{right:auto;left:max(16px,env(safe-area-inset-left))}
+}
 
 /* The footer as a scene (frame()'s footerScene, site/DESIGN.md "Scenes"): a full-bleed band with the view from the
    room's window anchored to its bottom and the invitation set large in its sky, then the index on solid night.
@@ -989,7 +1033,9 @@ html[data-look="instrument"] .film-player figcaption{font-size:12px;color:var(--
      where its section starts. public/portfolio.js places the marks, marks the current one and adds
      .is-live, which shows the aurora cursor: it reads the scroll, on a CSS scroll timeline where there is one. */
   html[data-look="instrument"] .page-scale{display:block;position:absolute;top:0;bottom:0;right:calc(100% + var(--G));width:var(--m)}
-  .scale-track{position:sticky;top:32px;height:calc(100vh - 128px);container-type:size}
+  /* Its foot stays 96px above the window's at any scroll, clear of the corner (the 78px header above it at the top
+     of the page, 32px once it sticks); 112px for a finger's 44px corner rows. */
+  .scale-track{position:sticky;top:32px;height:calc(100vh - 174px);container-type:size}
   .scale-track::before{content:"";position:absolute;top:0;bottom:0;left:35px;width:1px;background:var(--line-strong)}
   .scale-track::after{content:"";position:absolute;top:0;bottom:0;left:24px;width:11px;background:
     repeating-linear-gradient(180deg,var(--line-strong) 0 1px,transparent 1px 80px) right top/11px 100% no-repeat,
@@ -1351,7 +1397,7 @@ html.sky-live[data-look="instrument"] :is(.site-header,.site-footer,.margin-note
   html[data-look="instrument"] :is(.plate-links>a,.chapter-more a)[href^="https:"]::after{content:" (" attr(href) ")";position:static;height:auto;background:none;transform:none;font-family:var(--font-mono);font-size:8pt;color:var(--muted);overflow-wrap:anywhere}
   /* Nothing that moves or glows prints: the live sky, its scrim, the crank, the ring, the Canvas UI overlays. */
   html[data-look="instrument"] :is(.skyfield,.crank,.m-ring,.cui-ripple,.cui-glass,.rule){display:none!important}
-  html[data-look="instrument"] .motion-toggle{display:none}
+  html[data-look="instrument"] :is(.motion-toggle,.site-corner){display:none}
   html[data-look="instrument"] :is(.site-header,.site-footer,.margin-note,.footer-call)::before,html[data-look="instrument"] .scale-scrim{display:none}
   html[data-look="instrument"] .ledger li{border-top:1px solid #ccc}
   html[data-look="instrument"] .chapter-rail h2{position:static}

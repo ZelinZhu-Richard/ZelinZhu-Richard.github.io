@@ -96,6 +96,14 @@
     "photo": false
   },
   {
+    "name": "static",
+    "match": { "paths": ["/static/"] },
+    "label": "Static page",
+    "title": "Richard Zhu",
+    "text": "I’m a high school senior. I work on computer science and economics, and do machine learning research at UNC PRIMES.",
+    "photo": false
+  },
+  {
     "name": "colophon",
     "match": { "paths": ["/colophon/"] },
     "label": "Colophon",

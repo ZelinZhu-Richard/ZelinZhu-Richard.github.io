@@ -96,7 +96,12 @@ function layout() {
   if (!sizes) measure();
   const rect = host.getBoundingClientRect();
   const top = document.querySelector('.masthead')?.getBoundingClientRect().bottom || 0;
-  const boxes = placeLabels(list, /** @type {Map<string, [number, number]>} */ (sizes), { width: window.innerWidth, height: window.innerHeight, top });
+  // Labels keep clear of the fixed "Switch to static page" link under the header.
+  const avoid = [...document.querySelectorAll('.static-switch')].map(el => {
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  });
+  const boxes = placeLabels(list, /** @type {Map<string, [number, number]>} */ (sizes), { width: window.innerWidth, height: window.innerHeight, top, avoid });
   const byPoint = new Map(list.map(point => [point.id, point]));
   for (const id of ids) {
     const item = items.get(id);

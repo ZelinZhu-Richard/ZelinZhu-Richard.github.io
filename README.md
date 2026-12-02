@@ -32,6 +32,8 @@ Experience tags on About and Research float as poppable soap bubbles up the colu
 
 Everything a visitor can open is listed once, in `workspace/palette/index.mjs`. Three things read that list: the command palette (the Search button in the header, or Cmd/Ctrl+K or `/` on any page with the shared header), the index in the footer, and the “Everything here” section of the Colophon. Add a destination there and it appears in all three. Unlisted pages never go in it. See [workspace/palette/README.md](workspace/palette/README.md).
 
+The static page at `/static/` is the site on one plain page: the name, three short paragraphs, the seven sections and how to reach me, in one narrow column over a full-bleed painting. The painting changes on every load (Shanghai and the Bund at night, or the northern lights over sea ice with a polar bear). It loads one stylesheet, one painting and a few inline lines of script, and works without JavaScript. Every inner page links to it from a corner of the window ("Switch to static page"), and it links back ("Switch to full site"). See [workspace/static/README.md](workspace/static/README.md).
+
 The Colophon at `/colophon/` says how the site is made and credits what is borrowed. Its copy lives in `workspace/colophon/page.mjs`; the page counts on it are filled in by the build.
 
 Link previews use the 1200×630 cards in `workspace/og/cards/`. They are drawn by `npm run og` (a local Python script; it needs Pillow and the macOS system fonts) from `workspace/og/cards.json`, and committed. The build copies them and points each page’s `og:image` at its card; a page without its own card gets its section’s card or the site card. See [workspace/og/README.md](workspace/og/README.md).

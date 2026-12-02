@@ -10,6 +10,7 @@ import { CARD, cardFor, cards } from '../cards.mjs';
 import { buildOg, pagePath, withCard } from '../build.mjs';
 import { pages } from '../../../site/pages.mjs';
 import { PARTS } from '../../stones/parts.mjs';
+import { staticPage } from '../../static/page.mjs';
 
 const images = fileURLToPath(new URL('../cards/', import.meta.url));
 const repo = file => fileURLToPath(new URL(`../../../${file}`, import.meta.url));
@@ -124,6 +125,8 @@ test('a card says what its page says', async () => {
     ['work', built.get('work/index.html'), ['Eight projects', 'five things that live on this site']],
     ['skills', built.get('skills/index.html'), ['The AI agent skills I use, and the ones I create.']],
     ['colophon', colophonPage(), ['no npm dependencies and no framework of its own. One Node script builds it']],
+    // The static page's first paragraph links a phrase in the middle, so its tags are taken out first.
+    ['static', staticPage().replace(/<[^>]+>/g, ''), ['I’m a high school senior. I work on computer science and economics, and do machine learning research at UNC PRIMES']],
   ];
   for (const [name, html, phrases] of said) {
     const card = cards().find(c => c.name === name);
@@ -145,6 +148,7 @@ test('a page gets the card for its own path, then its folder, then its section, 
   assert.equal(cardFor('/blog/some-post/').name, 'blog');
   assert.equal(cardFor('/daily/eggs/').name, 'daily');
   assert.equal(cardFor('/colophon/').name, 'colophon');
+  assert.equal(cardFor('/static/').name, 'static', 'the static page has its own card');
   assert.equal(cardFor('/contacts/').name, 'site', 'the About card is for the About page only');
   assert.equal(cardFor('/nowhere/').name, 'site');
   assert.equal(cardFor('/404.html').name, 'site');
@@ -191,6 +195,9 @@ test('the real pages take their cards', async () => {
     assert.ok(!html.includes(plain(PORTRAIT)), `${file} no longer shares the portrait`);
     assert.equal(html.split('property="og:image:').length, 5, `${file} has one set of image details`);
   }
+  // The static page (workspace/static) writes the portrait as its og:image too, and takes its own card.
+  const plainPage = withCard(staticPage(), '/static/');
+  assert.ok(plainPage.includes(plain(`${SITE}/og/static.png`)) && !plainPage.includes(PORTRAIT), '/static/ shows the static card');
   const poster = built.get('video/index.html');
   assert.ok(poster.includes(plain(POSTER)) && withCard(poster, '/video/') === poster, 'the film page keeps its own poster');
 

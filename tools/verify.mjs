@@ -12,6 +12,9 @@ const seen = new Map();
 const documents = new Map();
 // Richard requested these direct-link story pages remain unlisted (2026-11-16).
 const unlistedDukePages = new Set(['duke/index.html', 'duke/becoming-blue/index.html', 'duke/the-night-duke-lost-its-blue/index.html']);
+// The static page (workspace/static) loads nothing but its own stylesheet and one painting: no sharks (tools/build.mjs
+// writes it after their pass), no module, no canvas, no other host. Its own checks are below.
+const STATIC_PAGE = 'static/index.html';
 for (const { file } of files) {
   const folded = file.toLowerCase();
   if (seen.has(folded)) errors.push(`Case-sensitive filename collision: ${file}`);
@@ -82,7 +85,8 @@ for (const [file, text] of documents) {
   // The captured agency homepage is retired: nothing built may name it (THIRD_PARTY.md and asset-manifest.json do not ship).
   if (/noomo/i.test(text) || /\/cases\/|videos\/cases/.test(text)) errors.push(`Obsolete agency content in ${file}`);
   if (file.endsWith('.html')) {
-    if (!text.includes('id="ascii-sharks-background"') || !text.includes('href="/ascii-sharks/background.css"') || !text.includes('src="/ascii-sharks/background.js"')) errors.push(`Shared shark background missing: ${file}`);
+    if (file === STATIC_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`The static page must not load the shark background: ${file}`); }
+    else if (!text.includes('id="ascii-sharks-background"') || !text.includes('href="/ascii-sharks/background.css"') || !text.includes('src="/ascii-sharks/background.js"')) errors.push(`Shared shark background missing: ${file}`);
     // The owner requested Choices remain unlisted, alongside the existing private HQ shell.
     if (file === 'hq/index.html' || file === 'choices/index.html') { if (!/<meta name="robots" content="noindex, nofollow">/.test(text)) errors.push(`Unlisted page must be noindex: ${file}`); }
     else if (unlistedDukePages.has(file)) { if (!/<meta name="robots" content="noindex, follow">/.test(text)) errors.push(`Unlisted Duke page must be noindex: ${file}`); }
@@ -120,6 +124,8 @@ for (const file of ['index.html', 'contacts/index.html']) {
   if (!/<html\b[^>]*\sdata-home="(?:story|contact)"/.test(text)) errors.push(`Homepage shell missing (no html[data-home]): ${file}`);
   if (!text.includes('<nav id="home-index" aria-label="Site index">')) errors.push(`Site index missing: ${file}`);
   if (/href=["'](?:https:\/\/zelinzhu-richard\.github\.io)?\/(?:choices|duke|hq|repolarisdm)(?:[\/"'#?])/.test(text)) errors.push(`Unlisted page linked from ${file}`);
+  // The way to the static page, as on every inner page (workspace/home writes its own, in its header).
+  if ((text.match(/<a\b[^>]*\shref="\/static\/"[^>]*>Switch to static page<\/a>/g) || []).length !== 1) errors.push(`The homepage shell needs exactly one "Switch to static page" link: ${file}`);
 }
 if (![...names].some(name => name.startsWith('_home/'))) errors.push('Homepage build assets missing: _home/');
 // The captured phoenix runtime stays in public/ but never ships; its two fonts keep their URLs for every other page.
@@ -153,18 +159,19 @@ for (const file of ['canvasui/vendor/ripple.js', 'canvasui/vendor/glass.js']) {
   const text = documents.get(file) || '';
   if (!text.startsWith('/*') || !text.includes('MIT + Commons Clause License Condition v1.0') || !text.includes('Copyright (c) 2026 David Haz') || !text.includes('do not sell, sublicense, or redistribute the components themselves')) errors.push(`Canvas UI licence notice missing: ${file}`);
 }
-// The scene illustrations (workspace/scenes/build.mjs, SCENES in site/pages.mjs). A page that shows one names its large
-// file (<img src>) and its small one (<source srcset>, and both in the <img srcset> with width descriptors): each must
-// ship, and be a WebP whose own size is the width and height the tag declares (a candidate with a width descriptor: that
-// width, at the declared proportions), so the page reserves the right box and nothing is stretched.
+// The scene illustrations (workspace/scenes/build.mjs, SCENES in site/pages.mjs) and the static page's paintings
+// (workspace/static/build.mjs STATIC_ART). A page that shows one names its large file (<img src>) and its small one
+// (<source srcset>, and both in the <img srcset> with width descriptors): each must ship, and be a WebP whose own size is
+// the width and height the tag declares (a candidate with a width descriptor: that width, at the declared proportions),
+// so the page reserves the right box and nothing is stretched.
 for (const [file, text] of documents) {
   if (!file.endsWith('.html')) continue;
   for (const [tag] of text.matchAll(/<(?:img|source)\b[^>]*>/g)) {
     const attr = name => new RegExp(`\\s${name}=["']([^"']*)["']`).exec(tag)?.[1];
     const candidates = (attr('srcset') || '').split(',').map(c => c.trim().split(/\s+/)).filter(([url]) => url).map(([url, d]) => [url, /^\d+w$/.test(d || '') ? parseInt(d, 10) : null]);
-    for (const [ref, w] of [[attr('src'), null], ...candidates].filter(([ref]) => ref?.startsWith('/scenes/'))) {
+    for (const [ref, w] of [[attr('src'), null], ...candidates].filter(([ref]) => /^\/(?:scenes|static\/art)\//.test(ref || ''))) {
       const path = ref.slice(1);
-      if (!names.has(path)) { errors.push(`Missing scene image ${ref} in ${file}`); continue; }
+      if (!names.has(path)) { errors.push(`Missing ${ref.startsWith('/static/') ? 'painting' : 'scene image'} ${ref} in ${file}`); continue; }
       const size = webpSize(await readFile(`${root}/${path}`));
       const declared = `${attr('width')}x${attr('height')}`;
       const expected = w === null ? declared : `${w}x${Math.round((w * +attr('height')) / +attr('width'))}`;
@@ -259,5 +266,36 @@ for (const file of instrumentRuntime) {
   if (REQUESTS.test(text.replace(SITE_REQUEST, '')) && !allowed) errors.push(`Network request in code an instrument page runs: ${file}`);
 }
 for (const file of instrumentStyles) if (/@import|url\(\s*["']?(?!data:)(?:[a-z][\w+.-]*:|\/\/)/i.test(documents.get(file) || '')) errors.push(`External request from a stylesheet an instrument page loads: ${file}`);
+// The static page (workspace/static/README.md): one HTML file, one stylesheet, the inline switch and one painting of
+// four. No module, no script file, no canvas, no sky, no font, no shark, nothing from another host; small; whole
+// without JavaScript (the HTML names Shanghai); and the way back to the full site. Its paintings are checked above.
+for (const file of [STATIC_PAGE, 'static/static.css', ...['shanghai', 'aurora'].flatMap(key => [`static/art/${key}-desktop.webp`, `static/art/${key}-phone.webp`]), 'og/static.png']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+{
+  const text = documents.get(STATIC_PAGE) || '';
+  const head = text.slice(0, text.indexOf('</head>'));
+  if (Buffer.byteLength(text) >= 12 * 1024) errors.push(`The static page is ${Buffer.byteLength(text)} bytes; it must stay under 12 KB`);
+  if (/<script\b[^>]*\ssrc=|type=["']module["']|<canvas|<iframe|<video|<audio|@font-face|\.woff2?\b|data-look=/i.test(text)) errors.push(`The static page loads more than its stylesheet and painting: ${STATIC_PAGE}`);
+  const sheets = [...text.matchAll(/<link\b[^>]*\srel=["']stylesheet["'][^>]*\shref=["']([^"']+)["']/g)].map(m => m[1]);
+  if (sheets.join() !== '/static/static.css') errors.push(`The static page must load exactly one stylesheet, /static/static.css, not: ${sheets.join(', ') || 'none'}`);
+  const inline = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  if (inline.length !== 1 || !head.includes('<script>')) errors.push('The static page has one inline script, in the head (the painting switch)');
+  for (const script of inline) if (REMOTE.test(code(script)) || REQUESTS.test(code(script))) errors.push(`The static page's script requests something: ${STATIC_PAGE}`);
+  for (const m of text.matchAll(/<(?:script|img|source|link)\b[^>]*\s(?:src|srcset)=["']([^"']+)["']|<link\b[^>]*\srel=["'](?:stylesheet|preload|modulepreload|prefetch|preconnect|dns-prefetch|icon|manifest)["'][^>]*\shref=["']([^"']+)["']/g)) {
+    if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(m[1] || m[2])) errors.push(`External request from the static page: ${m[1] || m[2]}`);
+  }
+  if (/@import|url\(/i.test(documents.get('static/static.css') || '')) errors.push('static/static.css must fetch nothing (no @import, no url())');
+  if (!/<html lang="en" data-scene="shanghai">/.test(text)) errors.push('The static page must ship with the Shanghai painting named (it shows without JavaScript)');
+  if (!text.includes('<a href="/">Switch to full site</a>')) errors.push('The static page must link back: Switch to full site');
+  if (text.includes('Switch to static page')) errors.push('The static page must not link to itself');
+}
+// The way to the static page: one corner link on every page of the instrument look (frame()'s STATIC_SWITCH), and none
+// on the unlisted pages, which never point at the public site's extras.
+for (const [file, text] of documents) {
+  if (!file.endsWith('.html')) continue;
+  const corners = (text.match(/<a class="corner-link" href="\/static\/">Switch to static page<\/a>/g) || []).length;
+  const labelled = (text.match(/Switch to static page/g) || []).length;
+  if (/<html\b[^>]*\sdata-look="instrument"/.test(text) && (corners !== 1 || labelled !== 1)) errors.push(`An instrument page needs exactly one "Switch to static page" link (found ${labelled}): ${file}`);
+  if (/^(?:choices|duke|hq|repolarisdm)\//.test(file) && (labelled || /href=["'](?:https:\/\/zelinzhu-richard\.github\.io)?\/static\//.test(text))) errors.push(`Unlisted page links to the static page: ${file}`);
+}
 if (errors.length) { console.error([...new Set(errors)].join('\n')); process.exitCode = 1; }
 else console.log(`Verified ${files.length} production files: local links, anchors, asset/module paths, JS syntax, case sensitivity, metadata, and repository hygiene (${(files.reduce((n,x)=>n+x.bytes,0)/1024/1024).toFixed(1)} MiB).`);

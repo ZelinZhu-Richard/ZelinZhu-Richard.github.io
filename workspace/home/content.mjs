@@ -49,6 +49,7 @@ const CONTACT_LINKS = [
  * @typedef {{
  *   skip: string, scroll: string, menu: string, sound: string, open: string, close: string,
  *   contact: string, sections: string, siteMenu: string, loading: string, opening: string,
+ *   staticPage: string,
  * }} UiWords
  * @typedef {{
  *   meta: { home: PageMeta, contact: PageMeta },
@@ -73,6 +74,8 @@ const UI = {
   siteMenu: 'Site menu',
   loading: 'Loading',
   opening: 'Opening',
+  // The link to the painted one-column page at STATIC_PAGE_PATH (contract.mjs).
+  staticPage: 'Switch to static page',
 };
 
 /**

@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { listFiles } from '../stamp.mjs';
 import { homeContent } from '../content.mjs';
 import { PARTS } from '../../stones/parts.mjs';
-import { HOME_ASSETS_BASE, HOME_ATTRS, HOME_EVENTS, HOME_GLOBAL, SCENE_EVENTS } from '../contract.mjs';
+import { HOME_ASSETS_BASE, HOME_ATTRS, HOME_EVENTS, HOME_GLOBAL, SCENE_EVENTS, STATIC_PAGE_PATH } from '../contract.mjs';
 import { CHAPTER_LAYOUT, SECTION_IDS, buildSchedule, fallbackSchedule, linearSchedule, sectionWindows, storySections, windowCentre, windowOpacity, windowPhase } from '../app/utils/sections.js';
 import { normaliseScreen, placeLabels, stoneItems } from '../app/utils/stones.js';
 import { parseFlags } from '../app/utils/flags.js';
@@ -237,6 +237,7 @@ test('contract names are imported from contract.mjs, never retyped', async () =>
     ...Object.values(HOME_ATTRS),
     HOME_GLOBAL,
     HOME_ASSETS_BASE,
+    STATIC_PAGE_PATH,
   ];
   for (const { file, text } of await appSources()) {
     const source = code(text, file);
@@ -318,7 +319,7 @@ test('URL flags', () => {
 });
 
 test('ui words exist for every label the app shows', async () => {
-  for (const key of ['skip', 'scroll', 'menu', 'sound', 'open', 'close', 'contact', 'sections', 'siteMenu', 'loading', 'opening']) {
+  for (const key of ['skip', 'scroll', 'menu', 'sound', 'open', 'close', 'contact', 'sections', 'siteMenu', 'loading', 'opening', 'staticPage']) {
     assert.equal(typeof content.ui[key], 'string', key);
     assert.ok(content.ui[key].trim(), key);
   }
@@ -337,6 +338,63 @@ test('both pages also answer at the index.html addresses GitHub Pages serves the
   const header = await read('app/components/HomeHeader.vue');
   assert.ok(!/route\.path\s*[!=]==\s*'\/'/.test(code(header, 'x.vue')), 'the header asks homeRouteOf, so /index.html counts as home');
   assert.ok(code(header, 'x.vue').includes('homeRouteOf(route.path) === HOME_ROUTES.story'));
+});
+
+test('"Switch to static page" is one plain link to /static/ in the header of both pages', async () => {
+  assert.equal(STATIC_PAGE_PATH, '/static/');
+  assert.equal(content.ui.staticPage, 'Switch to static page');
+  const source = await read('app/components/StaticSwitch.vue');
+  assert.equal(template(source).trim(), '<a class="static-switch" :href="STATIC_PAGE_PATH">{{ ui.staticPage }}</a>', 'a bare <a>: no NuxtLink, no click handler, nothing that hides it');
+  assert.match(code(source, 'x.vue'), /import \{ STATIC_PAGE_PATH \} from '~~\/contract\.mjs';/);
+  // Rendered once, by the header that both pages share (app.vue), never by a page.
+  const users = (await appSources()).filter(({ file, text }) => file.endsWith('.vue') && template(text).includes('<StaticSwitch'));
+  assert.deepEqual(users.map(({ file }) => file), ['app/components/HomeHeader.vue']);
+  const header = template(await read('app/components/HomeHeader.vue'));
+  assert.equal((header.match(/<StaticSwitch\b/g) || []).length, 1);
+  assert.ok(/<header class="masthead">[\s\S]*<StaticSwitch \/>\s*<\/header>/.test(header), 'a direct child of the header, after its tools');
+  assert.ok(template(await read('app/app.vue')).includes('<HomeHeader />'));
+});
+
+test('the static-page link is always shown, 44px tall, and the text under the header leaves it room', async () => {
+  const css = (await read('app/assets/css/home.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ selector: m[1].trim(), body: m[2] }));
+  for (const { selector, body } of rules.filter(rule => rule.selector.includes('static-switch'))) {
+    assert.doesNotMatch(body, /display:\s*none|visibility:\s*hidden|opacity:\s*0(?:[;\s]|$)|pointer-events:\s*none/, `"${selector}" hides the link`);
+    assert.doesNotMatch(selector, /data-home-(?:js|webgl)|is-staged/, `"${selector}" depends on JavaScript or WebGL`);
+  }
+  const own = rules.find(rule => rule.selector === '.static-switch')?.body || '';
+  assert.match(own, /position:\s*absolute;/);
+  assert.match(own, /top:\s*100%;/, 'just under the header');
+  assert.match(own, /right:\s*var\(--gx\);/, 'right-aligned with the sound toggle and the menu');
+  assert.match(own, /min-height:\s*var\(--switch-h\);/);
+  assert.match(css, /--switch-h:\s*2\.75rem;/, '44px touch target');
+  assert.match(css, /--switch-clear:\s*calc\(var\(--switch-h\) \+ [\d.]+rem\);/);
+  const masthead = rules.find(rule => rule.selector === '.masthead')?.body || '';
+  assert.match(masthead, /position:\s*fixed;/, 'fixed with the header, at every scroll position');
+  assert.ok(rules.some(rule => rule.selector === '.masthead > *' && /pointer-events:\s*auto/.test(rule.body)));
+  assert.ok(rules.some(rule => rule.selector === '.menu' && /z-index:\s*1;/.test(rule.body)), 'the open menu panel covers the link, not the reverse');
+  // Portrait frames put text at the top: it starts below the link however short the screen.
+  const portrait = css.match(/@media \(orientation: portrait\) \{([\s\S]*?)\n\}/)?.[1] || '';
+  for (const selector of ['.story.is-staged .story-frame', '.story.is-staged .is-word .story-frame', '.story.is-staged .is-hero .story-frame', '.contact', '.story.is-staged .stones.is-list']) {
+    const body = [...portrait.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(m => m[1].trim() === selector)?.[2] || '';
+    assert.match(body, /padding-top:\s*calc\(var\(--header-h\) \+ max\([\d.]+(?:svh|rem), var\(--switch-clear\)\)\);/, `${selector} clears the link`);
+  }
+});
+
+test('stone labels keep clear of the fixed static-page link', () => {
+  const view = { width: 1440, height: 900, top: 60 };
+  const link = { x: 1140, y: 60, w: 192, h: 44 };
+  const points = [{ id: 'daily', x: 1100, y: 150, r: 30, visible: true }];
+  const sizes = new Map([['daily', [90, 18]]]);
+  const free = placeLabels(points, sizes, view).get('daily');
+  // A sphere level with the link: its preferred spot (to the right) would cover the link.
+  const high = [{ ...points[0], y: 96 }];
+  const near = placeLabels(high, sizes, view).get('daily');
+  assert.ok(near.x < link.x + link.w && near.x + near.w > link.x && near.y < link.y + link.h && near.y + near.h > link.y, 'without avoid the label covers the link');
+  const kept = placeLabels(high, sizes, { ...view, avoid: [link] }).get('daily');
+  assert.ok(!(kept.x < link.x + link.w + 8 && kept.x + kept.w + 8 > link.x && kept.y < link.y + link.h + 5 && kept.y + kept.h + 5 > link.y), 'with avoid it keeps clear');
+  assert.deepEqual(placeLabels(points, sizes, { ...view, avoid: [] }).get('daily'), free, 'an empty avoid list changes nothing');
+  assert.deepEqual(placeLabels(points, sizes, { ...view, avoid: [{ x: 0, y: 0, w: 0, h: 0 }] }).get('daily'), free, 'an unmeasured (zero) box is ignored');
 });
 
 test('the site index after #__home keeps its current-page mark across client navigation', async () => {

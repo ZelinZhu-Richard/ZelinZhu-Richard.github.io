@@ -60,6 +60,12 @@ export const SCENE_EVENTS = Object.freeze([
  */
 export const HOME_INDEX_ID = 'home-index';
 
+/**
+ * The site's plain static page (workspace/static), outside this app. Both pages link to it
+ * ("Switch to static page", StaticSwitch.vue) with an ordinary link, so it loads fresh.
+ */
+export const STATIC_PAGE_PATH = '/static/';
+
 /** Where the engine fetches its generated assets from (release copies home-assets/** when present). */
 export const HOME_ASSETS_BASE = '/home-assets/';
 

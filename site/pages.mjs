@@ -60,6 +60,13 @@ export function pathSeed(path) {
   for (const ch of String(path)) h = Math.imul(h ^ ch.codePointAt(0), 0x01000193) >>> 0;
   return 1000 + (h % 9000);
 }
+// The way to the static page (workspace/static, /static/), on every page of the look: a real link in the HTML, so it
+// works without JavaScript, held in a corner of the window by portfolio.css (.site-corner; site/DESIGN.md "The
+// corner"), never in the menu. It sits in the header (after the seven sections, before the rule), so it is early in
+// the keyboard's order, Daily's pages take it with the header they copy, and wherever a page hides its header (Paper
+// Piano's performance view) it goes too. On wide screens motion.js puts the visitor's pause into the same corner.
+export const STATIC_LINK_LABEL = 'Switch to static page';
+export const STATIC_SWITCH = `<div class="site-corner"><a class="corner-link" href="/static/">${STATIC_LINK_LABEL}</a></div>`;
 const FOOTER_LINE = `Questions, or want to build something? <a href="mailto:${escape(LINKS.email)}">Email me</a>.`;
 const FOOTER_BOTTOM = `<div class="footer-bottom">
 <span>Richard Zhu · High school senior · CS and economics · © 2026</span>
@@ -136,7 +143,7 @@ ${style.sky ? `<canvas class="skyfield" aria-hidden="true" data-preset="${escape
 <header class="site-header"${motion ? ' data-reveal="header"' : ''}>
 <a class="wordmark" href="/" aria-label="Richard Zhu — Home">Richard Zhu</a>
 <button class="menu-button" type="button" aria-expanded="false" aria-controls="navigation">Menu</button>
-${stoneNav(path)}${motion ? `\n${rule('up', '')}` : ''}
+${stoneNav(path)}${motion ? `\n${STATIC_SWITCH}\n${rule('up', '')}` : ''}
 </header>
 <main id="main">${body}</main>
 ${footer({ motion, scene: footerScene })}

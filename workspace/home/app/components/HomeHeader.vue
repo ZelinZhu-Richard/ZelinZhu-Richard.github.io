@@ -1,7 +1,7 @@
 <script setup>
-// The fixed header on both pages: the name (home), the sound toggle and the menu.
-// Navigation between / and /contacts/ stays inside the app; every other link is an
-// ordinary link, so those pages load fresh.
+// The fixed header on both pages: the name (home), the sound toggle, the menu, and under
+// them the link to the static page. Navigation between / and /contacts/ stays inside the
+// app; every other link is an ordinary link, so those pages load fresh.
 import { computed } from 'vue';
 import content from '#build/site-content.mjs';
 import { navigateTo, useRoute } from '#imports';
@@ -34,5 +34,6 @@ function onHome(event) {
       <SoundToggle />
       <SiteMenu />
     </div>
+    <StaticSwitch />
   </header>
 </template>

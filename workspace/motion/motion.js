@@ -363,6 +363,10 @@ export const LATE = [['.keywords', 'items'], ['.stone-next', 'rise'], ['.related
 export const TILT = '.plate,.ledger li,.readout li>a';
 // Where a visitor's pause (the button at the foot of the page) is kept between pages.
 export const HELD_KEY = 'motion-held';
+// From this width the pause joins the way to the static page in the left margin's corner (.site-corner, written by
+// frame() in site/pages.mjs; portfolio.css places it), so the two read as one quiet group. Narrower, the margin has no
+// room for both: the corner holds the link alone and the pause stays at the end of the footer's last line.
+export const CORNER_GROUP = '(min-width: 1280px)';
 let booted = false;
 
 export function boot(win = globalThis.window) {
@@ -949,8 +953,9 @@ export function boot(win = globalThis.window) {
   measure();
 
   // ---- A visitor's pause for what moves by itself (WCAG 2.2.2): the sky's drift and, on About, the tag bubbles ----
-  // A button at the foot of the page, made only where something does move by itself: the sky once it runs and drifts,
-  // and the bubbles. Pressed (aria-pressed), it holds the sky still where it is and stops the bubbles (html.motion-held,
+  // A button at the end of the footer's last line (from 1280px, CORNER_GROUP, in the window's corner above the way to
+  // the static page), made only where something does move by itself: the sky once it runs and drifts, and the bubbles.
+  // Pressed (aria-pressed), it holds the sky still where it is and stops the bubbles (html.motion-held,
   // which workspace/tag-bubbles/bubbles.js reads, and a 'motion-held' event on the document); the choice is kept for the
   // next page (localStorage, where there is one). Under reduced motion nothing drifts, so there is no button.
   let held = false;
@@ -979,6 +984,12 @@ export function boot(win = globalThis.window) {
       doc.dispatchEvent(new win.CustomEvent('motion-held', { detail: { held } }));
     });
     foot.append(toggle);
+    const corner = doc.querySelector('.site-corner');
+    if (!corner) return;
+    const wide = media(CORNER_GROUP);
+    const place = () => (wide.matches ? corner.prepend(toggle) : foot.append(toggle));
+    place();
+    wide.addEventListener?.('change', place);
   };
   if (bubbles) offerPause();
 

@@ -33,6 +33,9 @@ html {
   color: var(--ink);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* the fixed header and the static-page link under it: a focused link or a jump target
+     is scrolled clear of both */
+  scroll-padding-top: calc(var(--header-h) + var(--switch-h) + 0.5rem);
 }
 
 body {
@@ -67,6 +70,7 @@ button { font: inherit; color: inherit; }
 .cue-link,
 .menu-toggle,
 .sound-toggle,
+.static-switch,
 .preloader-label,
 .contact-title,
 .contact-links,
@@ -233,7 +237,8 @@ html[data-home-webgl="lost"] .scene-canvas { display: none; }
 @keyframes sound-bar { from { height: 3px; } to { height: 10px; } }
 html:not([data-home-js]) .sound-toggle { display: none; }
 
-.menu { position: relative; }
+/* The menu's panel opens over the static-page link below it. */
+.menu { position: relative; z-index: 1; }
 .menu-toggle {
   display: block;
   padding: 0.6rem 0;
@@ -269,6 +274,48 @@ html:not([data-home-js]) .sound-toggle { display: none; }
 .menu-link:hover, .menu-link:focus-visible { color: var(--ink); background: rgb(236 233 225 / 0.05); }
 .menu-link:hover .menu-number { color: var(--accent); }
 .menu-contact { margin-top: 0.4rem; padding-top: 0.85rem; border-top: 1px solid var(--line); }
+
+/* "Switch to static page": one quiet line just under the header, right-aligned with the
+   sound toggle and the menu, in their voice. The top right, because every bottom corner is
+   taken somewhere in the story: the scroll cue, the low text and the coda, the stone panel,
+   the loading count, and on portrait screens the ending's lowest stone. It is part of the
+   header from the first paint (no fade, no loading state; the preloader's hairline and
+   count sit elsewhere) and never hides. 44px tall for touch. --switch-clear is the room the
+   portrait frames below leave it at the top; the stone labels keep clear of its measured box
+   (StoryStones.vue, placeLabels' avoid). It sits below the header's scrim, over whatever the
+   scene shows there (the ring light, the aurora), so it carries its own backplate: a patch of
+   the scrim's night at .86, feathered on every side (a mask, no box, no edge), behind its own
+   box only, so the link's target does not grow. The muted label keeps 5.7:1 on it over pure
+   white. The link's padding holds the feather; the negative margin keeps its text aligned with
+   the sound toggle and the menu. */
+:root { --switch-h: 2.75rem; --switch-clear: calc(var(--switch-h) + 0.375rem); --switch-pad: 0.75rem; }
+.static-switch {
+  position: absolute;
+  top: 100%;
+  right: var(--gx);
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--switch-h);
+  margin-right: calc(-1 * var(--switch-pad));
+  padding: 0 var(--switch-pad);
+  color: var(--muted);
+  text-decoration: none;
+  text-shadow: var(--halo);
+  white-space: nowrap;
+}
+.static-switch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(var(--shade) / 0.86);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--switch-pad), #000 calc(100% - var(--switch-pad)), transparent), linear-gradient(transparent, #000 0.6rem, #000 calc(100% - 0.6rem), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--switch-pad), #000 calc(100% - var(--switch-pad)), transparent), linear-gradient(transparent, #000 0.6rem, #000 calc(100% - 0.6rem), transparent);
+  mask-composite: intersect;
+}
+.static-switch:hover { color: var(--ink); }
 
 /* ---------------------------------------------------------------- story --- */
 
@@ -600,20 +647,22 @@ html:not([data-home-js]) .sound-toggle { display: none; }
 
 /* ---------------------------------------------------------------- narrow --- */
 
-/* Portrait and phones: text at the top of the frame, the scene below it. */
+/* Portrait and phones: text at the top of the frame, the scene below it. The text starts
+   below the static-page link (--switch-clear), however short the screen. */
 @media (orientation: portrait) {
-  .story.is-staged .story-frame { align-content: start; padding-top: calc(var(--header-h) + 5svh); }
+  .story.is-staged .story-frame { align-content: start; padding-top: calc(var(--header-h) + max(5svh, var(--switch-clear))); }
   .story.is-staged .is-text.place-low .story-frame,
   .story.is-staged .is-coda .story-frame { align-content: start; padding-bottom: 2.5rem; }
-  .story.is-staged .is-word .story-frame { padding-top: calc(var(--header-h) + 12svh); }
-  .story.is-staged .is-hero .story-frame { padding-top: calc(var(--header-h) + 6svh); }
+  .story.is-staged .is-word .story-frame { padding-top: calc(var(--header-h) + max(12svh, var(--switch-clear))); }
+  .story.is-staged .is-hero .story-frame { padding-top: calc(var(--header-h) + max(6svh, var(--switch-clear))); }
   .story.is-staged .is-stones .story-frame { padding: 0; }
+  .story.is-staged .stones.is-list { padding-top: calc(var(--header-h) + max(1.5rem, var(--switch-clear))); }
   .is-card.align-right .story-frame { justify-items: start; }
   .hero-name { font-size: 15.4vw; }
   .beat-lines { font-size: clamp(1.75rem, 8vw, 2.75rem); }
   .beat-word-text { font-size: clamp(4.5rem, 24vw, 10rem); }
   .coda-line, .contact-line { font-size: clamp(1.875rem, 7.6vw, 2.75rem); }
-  .contact { align-content: start; padding-top: calc(var(--header-h) + 6svh); }
+  .contact { align-content: start; padding-top: calc(var(--header-h) + max(6svh, var(--switch-clear))); }
   .stone-panel,
   .stones.is-list .stone-panel {
     left: var(--gx);

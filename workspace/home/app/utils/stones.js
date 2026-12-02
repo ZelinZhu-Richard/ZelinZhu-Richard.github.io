@@ -84,11 +84,11 @@ function candidates(point, w, h, view) {
  * @param {{ x: number, y: number, w: number, h: number }} box
  * @param {{ x: number, y: number, w: number, h: number }[]} placed
  * @param {StonePoint[]} spheres
- * @param {{ width: number, height: number, top: number }} view
+ * @param {{ width: number, height: number, top: number, avoid: { x: number, y: number, w: number, h: number }[] }} view
  */
 function isFree(box, placed, spheres, view) {
   if (box.x < EDGE || box.y < view.top + EDGE || box.x + box.w > view.width - EDGE || box.y + box.h > view.height - EDGE) return false;
-  for (const o of placed) {
+  for (const o of [...placed, ...view.avoid]) {
     if (box.x < o.x + o.w + 8 && box.x + box.w + 8 > o.x && box.y < o.y + o.h + 5 && box.y + box.h + 5 > o.y) return false;
   }
   for (const s of spheres) {
@@ -101,15 +101,22 @@ function isFree(box, placed, spheres, view) {
 
 /**
  * Places each visible stone's label beside its sphere, clear of the other labels, every
- * sphere and the frame's edges (and the header band at the top), with a hairline leader
- * from the label to the sphere's edge. Labels are placed in the order given.
+ * sphere, the frame's edges (and the header band at the top) and any fixed control in
+ * `avoid` (the static-page link), with a hairline leader from the label to the sphere's
+ * edge. Labels are placed in the order given.
  * @param {StonePoint[]} points
  * @param {Map<string, [number, number]>} sizes label width and height, CSS px
- * @param {{ width: number, height: number, top?: number, portrait?: boolean }} viewport
+ * @param {{ width: number, height: number, top?: number, portrait?: boolean, avoid?: { x: number, y: number, w: number, h: number }[] }} viewport
  * @returns {Map<string, LabelBox>} only visible stones with a known size
  */
 export function placeLabels(points, sizes, viewport) {
-  const view = { width: viewport.width, height: viewport.height, top: viewport.top || 0, portrait: viewport.portrait ?? viewport.height > viewport.width };
+  const view = {
+    width: viewport.width,
+    height: viewport.height,
+    top: viewport.top || 0,
+    portrait: viewport.portrait ?? viewport.height > viewport.width,
+    avoid: (viewport.avoid || []).filter(box => box && box.w > 0 && box.h > 0),
+  };
   const spheres = points.filter(point => point.visible);
   /** @type {{ x: number, y: number, w: number, h: number }[]} */
   const placed = [];
