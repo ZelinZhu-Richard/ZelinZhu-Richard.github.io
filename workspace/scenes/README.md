@@ -9,11 +9,11 @@ script, textures painted with numpy and Pillow. No downloaded images, models, fo
 |---|---|---|
 | `/scenes/research-hero.webp` | 1800 × 1500, alpha, ≤ 200 KB | Research's hero object: the brass loupe resting on a fanned stack of printed image plates (STORYBOARD.md §13), three-quarter from above. A cool violet-blue key from the upper left, a thin amber rim on the brass only. Every frame edge fades to transparent along a rounded curve, so it can bleed off the right edge of the page with no frame showing. |
 | `/scenes/research-hero-sm.webp` | 900 × 750, ≤ 75 KB | The same, half size. |
-| `/scenes/K-hero.webp`, `/scenes/K-hero-sm.webp` | 1800 × 1500 and 900 × 750, alpha, ≤ 200 KB and ≤ 75 KB | One hero for each page key K in `site/instrument.mjs` `HERO_KEYS`, made the same way as Research's (same lights, grade, edge fade and encoder), the object composed to bleed off the right edge with the upper-left third left empty for the title: `about`, `projects`, `work`, `art`, `fun` (set A, `tools/set-a/`) and `blog`, `daily`, `skills`, `colophon`, `lost` (the 404 page; set B, `tools/set-b/`). What each one shows is below. |
+| `/scenes/K-hero.webp`, `/scenes/K-hero-sm.webp` | 1800 × 1500 and 900 × 750, alpha, ≤ 200 KB and ≤ 75 KB | One hero for each page key K in `site/instrument.mjs` `HERO_KEYS`, made the same way as Research's (same lights, grade, edge fade and encoder), the object composed to bleed off the right edge with the upper-left third left empty for the title: `about`, `projects`, `work`, `art`, `fun` (set A, `tools/set-a/`), `blog`, `daily`, `skills`, `colophon`, `lost` (the 404 page; set B, `tools/set-b/`) and `camera` (Gym and Domain Expansion), `headphones` (Paper Piano), `cards` (Flash), `shelf` (every GitHub stars page) (set C, `tools/set-c/`). What each one shows is below. |
 | `/scenes/footer.webp` | 2400 × 900, alpha, ≤ 350 KB | The view from the room's window: the far city across dark water under the aurora, warm windows and shore lights smeared down the water, a low violet glow behind the towers. The top 35% fades to transparent so the live sky shows through; the bottom is the page colour `#0c0b19`. |
 | `/scenes/footer-sm.webp` | 1200 × 450, ≤ 120 KB | The same, half size. |
 
-`build.mjs` exports `HERO_SCENES` (the eleven heroes' keys), `SCENE_ASSETS` (the contract above: 24 files) and
+`build.mjs` exports `HERO_SCENES` (the fifteen heroes' keys), `SCENE_ASSETS` (the contract above: 32 files) and
 `buildScenes(output)`, which copies `art/*.webp` to `<output>/scenes/`. `tests/scenes.test.mjs` (node:test, no
 dependencies) checks that `art/` holds exactly those files, that every key in `HERO_KEYS` has its pair, that each
 file is under budget and that its WebP header gives the contracted size, the alpha flag and an `ALPH` chunk.
@@ -68,6 +68,19 @@ in code.
   engraved brass meridian on a turned stand, tilted 23.4°.
 - `lost` (404): one small rounded glass cube holding a faint violet haze, low and right of centre, the rest of the
   frame left empty on purpose (the one hero that does not bleed off the right edge). No amber.
+- `camera` (Gym, Domain Expansion): the desk's compact system camera on its small tripod, its lens turned towards the
+  title; pebbled leatherette, knurled dials with plain ticks, a ribbed zoom ring, a ball head. The thin amber rim falls
+  on the camera only.
+- `headphones` (Paper Piano): the desk's over-ear headphones on their stand; a brushed steel band over a stitched
+  cushion, circular-brushed cups, pleated pads. The thin amber rim falls on the headphones only.
+- `cards` (Flash): a fanned hand of five blank 5 × 3 in index cards with thin ruled lines (a violet header rule and
+  eight pale rules, no writing), the top card lifted by its far end. Only a faint warm edge on the lifted card.
+- `shelf` (every GitHub stars page): one walnut bay of the room's bookshelf seen nearly square-on, running off the
+  right edge; plain-spined cloth books standing on the upper shelf, a short stack with a small glazed sphere and a row
+  on the lower one. The warm strip light under the top board is the picture's one amber thing (the rim is lavender).
+
+Set C uses set B's rig and finish unchanged (`tools/set-c/common.py` and `finish_c.py` load set B's scripts
+read-only); its shaders reuse set B's (the Skills hero's knurl and rubber, the Blog hero's book cloth and page edges).
 
 Set B adds two things to the Research rig, both visible only in reflections: tall strip cards, so round metal and
 glass do not read as black, and a shadow catcher hidden from reflection and refraction rays, so it does not show as
@@ -99,11 +112,12 @@ node --test workspace/scenes/tests/*.test.mjs
 
 The page heroes, one set at a time (each render is 1800 × 1500 at 2048 samples, one to ten minutes on an M4 Pro;
 run one render at a time, two at once can exhaust memory; raw renders and previews go to
-`workspace/home/_dev/scenes/set-a/` and `set-b/`):
+`workspace/home/_dev/scenes/set-a/`, `set-b/` and `set-c/`):
 
 ```sh
 sh workspace/scenes/tools/set-a/regenerate.sh [about projects work art fun]
 sh workspace/scenes/tools/set-b/regenerate_b.sh [blog daily skills colophon lost]
+sh workspace/scenes/tools/set-c/regenerate_c.sh [camera headphones cards shelf]
 ```
 
 After any hero changes, remake the maps the look test composites under the pages' titles (it refuses a map whose
@@ -124,6 +138,7 @@ python3 workspace/scenes/tools/hero_maps.py
 | `regenerate.sh` | sh | All of the above in order |
 | `set-a/` | Blender, then Python | About, Projects, Work, Art, Fun: `render_set_a.py --key_name K` builds `scene_K.py` with the shared rig in `common.py` and the helpers in `shapes.py`; `paint_notebook.py` paints the notebook's spread; `finish_set_a.py` fades, encodes and previews; `regenerate.sh` runs them |
 | `set-b/` | Blender, then Python | Blog, Daily, Skills, Colophon, Lost: `render_K.py` builds each scene through `common.py`; `finish_b.py` fades, encodes (the small file's frame kept exactly transparent) and previews; `regenerate_b.sh` runs them |
+| `set-c/` | Blender, then Python | Camera, Headphones, Cards, Shelf: `render_K.py` builds each scene through `common.py` (set B's rig, loaded read-only) and the helpers and shaders in `parts.py`; `finish_c.py` runs `finish_b.py`'s finish; `regenerate_c.sh` runs them, then `hero_maps.py` |
 
 Every random choice is seeded, so a rerun gives the same pictures (Cycles on the same GPU and Blender
 version renders the same noise pattern; the denoised result can differ in the last bit between machines).

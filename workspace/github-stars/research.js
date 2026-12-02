@@ -6,7 +6,9 @@ try {
   const response=await fetch(new URL('./research.json',import.meta.url));
   if(!response.ok) throw new Error('Research collection unavailable');
   const catalog=await response.json();
-  const folder=document.body.dataset.researchFolder||'';
+  // The folder this page shows: <body> carries it (page.mjs), as it always has, so a copy of this script cached from an
+  // earlier release and a page from this one (or the other way round) still agree.
+  const folder=document.querySelector('[data-research-folder]')?.dataset.researchFolder||'';
   const repos=folderRepos(catalog,folder);
   const query=document.querySelector('#research-query');
   const type=document.querySelector('#research-type');
@@ -54,7 +56,8 @@ try {
   });
   window.addEventListener('popstate',()=>{state=researchStateFromSearch(location.search);visible=36;validate();syncControls();render(false);});
   const disclosure=document.querySelector('.research-tree-disclosure');
-  const mobile=matchMedia('(max-width:800px)');
+  // Under 900px the tree is a disclosure above the list (research.css), closed until it is asked for.
+  const mobile=matchMedia('(max-width:899px)');
   function adaptTree() {disclosure.open=!mobile.matches;}
   mobile.addEventListener('change',adaptTree);adaptTree();
   validate();syncControls();render();

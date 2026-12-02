@@ -1,76 +1,48 @@
-/* Research Stack: folder navigation on the reference shelf. Paper-and-ink tokens from /portfolio.css (site/DESIGN.md). */
-.collection-views{display:flex;align-items:center;gap:28px;border-top:1px solid var(--ink);border-bottom:1px solid var(--line);padding:12px 0;margin-bottom:24px}
-.collection-views>a{display:inline-flex;align-items:center;gap:8px;min-height:36px;font-family:var(--font-mono);font-size:14px;color:var(--muted);border-bottom:2px solid transparent}
-.collection-views>a[aria-current]{color:var(--ink);border-bottom-color:var(--ink)}
-.collection-views svg{width:16px;height:16px}
-.research-intro{display:grid;grid-template-columns:7fr 5fr;align-items:end;gap:40px 6%;padding:64px 0 56px}
-.research-intro h1{margin:0}
-.research-intro>div{max-width:460px}
-.research-intro-line{font-size:22px;line-height:1.45;margin-bottom:14px}
-.research-intro>div>p:last-child{color:var(--muted);font-size:16px;line-height:1.6;max-width:44ch;margin:0}
-.research-breadcrumbs{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin:24px 0}
-.research-breadcrumbs ol{display:flex;flex-wrap:wrap;gap:6px 10px;list-style:none;padding:0;margin:0}
-.research-breadcrumbs li{display:flex;gap:10px;align-items:baseline}
-.research-breadcrumbs a{text-decoration:underline;text-underline-offset:3px}
-.research-breadcrumbs [aria-current]{color:var(--ink)}
+/* The Research Stack (page.mjs researchBody(), research-render.mjs) on the instrument look: the folder tree in the
+   shelf's rail, the subfolders above the list, and what a row adds here (where it comes from, what it is used for).
+   The shelf, the controls and the rows are stars.css's; the tokens and .index-list are portfolio.css's. Scoped to the
+   look. No icons: a branch opens on a drawn chevron; the current folder has the type index's aurora tick. */
+html[data-look="instrument"] .research-tree-disclosure>summary{display:none}
+html[data-look="instrument"] :is(.folder-tree,.folder-tree ul){margin:0;padding:0;list-style:none}
+html[data-look="instrument"] .folder-tree ul{margin-left:4px;padding:0 0 6px 12px;border-left:1px solid var(--line)}
+html[data-look="instrument"] .research-index nav>.tree-link{margin-bottom:6px;border-bottom:1px solid var(--line)}
+html[data-look="instrument"] .tree-link{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:38px;padding:8px 0 8px 16px;font-family:var(--font-ui);font-size:14.5px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere;transition:color .15s ease}
+html[data-look="instrument"] .tree-link::before{content:"";position:absolute;left:0;top:calc(8px + .7em);width:7px;height:1px;background:var(--line-strong);transform-origin:left;transition:transform .2s ease,background-color .2s ease}
+html[data-look="instrument"] .tree-link[aria-current]{color:var(--ink)}
+html[data-look="instrument"] .tree-link[aria-current]::before{background:var(--accent);transform:scaleX(1.6)}
+html[data-look="instrument"] .tree-link[aria-current] .folder-count{color:var(--accent)}
+html[data-look="instrument"] .tree-branch>summary{display:flex;align-items:baseline;gap:8px;min-height:40px;padding:9px 0;font-family:var(--font-ui);font-size:15px;font-weight:500;line-height:1.4;color:var(--ink);list-style:none;cursor:pointer}
+html[data-look="instrument"] .tree-branch>summary::-webkit-details-marker{display:none}
+html[data-look="instrument"] .tree-branch>summary>span:not(.folder-count):not(.tree-chevron){flex:1}
+html[data-look="instrument"] .tree-branch>summary.contains-current>span:not(.folder-count):not(.tree-chevron){text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-strong);text-underline-offset:.3em}
+/* The chevron: two hairlines, pointing right when closed and down when open. */
+html[data-look="instrument"] .tree-chevron{flex:none;align-self:center;width:6px;height:6px;margin:0 3px 0 1px;border-right:1px solid var(--muted);border-bottom:1px solid var(--muted);transform:rotate(-45deg);transition:transform .15s ease}
+html[data-look="instrument"] .tree-branch[open]>summary .tree-chevron{transform:rotate(45deg)}
+html[data-look="instrument"] .tree-note{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line);font-family:var(--font-mono);font-size:11.5px;line-height:1.6;color:var(--faint)}
 
-/* Folder tree (left) beside folder contents */
-.research-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:48px;align-items:start;padding-bottom:48px}
-.research-index{position:sticky;top:20px;max-height:calc(100vh - 44px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--muted) var(--paper-2);padding:0 8px 16px 0}
-.research-tree-disclosure>summary{display:none}
-.folder-tree,.folder-tree ul{list-style:none;margin:0;padding:0}
-.folder-tree ul{padding:4px 0 8px 14px;margin-left:6px;border-left:1px solid var(--line)}
-.tree-link{display:flex;justify-content:space-between;gap:12px;align-items:center;font-family:var(--font-mono);font-size:12px;line-height:1.45;padding:10px 8px;min-height:42px;overflow-wrap:anywhere}
-.tree-link[aria-current]{background:var(--ink);color:var(--paper)}
-.folder-count{font-family:var(--font-mono);font-size:12px;flex:none;color:var(--muted);font-variant-numeric:tabular-nums}
-.tree-link[aria-current] .folder-count{color:var(--paper)}
-.tree-branch>summary{display:flex;align-items:center;gap:7px;font-family:var(--font-mono);font-size:13px;line-height:1.5;padding:11px 8px;list-style:none;cursor:pointer}
-.tree-branch>summary::-webkit-details-marker{display:none}
-.tree-branch>summary>span:not(.folder-count){flex:1}
-.tree-branch>summary.contains-current>span:not(.folder-count){text-decoration:underline;text-underline-offset:3px}
-.stars-page .tree-chevron{width:12px;height:12px;transition:transform .12s ease-out}
-.tree-branch[open]>.tree-chevron,.tree-branch[open]>summary .tree-chevron{transform:rotate(90deg)}
-.research-page summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tree-note{font-family:var(--font-mono);font-size:12px;line-height:1.6;color:var(--muted);padding:16px 8px 0;margin-top:16px;border-top:1px solid var(--line)}
+/* The subfolders: the shared rows of places to go, each with how many tools it holds. */
+html[data-look="instrument"] .child-folders{margin-top:40px}
+html[data-look="instrument"] .shelf-body>.child-folders:first-child{margin-top:0}
+html[data-look="instrument"] .child-folders h2{margin:0 0 16px}
+html[data-look="instrument"] .child-folders .folder-count{margin-left:6px;vertical-align:.15em}
+html[data-look="instrument"] .research-tools{margin-top:clamp(48px,7vh,88px)}
+html[data-look="instrument"] .shelf-body>.research-tools:first-child{margin-top:0}
 
-.research-content{min-width:0;scroll-margin-top:24px}
-.research-folder-heading{margin:0 0 32px}
-.research-folder-heading h1{font-size:clamp(38px,4.5vw,64px);line-height:1.05;letter-spacing:-.035em;margin:0 0 16px;overflow-wrap:anywhere}
-.research-folder-heading>p{font-size:17px;color:var(--muted);line-height:1.6;max-width:65ch;margin:0}
+/* What a row adds here: where it comes from (a starred repository, in ink, or a suggested essential), and its use,
+   in ink on its own hairline. */
+html[data-look="instrument"] .research-source{color:var(--ink)}
+html[data-look="instrument"] .research-source.is-essential{color:var(--muted)}
+html[data-look="instrument"] .research-page .repo-copy>p.research-use{margin-top:8px;padding-left:14px;border-left:1px solid var(--line-strong);font-size:15px;color:var(--ink)}
 
-/* Subfolders: ruled rows, not cards */
-.child-folders{margin-bottom:44px}
-.child-folders h2{font-size:22px;margin:0 0 14px}
-.child-folders ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink)}
-.child-folders li{border-bottom:1px solid var(--line)}
-.child-folders a{display:flex;align-items:center;gap:16px;padding:18px 0;min-height:72px}
-.child-folders a>svg:first-child{color:var(--ink);width:20px;height:20px}
-.child-folders a>svg:last-child{width:14px;height:14px;color:var(--muted)}
-.child-folder-copy{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
-.child-folder-copy strong{font-family:var(--font-display);font-size:19px;font-weight:400;line-height:1.3;letter-spacing:-.015em}
-.child-folder-copy>span{font-size:14px;color:var(--muted);line-height:1.55;max-width:65ch}
-
-.research-tools-heading{display:flex;align-items:baseline;gap:20px;justify-content:space-between;flex-wrap:wrap}
-.research-tools-heading h2{font-size:28px;margin:0}
-.research-tools-heading>p{font-family:var(--font-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin:0}
-.research-tools-heading>p>span{margin:0 5px}
-.research-legend{font-size:15px;color:var(--muted);line-height:1.6;max-width:75ch;margin:12px 0 20px}
-.research-page .search-bar{margin:0 0 22px}
-.research-page .search-bar input{font-size:18px}
-.research-page .filter-bar{gap:18px}
-.research-page .filter-bar label{min-width:125px;max-width:230px}
-.research-page .filter-bar select{width:100%;max-width:230px}
-.research-page .results-summary{padding-bottom:18px}
-.research-page .repo-copy>p.research-use{color:var(--ink);font-size:15px;margin-top:0;padding-left:10px;border-left:2px solid var(--line)}
-/* Source chips: small, square. Starred is outlined ink; suggested essential is a dashed outline on paper-2. */
-.research-source{padding:1px 6px;border:1px solid var(--ink);color:var(--ink);font-size:11px}
-.research-source.is-essential{border-style:dashed;border-color:var(--muted);background:var(--paper-2)}
-.research-page-note{border-top:1px solid var(--ink);margin-top:36px;padding:24px 0;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:baseline;justify-content:space-between}
-.research-page-note p{font-family:var(--font-mono);font-size:12px;line-height:1.6;color:var(--muted);max-width:68ch;margin:0}
-.research-page-note a{font-family:var(--font-mono);font-size:12px;display:flex;gap:7px;align-items:center;text-decoration:underline;text-underline-offset:4px}
-.research-page-note a svg{width:12px;height:12px}
-
-@media(max-width:1180px){.research-layout{grid-template-columns:230px minmax(0,1fr);gap:30px}.research-intro{gap:32px 5%}.research-page .filter-bar .sort-label{margin-left:0}}
-@media(max-width:800px){.research-intro{grid-template-columns:1fr;padding:40px 0 40px;gap:22px}.research-intro>div{max-width:none}.research-intro-line{font-size:20px}.research-intro>div>p:last-child{font-size:15px}.research-layout{grid-template-columns:1fr;gap:28px}.research-index{position:static;max-height:none;padding:0}.research-tree-disclosure{border-bottom:1px solid var(--line);padding-bottom:14px}.research-tree-disclosure>summary{display:flex;justify-content:space-between;align-items:center;gap:14px;font-family:var(--font-mono);font-size:14px;padding:10px 0;min-height:44px;cursor:pointer}.disclosure-hint{font-size:11px;color:var(--muted)}.research-tree-disclosure>nav{padding-top:12px}.research-tree-disclosure>nav>.tree-link{max-width:none}.tree-note{display:none}.tree-link{font-size:13px}.research-folder-heading h1{font-size:44px}.research-breadcrumbs{margin:20px 0}.child-folders{margin-bottom:32px}.research-tools-heading>p{width:100%}}
-@media(max-width:520px){.collection-views{gap:22px;padding:10px 0;margin-bottom:20px}.collection-views>a{font-size:13px}.research-intro{padding:28px 0 30px}.research-breadcrumbs{font-size:11px;line-height:1.6}.research-folder-heading{margin-bottom:24px}.research-folder-heading h1{font-size:36px}.research-folder-heading>p{font-size:15px}.child-folders h2{font-size:20px}.child-folders a{gap:12px;padding:16px 0}.child-folder-copy strong{font-size:17px}.child-folder-copy>span{font-size:13px}.research-tools-heading h2{font-size:24px}.research-tools-heading{gap:8px}.research-tools-heading>p{font-size:11px}.research-legend{font-size:14px}.research-page .search-bar input{font-size:16px}.research-page .filter-bar label{flex:1;min-width:0;max-width:50%}.research-page .filter-bar .sort-label{max-width:none;min-width:0;flex-basis:100%}.research-page .filter-bar .sort-label select{width:auto}.research-page .repo-copy>p.research-use{font-size:14px}.research-page .repo-type{max-width:78px}.research-page .repo-meta{gap:6px 12px}}
-@media(prefers-reduced-motion:reduce){.stars-page .tree-chevron{transition:none}}
+@media(hover:hover) and (pointer:fine){
+  html[data-look="instrument"] .tree-link:hover,html[data-look="instrument"] .tree-branch>summary:hover{color:var(--accent)}
+}
+/* Under 900px the tree is a disclosure above the list, closed until asked for (research.js; open without it). */
+@media(max-width:899px){
+  html[data-look="instrument"] .research-tree-disclosure{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  html[data-look="instrument"] .research-tree-disclosure>summary{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:48px;padding:10px 0;font-family:var(--font-ui);font-size:15px;color:var(--ink);list-style:none;cursor:pointer}
+  html[data-look="instrument"] .research-tree-disclosure>summary::-webkit-details-marker{display:none}
+  html[data-look="instrument"] .disclosure-hint{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.04em;color:var(--faint)}
+  html[data-look="instrument"] .research-tree-disclosure>nav{padding:4px 0 14px}
+  html[data-look="instrument"] .tree-note{display:none}
+}

@@ -32,7 +32,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = os.path.dirname(HERE)
 ART = os.path.join(SCENES, 'art')
 OUT = os.path.join(SCENES, 'hero-maps.json')
-KEYS = ('research', 'about', 'projects', 'work', 'art', 'fun', 'blog', 'daily', 'skills', 'colophon', 'lost')
+KEYS = ('research', 'about', 'projects', 'work', 'art', 'fun', 'blog', 'daily', 'skills', 'colophon', 'lost', 'camera',
+        'headphones', 'cards', 'shelf')
 SKY = '#1c2249'  # --sky-ceiling in public/portfolio.css; the test checks they are the same
 CELL = {'large': 12, 'small': 6}
 FONT = '/System/Library/Fonts/SFNS.ttf'

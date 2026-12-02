@@ -7,7 +7,7 @@ import { readFile, stat } from 'node:fs/promises';
 import {
   TIMING, revealLength, odometerLength, batchDelay, arrivalPlan, clamp, lerp, damp, easeOutCubic, scrollProgress, viewProgress,
   parallaxOffset, parallaxTop, revealMode, passedMiddle, groupLines, odometer, countAt, tilt, ORRERY, orreryPose, crankPose, skyOptions,
-  quietZones, ROLL, TILT, LATE, boot, jumpedPast, FILL, lineFill, wordFill, wordTokens, TRACE, tracePath, traceLengthAt, tracePointAt,
+  quietZones, ROLL, TILT, LATE, boot, jumpedPast, FILL, lineFill, wordFill, wordTokens, fillCopies, TRACE, tracePath, traceLengthAt, tracePointAt,
   traceTarget, unionRect, skyBoxes, afterJump, SETTLE,
 } from '../motion.js';
 import { SKYFIELD_PRESET_NAMES } from '../../skyfield/skyfield.js';
@@ -112,6 +112,54 @@ test('lead paragraphs: each line fills from 70% to 40% of the window, its words 
   const tokens = wordTokens(text);
   assert.equal(tokens.map(t => t.text).join(''), text);
   assert.deepEqual(tokens.filter(t => t.word).map(t => t.text), ['Deep', 'learning', 'on', 'brain', 'imaging', 'data,', 'at', 'UNC', 'PRIMES.']);
+});
+
+test('a filling paragraph\'s two copies: plain text, or with a word marked as another language, which both copies keep', () => {
+  // Just enough of the DOM for fillCopies(): text nodes and elements with attributes, children and textContent.
+  const text = value => ({ nodeType: 3, textContent: value, cloneNode: () => text(value) });
+  const element = (localName, attrs = {}, children = []) => ({
+    nodeType: 1, localName, className: '', attrs: { ...attrs }, childNodes: [...children],
+    setAttribute(name, value) { this.attrs[name] = String(value); },
+    getAttribute(name) { return this.attrs[name] ?? null; },
+    append(...nodes) { this.childNodes.push(...nodes.map(node => (typeof node === 'string' ? text(node) : node))); },
+    get textContent() { return this.childNodes.map(node => node.textContent).join(''); },
+    set textContent(value) { this.childNodes = [text(value)]; },
+    cloneNode() { return element(localName, this.attrs, this.childNodes.map(node => node.cloneNode(true))); },
+  });
+  const doc = { createElement: name => element(name) };
+  const words = copies => copies.words.map(w => w.textContent);
+
+  // Plain text, as every lede and chapter lead is: the sentence once, the words once each, the spaces kept.
+  const plain = 'Deep learning on  brain imaging.';
+  const one = fillCopies(doc, element('p', {}, [text(plain)]));
+  assert.equal(one.sr.className, 'visually-hidden fill-sr');
+  assert.equal(one.sr.textContent, plain);
+  assert.equal(one.shown.getAttribute('aria-hidden'), 'true');
+  assert.equal(one.shown.textContent, plain, 'nothing reflows');
+  assert.deepEqual(words(one), ['Deep', 'learning', 'on', 'brain', 'imaging.']);
+  assert.ok(one.words.every(w => w.className === 'fw'));
+
+  // Domain Expansion's lede: its effect's Chinese name marked as Chinese, kept on the sentence that is read out and
+  // round the word that is shown.
+  const lang = element('span', { lang: 'zh-Hans' }, [text('尘遁')]);
+  const two = fillCopies(doc, element('p', {}, [text('or release '), lang, text(' with both palms.')]));
+  assert.equal(two.sr.textContent, 'or release 尘遁 with both palms.');
+  const readOut = two.sr.childNodes.find(node => node.nodeType === 1);
+  assert.equal(readOut.getAttribute('lang'), 'zh-Hans');
+  assert.notEqual(readOut, lang, 'a copy: the original goes back when the fill stops');
+  assert.equal(two.shown.textContent, 'or release 尘遁 with both palms.');
+  assert.deepEqual(words(two), ['or', 'release', '尘遁', 'with', 'both', 'palms.']);
+  const drawn = two.shown.childNodes.find(node => node.nodeType === 1 && node.getAttribute('lang'));
+  assert.equal(drawn.getAttribute('lang'), 'zh-Hans');
+  assert.deepEqual(drawn.childNodes.map(node => node.textContent), ['尘遁']);
+  assert.deepEqual(two.original.length, 3);
+
+  // Anything else stays as it is: a link, emphasis, a span without a language, nothing at all.
+  assert.equal(fillCopies(doc, element('p', {}, [text('See '), element('a', { href: '/' }, [text('home')])])), null);
+  assert.equal(fillCopies(doc, element('p', {}, [element('em', {}, [text('Now')])])), null);
+  assert.equal(fillCopies(doc, element('p', {}, [element('span', {}, [text('x')])])), null);
+  assert.equal(fillCopies(doc, element('p', {}, [element('span', { lang: 'fr' }, [element('em', {}, [text('x')])])])), null);
+  assert.equal(fillCopies(doc, element('p')), null);
 });
 
 test('the drawn line: from the eyebrow to the invitation, an orbit round each dial, a swing in each tall gap', () => {

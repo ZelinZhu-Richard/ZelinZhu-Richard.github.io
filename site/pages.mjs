@@ -1,10 +1,12 @@
 // The site's own pages (everything outside workspace/home): the frame every page shares, and the bodies of About,
 // Projects, Research, Art, Fun, the Neon Rain page and 404. Other bodies come from their modules (Blog, Skills,
-// Colophon, Work, Choices; Daily builds its own pages from this frame's chrome). The instrument look's markup lives in site/instrument.mjs (re-exported here), which section
-// modules import directly: it is a leaf, so they never import this file back.
+// Colophon, Work, Choices; Daily builds its own pages from this frame's chrome; the GitHub stars lists, the camera toys
+// and Flash write theirs with instrumentPage(), this frame around a body of their own). The instrument look's markup
+// lives in site/instrument.mjs (re-exported here), which section modules import directly: it is a leaf, so they never
+// import this file back.
 // (Import order matters: instrument.mjs is evaluated before any page module below, so a page module that reads
 // these exports through this file at its own top level still finds them initialised.)
-import { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, heroScene, scenePicture, heroArt, opening, chapter as instrumentChapter, readout, shot, artifact, TRACE_SVG } from './instrument.mjs';
+import { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, chapter as instrumentChapter, readout, shot, artifact, TRACE_SVG } from './instrument.mjs';
 import { LINKS, ABOUT, EXPERIENCE, PROJECTS, PUBLICATIONS, RESEARCH, SKILLS } from './content.mjs';
 import { skySides, pageScale, marginNote, noteFilter, notePlot, noteYears, noteOrbits } from './ornament.mjs';
 import { SKYFIELD_PRESET_NAMES } from '../workspace/skyfield/skyfield.js';
@@ -20,7 +22,7 @@ import { COLOPHON_DESCRIPTION, colophonPage } from '../workspace/colophon/page.m
 import { FEED_PATH, FEED_TITLE } from '../workspace/blog/feed.mjs';
 import { citeBlock } from '../workspace/cite/bibtex.mjs';
 
-export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, heroScene, scenePicture, heroArt, opening, readout, shot, artifact, TRACE_SVG };
+export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, readout, shot, artifact, TRACE_SVG };
 
 // The site menu is the seven stones (workspace/stones/parts.mjs); CV, Contact, Stars and Skills live at the bottom of About.
 // The footer index: the seven sections, the pages the menu does not show, and where else to find me.
@@ -97,7 +99,8 @@ ${FOOTER_BOTTOM}
 // trace: the drawn line down the page (TRACE_SVG; motion.js draws it from the opening to the footer).
 // footerScene: one of SCENES, as the full-bleed band at the top of the footer, with the invitation in it.
 // The opening (opening()) and the chapters' numerals and leads (chapter()) are markup in the page's own body.
-const frame = (path, title, description, body, { image = '/richard.jpg', stylesheet, script, bodyClass, robots, referrer, head = '', type = 'website', look, skyPreset = 'page', trace = false, footerScene = null } = {}) => {
+// bodyAttrs: extra attributes on <body>, as markup (after its class).
+const frame = (path, title, description, body, { image = '/richard.jpg', stylesheet, script, bodyClass, bodyAttrs = '', robots, referrer, head = '', type = 'website', look, skyPreset = 'page', trace = false, footerScene = null } = {}) => {
   if (look && !LOOKS[look]) throw new Error(`Unknown page look: ${look}`);
   // An unknown preset would make the sky refuse to mount in the browser; fail the build instead.
   if (look && LOOKS[look].sky && !SKYFIELD_PRESET_NAMES.includes(skyPreset)) throw new Error(`Unknown sky preset for ${path}: ${skyPreset} (${SKYFIELD_PRESET_NAMES.join(', ')})`);
@@ -128,7 +131,7 @@ ${[].concat(stylesheet || []).map(href => `<link rel="stylesheet" href="${escape
 <script src="/portfolio.js" defer></script>
 ${motion ? `${MOTION_BOOT}\n<script type="module" src="/motion/motion.js"></script>\n` : ''}<noscript><style>@media(max-width:899px){.site-header{flex-wrap:wrap}.site-header nav{display:flex!important;position:static!important;flex-direction:row!important;flex-wrap:wrap;width:100%!important;padding:12px 0 0!important;border:0!important;background:none!important;box-shadow:none!important}.menu-button{display:none!important}}</style></noscript>
 ${[].concat(script || []).map(src => `<script type="module" src="${escape(src)}"></script>\n`).join('')}${head}</head>
-<body${bodyClass ? ` class="${escape(bodyClass)}"` : ''}${style.ambient ? ` data-ambient-background="${style.ambient}"` : ''}>
+<body${bodyClass ? ` class="${escape(bodyClass)}"` : ''}${bodyAttrs ? ` ${bodyAttrs}` : ''}${style.ambient ? ` data-ambient-background="${style.ambient}"` : ''}>
 ${style.sky ? `<canvas class="skyfield" aria-hidden="true" data-preset="${escape(skyPreset)}"${seed}></canvas>\n${skySides()}\n` : ''}${motion ? '<div class="crank" aria-hidden="true"><span class="crank-scale"></span><span class="crank-fill"></span><span class="crank-wheel"></span></div>\n' : ''}${trace ? `${TRACE_SVG}\n` : ''}<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"${motion ? ' data-reveal="header"' : ''}>
 <a class="wordmark" href="/" aria-label="Richard Zhu — Home">Richard Zhu</a>
@@ -142,6 +145,20 @@ ${footer({ motion, scene: footerScene })}
 };
 // Every public page's frame options on the instrument look: the live sky's preset, the drawn line, the footer scene.
 const instrument = skyPreset => ({ look: 'instrument', skyPreset, trace: true, footerScene: SCENES.footer });
+
+/**
+ * A whole page on the instrument look, for a module that writes its own pages outside pages() below (the GitHub stars
+ * lists, workspace/github-stars; the camera toys and Flash): the same frame every page here gets (the head's hooks,
+ * the sky, the crank, the drawn line, the header with the seven sections, the footer scene and the index), around
+ * `body`, the markup of <main> (an opening() first). path: the page's address ('/github/stars/'), for its canonical
+ * address and its sky's seed. title: the page's name, before " — Richard Zhu". options: frame()'s, chiefly
+ * skyPreset ('page' by default: the generic sky with the page's own seed; or one of the sections' presets),
+ * stylesheet and script (one path or a list; scripts load as modules), bodyClass, bodyAttrs (markup), head (extra
+ * tags for the head, markup) and image (the share image, /richard.jpg until workspace/og points it at a card). A module
+ * that imports this must not be imported by this file (no import cycle); site/instrument.mjs has the parts.
+ */
+export const instrumentPage = (path, title, description, body, { skyPreset = 'page', ...options } = {}) =>
+  frame(path, title, description, body, { ...instrument(skyPreset), ...options, look: 'instrument' });
 
 const tags = values => `<ul class="tags">${values.map(v=>`<li>${escape(v)}</li>`).join('')}</ul>`;
 // Experience tags float as poppable bubbles on About (workspace/tag-bubbles).

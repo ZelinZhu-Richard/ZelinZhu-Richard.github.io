@@ -239,3 +239,18 @@ test('the pages name the scene images at the sizes workspace/scenes makes them',
   assert.deepEqual(named.filter(n => !made.includes(n)), [], 'named by the pages (site/instrument.mjs SCENES) but not in workspace/scenes SCENE_ASSETS');
   assert.deepEqual(made.filter(m => !named.includes(m)), [], 'made by workspace/scenes but named by no page');
 });
+
+test('instrumentPage() is the frame every page here gets, for the modules that write their own pages', async () => {
+  // The GitHub stars lists (workspace/github-stars/page.mjs) and the camera toys and Flash build their pages with it.
+  const { instrumentPage } = await import('../site/pages.mjs');
+  const { skillsPage } = await import('../workspace/skills/page.mjs');
+  const skills = pages().get('skills/index.html');
+  const description = /<meta name="description" content="([^"]+)">/.exec(skills)[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  assert.equal(instrumentPage('/skills/', 'Skills', description, skillsPage, { stylesheet: '/skills/style.css' }), skills, 'the same page, byte for byte');
+  // A section's sky by preset; extra attributes on <body> after its class; the look cannot be asked away.
+  const page = instrumentPage('/fun/x/', 'X', 'A test page.', '<p>Body</p>', { skyPreset: 'fun', bodyClass: 'x-page', bodyAttrs: 'data-x="1"', look: undefined });
+  assert.match(page, /^<!doctype html>\n<html lang="en" data-look="instrument">\n/);
+  assert.match(page, /<body class="x-page" data-x="1" data-ambient-background="off">\n<canvas class="skyfield" aria-hidden="true" data-preset="fun"><\/canvas>/);
+  assert.ok(page.includes('<main id="main"><p>Body</p></main>') && page.includes('<footer class="site-footer site-footer--scene">'));
+  assert.throws(() => instrumentPage('/x/', 'X', 'A test page.', '', { skyPreset: 'nowhere' }), /Unknown sky preset/);
+});

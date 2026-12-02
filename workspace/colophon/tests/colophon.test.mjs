@@ -251,29 +251,26 @@ test('the type notes match the font stacks and the font files that ship', async 
   assert.match(css, /html\[data-look="instrument"\] body\{[^}]*font-size:18px/, 'reading text at 18px');
   assert.doesNotMatch(css, /fonts\.googleapis|fonts\.gstatic/, 'nothing is downloaded from a font service');
   for (const face of ['SF Mono', 'Menlo', 'Consolas']) assert.ok(stack(instrument, '--font-mono').includes(face), face);
-  // "A few pages are not on this look yet: the GitHub stars lists, the camera toys and Flash. The stars lists and the
-  // camera toys still set headings in TT Neoris, a trial build kept from an earlier version of the homepage, and reading
-  // text in Iowan Old Style. Flash sets its controls in Arial and its cards in Instrument Serif, an open-source face it
-  // ships with."
-  const legacy = css.slice(css.indexOf(':root{'), css.indexOf('}', css.indexOf(':root{')));
-  assert.match(stack(legacy, '--font-display'), /^Neoris,/);
-  assert.match(stack(legacy, '--font-body'), /^"Iowan Old Style",/);
-  const neoris = '/_nuxt/TTNeorisTrialRegular.CykOY4gR.ttf';
-  assert.match(css, new RegExp(`font-family:Neoris;\\s*src:url\\('${neoris.replace(/\./g, '\\.')}'\\)`));
-  assert.ok(existsSync(repo(`public${neoris}`)), 'the Neoris file still ships');
-  const stars = await read('workspace/github-stars/build.mjs');
-  assert.match(stars, /<html lang="en"><head>/, 'the stars page is still on the older look');
-  assert.doesNotMatch(stars, /data-look/, 'the stars page is still on the older look');
-  for (const toy of ['ppiano', 'gym', 'domainexp']) {
-    const html = await read(`workspace/${toy}/index.html`);
-    assert.doesNotMatch(html, /data-look=/, `${toy} is still on the older look`);
-    assert.match(await read(`workspace/${toy}/style.css`), /Neoris|var\(--font-display\)/, `${toy} takes the older look's faces`);
+  // "Every page in the index below, apart from the homepage and the Contact page, is on this look, the GitHub stars
+  // lists, the camera toys and Flash included, so none
+  // of them downloads a font for its own text. The one font any of them downloads is for the cards Flash makes:
+  // Instrument Serif, an open-source face it carries with it." (December 2026: the last pages built outside frame() moved onto the look.)
+  assert.ok(page.includes('Every page in the index below, apart from the homepage and the Contact page, is on this look, the GitHub stars lists, the camera toys and Flash included'));
+  const { renderStars } = await import('../../github-stars/build.mjs');
+  const { files } = await renderStars();
+  assert.equal(files.size, 22);
+  for (const [file, html] of files) {
+    assert.match(html, /^<!doctype html>\n<html lang="en" data-look="instrument">\n/, `${file} is on the look`);
+    assert.doesNotMatch(html.slice(0, html.indexOf('<body')), /as="font"|Neoris|Seasons|_nuxt\//, `${file} loads no font`);
   }
-  // Flash is built outside the frame: no look, the sharks' background, Arial for its controls.
-  const flash = await read('workspace/flash/index.html');
-  assert.doesNotMatch(flash, /data-look=/, 'Flash is still on the older look');
-  assert.match(await read('workspace/flash/editor.css'), /^:root\{[^}]*font-family:Arial,Helvetica,sans-serif/);
-  assert.ok(page.includes('the GitHub stars lists, the camera toys and Flash.'), 'the Colophon names every page that is not on the look');
+  for (const sheet of ['stars.css', 'research.css']) assert.doesNotMatch(await read(`workspace/github-stars/${sheet}`), /@font-face|Neoris|Seasons|Iowan|font-family:(?!var\()/, sheet);
+  // The camera toys and Flash name none of the older faces in their own pages and stylesheets.
+  for (const app of ['ppiano', 'gym', 'domainexp', 'flash']) {
+    for (const file of readdirSync(repo(`workspace/${app}`)).filter(name => /\.(?:html|css)$/.test(name))) {
+      assert.doesNotMatch(await read(`workspace/${app}/${file}`), /Neoris|Seasons|Iowan|_nuxt\//, `${app}/${file} names an older face`);
+    }
+  }
+  // Flash's cards: Instrument Serif, with its licence.
   assert.ok(existsSync(repo('workspace/flash/assets/InstrumentSerif-Regular.ttf')) && existsSync(repo('workspace/flash/assets/OFL.txt')), 'Flash ships Instrument Serif with its licence');
   assert.match(await read('workspace/flash/card.css'), /font-family:FlashSerif;src:url\('\.\/assets\/InstrumentSerif-Regular\.ttf'\)/);
   // The Colophon shows no specimen in the older face: on this page it would download the trial font.
@@ -292,14 +289,14 @@ test('the pictures are the site’s own renders: every hero and the footer view,
   // "The large picture beside the title on most pages with the night look, and the view from the window in their
   // footers, are objects from the homepage’s room, rendered in Blender ahead of time by scripts in the repository and
   // committed as images. Their models, materials and lighting are made in code; nothing in them is downloaded."
-  // ("Most": a blog post has no picture of its own, and the pages built outside the frame have neither.)
+  // ("Most": a blog post has no picture of its own.)
   assert.ok(page.includes('The large picture beside the title on most pages with the night look, and the view from the window in their footers,'));
   const { SCENE_ASSETS } = await import('../../scenes/build.mjs');
   const { HERO_KEYS } = await import('../../../site/instrument.mjs');
   const files = SCENE_ASSETS.map(a => a.file);
   for (const key of ['research', ...HERO_KEYS]) assert.ok(files.includes(`${key}-hero.webp`) && existsSync(repo(`workspace/scenes/art/${key}-hero.webp`)), key);
   assert.ok(files.includes('footer.webp'));
-  for (const script of ['render_hero.py', 'render_footer.py', 'set-a/render_set_a.py', 'set-b/render_blog.py', 'set-b/render_daily.py', 'set-b/render_skills.py', 'set-b/render_colophon.py', 'set-b/render_lost.py']) assert.ok(existsSync(repo(`workspace/scenes/tools/${script}`)), script);
+  for (const script of ['render_hero.py', 'render_footer.py', 'set-a/render_set_a.py', 'set-b/render_blog.py', 'set-b/render_daily.py', 'set-b/render_skills.py', 'set-b/render_colophon.py', 'set-b/render_lost.py', 'set-c/render_camera.py', 'set-c/render_headphones.py', 'set-c/render_cards.py', 'set-c/render_shelf.py']) assert.ok(existsSync(repo(`workspace/scenes/tools/${script}`)), script);
   for (const key of ['about', 'projects', 'work', 'art', 'fun']) assert.ok(existsSync(repo(`workspace/scenes/tools/set-a/scene_${key}.py`)), key);
   assert.match(await read('workspace/scenes/README.md'), /No downloaded images, models, fonts, HDRIs or textures/);
   assert.ok(page.includes('rendered in Blender ahead of time by scripts in the repository and committed as images'));
@@ -362,7 +359,7 @@ test('the facts in the copy still hold in the repo', async () => {
   assert.ok(cloud.includes('/rest/v1/daily_public?select=snapshot'), 'visitors read the public copy of the game');
   assert.match(cloud, /client\.auth\.signInWithOAuth/, 'supabase-js handles the sign-in');
   // "GitHub Pages, which serves the site, logs IP addresses for security." Gym's privacy note says the same.
-  assert.match(await read('workspace/gym/index.html'), /GitHub Pages logs IP addresses<\/a> for security/);
+  assert.match(await read('workspace/gym/index.html'), /GitHub Pages logs IP addresses(?: <span aria-hidden="true">↗<\/span><span class="visually-hidden"> \(opens in a new tab\)<\/span>)?<\/a> for security/);
   // The vendored libraries the Borrowed section names.
   for (const file of ['workspace/ppiano/vendor/mediapipe', 'workspace/ppiano/vendor/opencv.js', 'workspace/gym/vendor/mediapipe', 'workspace/daily/vendor/supabase.js', 'workspace/ascii-sharks/vendor', 'THIRD_PARTY.md']) {
     assert.ok(existsSync(repo(file)), file);

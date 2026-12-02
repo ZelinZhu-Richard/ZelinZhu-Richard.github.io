@@ -21,7 +21,7 @@ function setPerformance(on){
   state.performance=on&&state.mode==='gesture';
   document.body.classList.toggle('performing',state.performance);
   document.body.classList.remove('show-settings');
-  $('performance').textContent=state.performance?'Exit performance ↙':'Performance view ↗';
+  $('performance').textContent=state.performance?'Exit performance':'Performance view';
   $('performance').setAttribute('aria-pressed',String(state.performance));
   $('settings-toggle').hidden=!state.performance;
   $('settings-toggle').setAttribute('aria-expanded','false');

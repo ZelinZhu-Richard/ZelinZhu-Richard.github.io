@@ -17,7 +17,7 @@ for (const { file } of files) {
   if (seen.has(folded)) errors.push(`Case-sensitive filename collision: ${file}`);
   seen.set(folded, file);
   if (/(^|\/)(?:\.env(?:\.|$)|node_modules|\.git|\.DS_Store|\.cache)(?:\/|$)/.test(file)) errors.push(`Private/development file in output: ${file}`);
-  if (['.html', '.css', '.js', '.json', '.xml', '.txt'].includes(extname(file))) documents.set(file, await readFile(`${root}/${file}`, 'utf8'));
+  if (['.html', '.css', '.js', '.mjs', '.json', '.xml', '.txt'].includes(extname(file))) documents.set(file, await readFile(`${root}/${file}`, 'utf8'));
 }
 function localReference(ref, from) {
   if (!ref || ref.startsWith('//') || /^[\w+.-]+:/.test(ref) || ref.includes('${')) return;
@@ -212,10 +212,17 @@ for (const [file, text] of documents) {
     if (REMOTE.test(code(inline)) || REQUESTS.test(code(inline))) errors.push(`Inline script on an instrument page requests another host: ${file}`);
   }
 }
-// ...and every module those import, static or dynamic, relative or by absolute path.
+// An address written out as this site's: a path from the root, or a file beside the module (new URL('./x',
+// import.meta.url)). A request for one asks this site, not another host.
+const SITE_ADDRESS = String.raw`\(\s*(?:["']\/(?!\/)[^"'\s]*["']|new\s+URL\(\s*["']\.\.?\/[^"'\s]*["']\s*,\s*import\.meta\.url\s*\))\s*(?=[,)])`;
+const SITE_REQUEST = new RegExp(String.raw`\b(?:fetch|importScripts)\s*${SITE_ADDRESS}|\bnew\s+(?:Shared)?Worker\s*${SITE_ADDRESS}`, 'g');
+// ...and every module those import, static or dynamic, relative or by absolute path, and every script they start as a
+// worker or pull in with importScripts from such an address (the apps' vision workers, Paper Piano's OpenCV).
 for (const queue = [...instrumentRuntime]; queue.length;) {
   const file = queue.pop();
-  for (const m of code(documents.get(file) || '').matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']([./][^"']+)["']/g)) {
+  const text = code(documents.get(file) || '');
+  const refs = [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']([./][^"']+)["']/g), ...text.matchAll(/\b(?:new\s+(?:Shared)?Worker|importScripts)\s*\(\s*(?:new\s+URL\(\s*)?["']([./][^"'\s]+)["']/g)];
+  for (const m of refs) {
     const path = new URL(m[1], `https://local.test/${file}`).pathname.slice(1);
     if (names.has(path) && !instrumentRuntime.has(path)) { instrumentRuntime.add(path); queue.push(path); }
   }
@@ -229,11 +236,27 @@ for (const queue = [...instrumentRuntime]; queue.length;) {
 const DAILY_REQUESTERS = new Set(['daily/app/backend.js', 'daily/app/cloud.js']);
 const DAILY_CONFIG = 'daily/app/cloud-config.js';
 const dailyOrigin = /\burl:\s*'(https:\/\/[a-z0-9]+\.supabase\.co)'/.exec(code(documents.get(DAILY_CONFIG) || ''))?.[1];
+// The apps and the GitHub stars pages (on the look since December 2026) load their own parts from this site: a JSON
+// snapshot beside the page, a worker, a model, a sound catalog. A request whose address is written out as this site's
+// (SITE_REQUEST above) is not counted; any other request still is, with two exceptions that pass on an address they
+// were given. Paper Piano's audio.js fetches the samples its catalog lists, and the catalog may list only this site's
+// paths. The vendored MediaPipe bundles and OpenCV fetch the wasm and model files their callers name (each app's
+// vision.js, by this site's paths); they are third-party code, kept as published (each folder's vendor licence).
+const APP_REQUESTERS = new Map([['ppiano/audio.js', 'ppiano/assets/samples.json']]);
+const VENDORED_LOADERS = new Set(['ppiano/vendor/opencv.js', 'ppiano/vendor/mediapipe/vision_bundle.mjs', 'gym/vendor/mediapipe/vision_bundle.mjs', 'domainexp/vendor/mediapipe/vision_bundle.mjs']);
+for (const [file, catalog] of APP_REQUESTERS) {
+  if (!instrumentRuntime.has(file)) continue;
+  let urls = [];
+  try { urls = Object.values(JSON.parse(documents.get(catalog) || '')).flat().map(entry => entry?.url); } catch { errors.push(`Catalog does not parse: ${catalog}`); }
+  if (!urls.length) errors.push(`Catalog lists no files: ${catalog}`);
+  for (const url of urls) if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) errors.push(`Catalog ${catalog} (${file} fetches what it lists) names an address off this site: ${url}`);
+}
 for (const file of instrumentRuntime) {
   let text = code(documents.get(file) || '');
   if (file === DAILY_CONFIG && dailyOrigin) text = text.replace(`'${dailyOrigin}'`, "''");
   if (REMOTE.test(text)) errors.push(`Another host named in code an instrument page runs: ${file}`);
-  if (REQUESTS.test(text) && !DAILY_REQUESTERS.has(file)) errors.push(`Network request in code an instrument page runs: ${file}`);
+  const allowed = DAILY_REQUESTERS.has(file) || APP_REQUESTERS.has(file) || VENDORED_LOADERS.has(file);
+  if (REQUESTS.test(text.replace(SITE_REQUEST, '')) && !allowed) errors.push(`Network request in code an instrument page runs: ${file}`);
 }
 for (const file of instrumentStyles) if (/@import|url\(\s*["']?(?!data:)(?:[a-z][\w+.-]*:|\/\/)/i.test(documents.get(file) || '')) errors.push(`External request from a stylesheet an instrument page loads: ${file}`);
 if (errors.length) { console.error([...new Set(errors)].join('\n')); process.exitCode = 1; }

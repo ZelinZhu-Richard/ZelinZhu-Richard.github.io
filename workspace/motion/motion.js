@@ -117,6 +117,35 @@ export function wordFill(p, k, n) {
 }
 // Text as words and the whitespace between them, kept exactly, so the words wrap where the sentence did.
 export const wordTokens = text => String(text).split(/(\s+)/).filter(Boolean).map(t => ({ text: t, word: !/^\s+$/.test(t) }));
+// A paragraph's two copies while it fills: its sentence (visually hidden, read by assistive technology, left out of a
+// copied selection) and its words (aria-hidden), each word a span, in the same order and with the same spaces, so
+// nothing reflows. It takes plain text, and plain text with words marked as another language (<span lang="zh-Hans">):
+// both copies keep the mark, so the sentence is read in the right voice and the words are drawn in the right face.
+// Anything else (a link, emphasis) is left as it is: null.
+export function fillCopies(doc, el) {
+  const original = [...el.childNodes];
+  const marked = node => node.nodeType === 1 && node.localName === 'span' && Boolean(node.getAttribute('lang')) && [...node.childNodes].every(child => child.nodeType === 3);
+  if (!original.length || !original.every(node => node.nodeType === 3 || marked(node))) return null;
+  const sr = doc.createElement('span');
+  sr.className = 'visually-hidden fill-sr';
+  sr.append(...original.map(node => node.cloneNode(true)));
+  const shown = doc.createElement('span');
+  shown.setAttribute('aria-hidden', 'true');
+  const words = [];
+  for (const node of original) {
+    let into = shown;
+    if (node.nodeType !== 3) { into = doc.createElement('span'); into.setAttribute('lang', node.getAttribute('lang')); shown.append(into); }
+    for (const { text, word } of wordTokens(node.textContent)) {
+      if (!word) { into.append(text); continue; }
+      const w = doc.createElement('span');
+      w.className = 'fw';
+      w.textContent = text;
+      into.append(w);
+      words.push(w);
+    }
+  }
+  return { original, sr, shown, words };
+}
 
 // ---- The drawn line down the page (frame()'s trace; site/DESIGN.md "Ornament") ----
 // rail: the gutter it runs down, `inset` px left of the reading column; loop: the radius of the orbit round each
@@ -608,31 +637,17 @@ export function boot(win = globalThis.window) {
   }
 
   // ---- Lead paragraphs filled in as they are read (data-fill; FILL above; portfolio.css colours the words) ----
-  // A plain-text paragraph is split into words (aria-hidden) beside its original sentence (visually hidden, read by
-  // assistive technology, left out of a copied selection). The words are inline spans in the same order and with the
-  // same spaces, so nothing reflows. Find in page (Cmd/Ctrl+F) and reduced motion put the sentence back for good.
+  // A paragraph of plain text (or with words marked as another language) is split into words (aria-hidden) beside its
+  // original sentence (visually hidden): fillCopies() above. Find in page (Cmd/Ctrl+F) and reduced motion put the
+  // sentence back for good.
   const fills = [];
   if (!still()) {
     for (const el of doc.querySelectorAll('[data-fill]')) {
-      const original = [...el.childNodes];
-      if (!original.length || original.some(node => node.nodeType !== 3)) continue;
-      const sr = doc.createElement('span');
-      sr.className = 'visually-hidden fill-sr';
-      sr.textContent = el.textContent;
-      const shown = doc.createElement('span');
-      shown.setAttribute('aria-hidden', 'true');
-      const words = [];
-      for (const { text, word } of wordTokens(el.textContent)) {
-        if (!word) { shown.append(text); continue; }
-        const w = doc.createElement('span');
-        w.className = 'fw';
-        w.textContent = text;
-        shown.append(w);
-        words.push({ el: w, f: -1 });
-      }
-      el.replaceChildren(sr, shown);
+      const copies = fillCopies(doc, el);
+      if (!copies) continue;
+      el.replaceChildren(copies.sr, copies.shown);
       el.classList.add('is-filling');
-      fills.push({ el, original, words, lines: [] });
+      fills.push({ el, original: copies.original, words: copies.words.map(w => ({ el: w, f: -1 })), lines: [] });
     }
   }
   const paintFills = () => {

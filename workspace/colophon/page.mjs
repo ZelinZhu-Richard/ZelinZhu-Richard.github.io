@@ -21,14 +21,14 @@ const FIGURES = [
   ['deps', 'npm dependencies in the site build'],
 ];
 
-// One row per typeface. face picks the specimen's class in style.css; a row without a specimen is a note only (the
-// older pages' face is not shown: showing it would download it here). links: optional [href, label] pairs.
+// One row per typeface. face picks the specimen's class in style.css; a row without a specimen is a note only (Flash's
+// card face is not shown: showing it would download it here). links: optional [href, label] pairs.
 const FACES = [
   { label: 'Headings', face: 'display', specimen: 'Build. Learn. Repeat.', note: 'The system sans, semibold: SF Pro on a Mac, Segoe UI on Windows, Roboto on Android. Nothing is downloaded.' },
   { label: 'Reading text', face: 'body', specimen: 'I will stand in the snow at 3am to see the northern lights.', note: 'The same system sans, at 18px. Size and weight carry the hierarchy, not a second typeface.' },
   { label: 'Labels and numbers', face: 'mono', specimen: '01 About · Nov 2026–now · 02 / 07', note: 'The system monospace: SF Mono, Menlo or Consolas.' },
   { label: 'The name on the homepage', face: 'name', specimen: 'Richard Zhu', note: 'The homepage’s own serif, in italic: Iowan Old Style where the system has it, then Charter or Georgia. Nothing is downloaded.' },
-  { label: 'Older pages', note: 'A few pages are not on this look yet: the GitHub stars lists, the camera toys and Flash. The stars lists and the camera toys still set headings in TT Neoris, a trial build kept from an earlier version of the homepage, and reading text in Iowan Old Style. Flash sets its controls in Arial and its cards in Instrument Serif, an open-source face it ships with.' },
+  { label: 'The other pages', note: 'Every page in the index below, apart from the homepage and the Contact page, is on this look, the GitHub stars lists, the camera toys and Flash included, so none of them downloads a font for its own text. The one font any of them downloads is for the cards Flash makes: Instrument Serif, an open-source face it carries with it.' },
 ];
 
 // The instrument look's night values from public/portfolio.css (its html[data-look="instrument"] block). The test
@@ -57,7 +57,7 @@ const CREDITS = [
   },
   {
     name: 'The sharks',
-    text: 'The ASCII sharks behind the older pages are stackedlol/ascii-sharks, vendored and adapted: a pause button, a lower rendering cost and no grid lines. The pages on the night look have the night sky instead.',
+    text: 'The ASCII sharks that swam behind the older pages are stackedlol/ascii-sharks, vendored and adapted: a pause button, a lower rendering cost and no grid lines. Every page in the index has the night sky instead, and the sharks’ files, which still ship with the site, are switched off there.',
     links: [['https://github.com/stackedlol/ascii-sharks', 'ascii-sharks']],
   },
   {

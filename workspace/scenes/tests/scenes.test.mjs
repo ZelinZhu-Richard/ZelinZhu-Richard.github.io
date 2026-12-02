@@ -34,7 +34,7 @@ function dims(c) {
   return { ...canvas, frame: { width: v.readUInt16LE(6) & 0x3fff, height: v.readUInt16LE(8) & 0x3fff } };
 }
 
-test('art/ holds exactly the contracted images: eleven heroes and the footer, each with its small file', async () => {
+test('art/ holds exactly the contracted images: fifteen heroes and the footer, each with its small file', async () => {
   const files = (await readdir(art)).sort();
   assert.deepEqual(files, SCENE_ASSETS.map((a) => a.file).sort());
   assert.equal(SCENE_ASSETS.length, 2 * HERO_SCENES.length + 2);

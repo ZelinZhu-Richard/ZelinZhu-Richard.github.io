@@ -1,453 +1,382 @@
-/* Paper Piano. Paper-and-ink rules: site/DESIGN.md. Tokens copied from public/portfolio.css
-   because this page does not load it. The camera stage stays dark; everything around it is paper. */
-@font-face{
-  font-family:Neoris;
-  src:url('/_nuxt/TTNeorisTrialRegular.CykOY4gR.ttf') format('truetype');
-  font-display:swap
-}
-@font-face{
-  font-family:Seasons;
-  src:url('/_nuxt/fonnts.com-theseasons-it.CUCq9ttA.otf') format('opentype');
-  font-style:italic;
-  font-display:swap
-}
-:root{
-  color-scheme:light;
-  --paper:#f4f3ee;
-  --paper-2:#e9e7e0;
-  --card:#fbfbf9;
-  --ink:#161514;
-  --muted:#57544e;
-  --faint:#8a867e;
-  --line:#d6d3ca;
-  --accent:#b93c0b;
-  --accent-soft:#f3ddd2;
-  --ok:#2f6b3a;
-  --warn:#8a5a00;
-  --danger:#a4231b;
-  --stage:#161514;
-  --shadow:4px 4px 0 var(--ink);
-  --page:var(--paper);
-  --font-display:Neoris,"Helvetica Neue",Arial,sans-serif;
-  --font-body:"Iowan Old Style",Charter,"Sitka Text",Cambria,Georgia,serif;
-  --font-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
-  /* On-stage colours: light text and hairlines on the dark camera stage. */
-  --stage-ink:#f4f3ee;
-  --stage-muted:#c9c6bd;
-  --stage-line:#57544e;
-  /* ASCII shark background (injected by the build): faint ink on paper. */
-  --sharks-opacity:.18;
-  --sharks-opacity-small:.12;
-  --sharks-blend:multiply;
-  --sharks-filter:invert(1) grayscale(1) contrast(1.15);
-  --sharks-toggle-line:#161514;
-  --sharks-toggle-radius:0;
-  --sharks-toggle-bg:#fbfbf9;
-  --sharks-toggle-hover:#e9e7e0;
-  --sharks-toggle-ink:#161514;
-  --sharks-toggle-font:ui-monospace,"SF Mono",Menlo,Consolas,monospace
-}
-*{box-sizing:border-box}
-html{background:var(--paper)}
-body{
-  margin:0;
-  color:var(--ink);
-  background:var(--paper);
-  font-family:var(--font-body);
-  font-size:17px;
-  line-height:1.6;
-  font-synthesis:none;
-  -webkit-font-smoothing:antialiased
-}
-button,select,input{font:inherit}
-button,a,input,select{touch-action:manipulation}
-button,a,summary,select{cursor:pointer}
-button{color:inherit;border:0;border-radius:0}
-button:disabled{opacity:.45;cursor:not-allowed}
-a{color:inherit;text-decoration:none}
-a:hover{text-decoration:underline;text-underline-offset:4px}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,main:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-button svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.4}
-::selection{background:var(--ink);color:var(--paper)}
-[hidden]{display:none!important}
-h1,h2,h3{font-family:var(--font-display);font-weight:400;color:inherit}
-/* No serif-italic accent words inside headings. */
-h1 em,h2 em,h3 em{font-family:inherit;font-style:normal;color:inherit}
+/* Paper Piano on the instrument look (site/DESIGN.md; build.mjs puts the site's frame round it). The instrument sits on
+   the panel's solid night: the camera on the dark stage, the controls on cards with 1px rules, labels in mono, one
+   accent (aurora) for focus, the current chord and the live camera. Overlays on the stage are solid fills with a 1px
+   border. Instrument tokens only, every rule scoped to the look, no font file. */
 
-.shell{width:min(1400px,91%);margin:auto}
-.eyebrow{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;line-height:1.5;margin:0 0 12px;color:var(--muted)}
+/* The panel the instrument sits on (.app-panel) and the line above it (.app-intro) are portfolio.css's, shared by the four
+   app pages. */
 
-/* Header */
-.masthead{min-height:84px;display:flex;justify-content:space-between;align-items:center;gap:20px;border-bottom:1px solid var(--ink)}
-.brand{font-family:var(--font-display);font-size:22px;letter-spacing:-.03em;display:flex;gap:12px;align-items:center}
-.brand svg{width:26px;fill:none;stroke:var(--ink);stroke-width:1.2}
-.brand svg .filled{fill:var(--ink)}
-.back{font-family:var(--font-mono);font-size:13px;color:var(--muted)}
-.back span{margin-left:8px}
-
-/* Intro: heading wide on the left, plain description in a narrower column. */
-.intro{display:grid;grid-template-columns:7fr 5fr;gap:6%;align-items:end;padding:56px 0 44px}
-h1{font-size:clamp(36px,4.4vw,64px);line-height:1.02;letter-spacing:-.04em;margin:0;max-width:16ch}
-.intro>p{font-size:17px;line-height:1.6;color:var(--muted);margin:0;max-width:46ch}
+html[data-look="instrument"] :is(.app-panel,dialog) [hidden]{display:none!important}
+html[data-look="instrument"] :is(.app-panel,dialog) :is(button,select,input){font:inherit}
+html[data-look="instrument"] :is(.app-panel,dialog) :is(button,a,input,select){touch-action:manipulation}
+html[data-look="instrument"] :is(.app-panel,dialog) :is(button,summary,select){cursor:pointer}
+html[data-look="instrument"] :is(.app-panel,dialog) button{color:inherit;border:0;border-radius:0}
+html[data-look="instrument"] :is(.app-panel,dialog) button:disabled{opacity:.45;cursor:not-allowed}
+html[data-look="instrument"] :is(.app-panel,dialog) button svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.4}
+html[data-look="instrument"] :is(.app-panel,dialog) :is(h2,h3){font-family:var(--font-display);font-weight:600;color:var(--ink)}
+html[data-look="instrument"] :is(.app-panel,dialog) .eyebrow{margin:0 0 12px;font-family:var(--font-mono);font-size:11.5px;line-height:1.5;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] #instrument:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 
 /* Mode tabs and view tools */
-.instrument-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:18px}
-.mode-tabs{display:flex;border:1px solid var(--ink);background:var(--card)}
-.mode-tabs button{padding:12px 20px;background:transparent;font-family:var(--font-mono);font-size:13px;color:var(--ink);min-height:44px}
-.mode-tabs button+button{border-left:1px solid var(--ink)}
-.mode-tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
-.mode-tabs button:not([aria-selected=true]):hover{background:var(--paper-2)}
-.tab-number{margin-right:10px;color:inherit;opacity:.75}
-.text-button{background:transparent;color:var(--ink);font-family:var(--font-mono);font-size:13px;padding:8px 0;border-bottom:1px solid transparent}
-.text-button:hover:not(:disabled){border-bottom-color:var(--ink)}
-.text-button[aria-pressed=true],.text-button[aria-expanded=true]{border-bottom-color:var(--ink)}
-.text-button span{margin-left:8px}
-.view-tools{display:flex;gap:22px;align-items:center}
-.view-tools .text-button{min-height:44px}
+html[data-look="instrument"] .instrument-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:18px}
+html[data-look="instrument"] .mode-tabs{display:flex;border:1px solid var(--line-strong);background:var(--inset)}
+html[data-look="instrument"] .mode-tabs button{min-height:44px;padding:12px 20px;background:transparent;font-family:var(--font-mono);font-size:13px;color:var(--muted)}
+html[data-look="instrument"] .mode-tabs button+button{border-left:1px solid var(--line-strong)}
+html[data-look="instrument"] .mode-tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+html[data-look="instrument"] .tab-number{margin-right:10px;color:inherit;opacity:.75}
+html[data-look="instrument"] .app-panel .text-button,html[data-look="instrument"] dialog .text-button{padding:8px 0;background:transparent;font-family:var(--font-ui);font-size:14px;color:var(--muted);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-strong);text-underline-offset:.3em}
+html[data-look="instrument"] .app-panel .text-button:is([aria-pressed=true],[aria-expanded=true]){color:var(--ink);text-decoration-color:var(--accent)}
+html[data-look="instrument"] .view-tools{display:flex;gap:22px;align-items:center}
+html[data-look="instrument"] .view-tools .text-button{min-height:44px}
+@media(hover:hover) and (pointer:fine){
+  html[data-look="instrument"] .mode-tabs button:not([aria-selected=true]):hover{background:var(--line);color:var(--ink)}
+  html[data-look="instrument"] :is(.app-panel,dialog) .text-button:hover:not(:disabled){color:var(--ink);text-decoration-color:var(--ink)}
+}
 
-/* Studio: stage on the left, controls on the right */
-.studio{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
-.studio>*{min-width:0}
+/* Studio: the stage on the left, the controls on the right */
+html[data-look="instrument"] .studio{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
+html[data-look="instrument"] .studio>*{min-width:0}
 
-/* Dark camera stage. Overlays use solid fills and 1px borders. */
-.stage{width:100%;position:relative;aspect-ratio:1.55;min-height:405px;overflow:hidden;background:var(--stage);color:var(--stage-ink);border:1px solid var(--ink)}
-video{position:absolute;width:100%;height:100%;object-fit:contain;display:block}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.stage-meta{position:absolute;top:18px;left:18px;right:18px;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none;z-index:1}
-.status-chip,.local-label{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;line-height:1.4;display:flex;gap:8px;align-items:center;padding:6px 9px;border:1px solid var(--stage-line);background:var(--stage);color:var(--stage-ink)}
-.status-chip>span{height:7px;width:7px;background:var(--faint)}
-.status-chip.live{background:var(--paper);color:var(--ink);border-color:var(--paper)}
-.status-chip.live>span{background:var(--accent)}
-.idle{position:absolute;inset:0;display:flex;align-items:flex-start;flex-direction:column;text-align:left;padding:84px 32px 32px;pointer-events:none}
-.idle-label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;color:var(--stage-muted);margin:0 0 14px}
-.idle h2{font-size:clamp(30px,3.2vw,48px);line-height:1.04;letter-spacing:-.035em;margin:0 0 14px;max-width:15ch}
-.idle>p:not(.idle-label){font-size:16px;color:var(--stage-muted);line-height:1.6;margin:0;max-width:40ch}
-.idle>p:not(.idle-label) br{display:none}
-.hand-art{position:absolute;right:28px;bottom:28px;width:44%;height:clamp(90px,13vw,190px);opacity:.55}
-.hand-art svg{height:100%;width:100%}
-.hand-art g[fill]{fill:var(--stage-ink)}
-.idle .primary-button{pointer-events:auto;margin-top:24px}
-.idle small{font-family:var(--font-mono);font-size:12px;color:var(--stage-muted);margin-top:12px;max-width:42ch}
-.stage.paper-idle .hand-art{opacity:.3}
-@media(min-width:901px){.idle h2,.idle>p:not(.idle-label),.idle small{max-width:min(40ch,54%)}}
-.stage.paper-idle .idle-label{color:var(--stage-muted)}
+/* The camera stage. Overlays use solid fills and 1px borders. */
+html[data-look="instrument"] .stage{position:relative;width:100%;aspect-ratio:1.55;min-height:405px;overflow:hidden;background:var(--stage);color:var(--on-stage);border:1px solid var(--line-strong)}
+html[data-look="instrument"] .stage video{position:absolute;width:100%;height:100%;object-fit:contain;display:block}
+html[data-look="instrument"] .stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+html[data-look="instrument"] .stage-meta{position:absolute;top:18px;left:18px;right:18px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:none}
+html[data-look="instrument"] :is(.status-chip,.local-label){display:flex;gap:8px;align-items:center;padding:6px 9px;border:1px solid var(--line-strong);background:var(--stage);font-family:var(--font-mono);font-size:11px;line-height:1.4;letter-spacing:.08em;color:var(--muted)}
+html[data-look="instrument"] .status-chip>span{width:7px;height:7px;background:var(--faint)}
+html[data-look="instrument"] .status-chip.live{border-color:var(--ink);color:var(--ink)}
+html[data-look="instrument"] .status-chip.live>span{background:var(--accent)}
+html[data-look="instrument"] .idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;padding:84px 32px 32px;text-align:left;pointer-events:none}
+html[data-look="instrument"] .idle-label{margin:0 0 14px;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;color:var(--muted)}
+html[data-look="instrument"] .idle h2{max-width:15ch;margin:0 0 14px;font-size:clamp(30px,3.2vw,46px);line-height:1.04;letter-spacing:-.03em;color:var(--on-stage)}
+html[data-look="instrument"] .idle>p:not(.idle-label){max-width:40ch;margin:0;font-size:16px;line-height:1.6;color:var(--muted)}
+html[data-look="instrument"] .idle>p:not(.idle-label) br{display:none}
+html[data-look="instrument"] .hand-art{position:absolute;right:28px;bottom:28px;width:44%;height:clamp(90px,13vw,190px);opacity:.5}
+html[data-look="instrument"] .hand-art svg{width:100%;height:100%}
+html[data-look="instrument"] .hand-art g[fill]{fill:var(--on-stage)}
+html[data-look="instrument"] .idle .primary-button{margin-top:24px;pointer-events:auto}
+html[data-look="instrument"] .idle small{max-width:42ch;margin-top:12px;font-family:var(--font-mono);font-size:12px;line-height:1.5;color:var(--muted)}
+html[data-look="instrument"] .stage.paper-idle .hand-art{opacity:.3}
+@media(min-width:901px){html[data-look="instrument"] :is(.idle h2,.idle>p:not(.idle-label),.idle small){max-width:min(40ch,54%)}}
 
-/* Buttons */
-.primary-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--accent);color:var(--paper);border:1px solid var(--ink);min-height:46px;padding:12px 22px;font-family:var(--font-mono);font-size:14px}
-.primary-button:hover:not(:disabled){box-shadow:var(--shadow);transform:translate(-2px,-2px)}
-.stage .primary-button{border-color:var(--accent)}
-.stage .primary-button:hover:not(:disabled){box-shadow:4px 4px 0 var(--stage-line)}
-.secondary-button{background:var(--card);border:1px solid var(--ink);color:var(--ink);width:100%;padding:10px 8px;font-family:var(--font-mono);font-size:13px;min-height:44px}
-.secondary-button:hover:not(:disabled){background:var(--paper-2)}
-.stop-button{position:absolute;bottom:16px;right:16px;border:1px solid var(--paper);background:var(--paper);color:var(--ink);padding:8px 12px;font-family:var(--font-mono);font-size:12px;min-height:36px}
-.stop-button span{font-size:9px;margin-right:6px}
+/* Buttons: square; the primary one is an inverted control (ink with night text), the others are ruled. */
+html[data-look="instrument"] :is(.app-panel,dialog) .primary-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:12px 22px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);font-family:var(--font-ui);font-size:15px;font-weight:500}
+html[data-look="instrument"] .secondary-button{width:100%;min-height:44px;padding:10px 8px;border:1px solid var(--line-strong);background:var(--inset);color:var(--ink);font-family:var(--font-ui);font-size:14px}
+html[data-look="instrument"] .stop-button{position:absolute;right:16px;bottom:16px;min-height:36px;padding:8px 12px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);font-family:var(--font-mono);font-size:12px}
+html[data-look="instrument"] .stop-button span{margin-right:6px;font-size:9px}
+@media(hover:hover) and (pointer:fine){
+  html[data-look="instrument"] :is(.app-panel,dialog) .primary-button:hover:not(:disabled),html[data-look="instrument"] .stop-button:hover{border-color:var(--accent)}
+  html[data-look="instrument"] .secondary-button:hover:not(:disabled){border-color:var(--ink)}
+}
 
-/* Live chord readout, a solid block on the stage */
-.live-note{position:absolute;bottom:64px;left:18px;max-width:calc(100% - 36px);text-align:left;pointer-events:none;background:var(--stage);border:1px solid var(--stage-line);padding:12px 16px}
-.live-note>span{display:block;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--stage-muted)}
-.live-note strong{display:block;font-family:var(--font-display);font-size:clamp(26px,3vw,44px);font-weight:400;letter-spacing:-.03em;line-height:1.1;padding:6px 0;color:var(--stage-ink)}
-.live-note #note-detail{font-size:12px;letter-spacing:0;color:var(--stage-muted)}
-.paper-idle .live-note{bottom:16px;left:16px;right:auto;max-width:calc(100% - 190px)}
-.paper-idle .live-note strong{font-size:20px}
-.paper-idle .live-note #note-eyebrow{display:none}
+/* The live chord: a solid block on the stage. app.js colours a sounding chord's name by its degree, inline (the old
+   page's palette); here that becomes the one accent, and with no chord sounding (app.js clears its colour) the name is
+   ink. */
+html[data-look="instrument"] .live-note{position:absolute;bottom:64px;left:18px;max-width:calc(100% - 36px);padding:12px 16px;border:1px solid var(--line-strong);background:var(--stage);text-align:left;pointer-events:none}
+html[data-look="instrument"] .live-note>span{display:block;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--muted)}
+html[data-look="instrument"] .live-note strong{display:block;padding:6px 0;font-family:var(--font-display);font-size:clamp(26px,3vw,44px);font-weight:600;line-height:1.1;letter-spacing:-.03em;color:var(--on-stage)}
+html[data-look="instrument"] .live-note strong[style*="color"]{color:var(--accent)!important}
+html[data-look="instrument"] .live-note #note-detail{font-size:12px;letter-spacing:0;color:var(--muted)}
+html[data-look="instrument"] .paper-idle .live-note{bottom:16px;left:16px;right:auto;max-width:calc(100% - 190px)}
+html[data-look="instrument"] .paper-idle .live-note strong{font-size:20px}
+html[data-look="instrument"] .paper-idle .live-note #note-eyebrow{display:none}
 
-/* Below the stage */
-.stage-caption{display:flex;justify-content:space-between;gap:15px;font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6}
-.stage-caption #fps{white-space:nowrap;font-variant-numeric:tabular-nums}
-.message{margin-top:16px;padding:12px 16px;border:1px solid var(--ink);background:var(--card);font-family:var(--font-body);font-size:15px;color:var(--ink);line-height:1.6}
-.message.error{border-color:var(--danger);border-left-width:4px;color:var(--danger)}
+/* Under the stage */
+html[data-look="instrument"] .stage-caption{display:flex;justify-content:space-between;gap:15px;margin-top:12px;font-family:var(--font-mono);font-size:12px;line-height:1.6;color:var(--muted)}
+html[data-look="instrument"] .stage-caption #fps{white-space:nowrap;font-variant-numeric:tabular-nums}
+html[data-look="instrument"] .message{margin-top:16px;padding:12px 16px;border:1px solid var(--line-strong);background:var(--card);font-family:var(--font-ui);font-size:15px;line-height:1.6;color:var(--ink)}
+html[data-look="instrument"] .message.error{border-color:var(--ink);border-left-width:4px}
 
-/* Hand guide */
-.gesture-coach{margin-top:24px;padding:22px;background:var(--card);border:1px solid var(--line)}
-.coach-heading{display:flex;align-items:start;justify-content:space-between;gap:15px}
-.coach-heading .eyebrow{margin-bottom:6px}
-.coach-heading h3{font-size:22px;letter-spacing:-.02em;line-height:1.2;margin:0}
-.gesture-tip{font-size:15px;line-height:1.6;color:var(--muted);min-height:48px;margin:12px 0 16px}
-.gesture-shapes{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-/* The active shape uses the one accent; the per-chord --chord-color set by app.js is ignored. */
-.gesture-shapes li{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 3px;border:1px solid var(--line);background:var(--paper);color:var(--muted)}
-.gesture-shapes svg{width:40px;height:52px}
-.shape-number{font-family:var(--font-mono);font-size:11px;white-space:nowrap}
-.gesture-shapes strong{font-family:var(--font-display);font-size:17px;font-weight:400;color:var(--ink)}
-.gesture-shapes small{font-family:var(--font-mono);font-size:10px;text-align:center}
-.gesture-shapes li.active{border-color:var(--accent);background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.gesture-shapes li.active strong{color:var(--accent)}
-.first-pattern{border-top:1px solid var(--line);margin:18px 0 0;padding-top:14px;display:grid;gap:6px;font-size:15px;color:var(--muted);line-height:1.55}
-.first-pattern strong{font-family:var(--font-mono);font-weight:400;font-size:14px;color:var(--ink)}
-.first-pattern span:last-child{font-size:14px}
-.original-tip{font-size:14px;line-height:1.6;color:var(--muted)}
+/* The hand guide */
+html[data-look="instrument"] .gesture-coach{margin-top:24px;padding:22px;border:1px solid var(--line);background:var(--card)}
+html[data-look="instrument"] .coach-heading{display:flex;align-items:start;justify-content:space-between;gap:15px}
+html[data-look="instrument"] .coach-heading .eyebrow{margin-bottom:6px}
+html[data-look="instrument"] .coach-heading h3{margin:0;font-size:22px;line-height:1.2;letter-spacing:-.02em}
+html[data-look="instrument"] .gesture-tip{min-height:48px;margin:12px 0 16px;font-size:15px;line-height:1.6;color:var(--muted)}
+html[data-look="instrument"] .gesture-shapes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none}
+/* The current shape is marked in the one accent (where you are); the per-chord --chord-color app.js sets is not used. */
+html[data-look="instrument"] .gesture-shapes li{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 3px;border:1px solid var(--line);background:var(--inset);color:var(--muted)}
+html[data-look="instrument"] .gesture-shapes svg{width:40px;height:52px}
+html[data-look="instrument"] .shape-number{font-family:var(--font-mono);font-size:11px;white-space:nowrap}
+html[data-look="instrument"] .gesture-shapes strong{font-family:var(--font-display);font-size:17px;font-weight:600;color:var(--ink)}
+html[data-look="instrument"] .gesture-shapes small{font-family:var(--font-mono);font-size:10px;text-align:center}
+html[data-look="instrument"] .gesture-shapes li.active{border-color:var(--accent);outline:1px solid var(--accent);outline-offset:-2px;color:var(--accent)}
+html[data-look="instrument"] .gesture-shapes li.active strong{color:var(--accent)}
+html[data-look="instrument"] .first-pattern{display:grid;gap:6px;margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:15px;line-height:1.55;color:var(--muted)}
+html[data-look="instrument"] .first-pattern strong{font-family:var(--font-mono);font-size:14px;font-weight:400;color:var(--ink)}
+html[data-look="instrument"] .first-pattern span:last-child{font-size:14px}
+html[data-look="instrument"] .original-tip{font-size:14px;line-height:1.6;color:var(--muted)}
 
-/* Control panel */
-.control-panel{background:var(--card);border:1px solid var(--ink);padding:22px 20px}
-.panel-heading .eyebrow{margin-bottom:6px}
-.panel-heading h2{font-size:24px;letter-spacing:-.02em;line-height:1.15;margin:0 0 20px}
-.field{display:flex;flex-direction:column;font-family:var(--font-mono);font-size:12px;color:var(--muted);gap:7px;margin:16px 0}
-.field select,.field input{color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:0;min-height:40px;padding:8px 10px;width:100%;font-family:var(--font-mono);font-size:13px}
-.field select{padding-right:26px}
-.playing-mode>span,.volume-label{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
-.segmented{display:flex;margin:10px 0 16px;border:1px solid var(--ink);background:var(--paper)}
-.segmented button{flex:1;background:transparent;padding:9px 4px;font-family:var(--font-mono);font-size:12px;color:var(--ink);min-height:40px}
-.segmented button+button{border-left:1px solid var(--ink)}
-.segmented button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-.segmented button:not([aria-pressed=true]):hover:not(:disabled){background:var(--paper-2)}
-.small-details{border-top:1px solid var(--line);font-family:var(--font-mono);font-size:12px;color:var(--muted);padding:14px 0 0}
-.small-details summary{list-style:none;display:flex;justify-content:space-between;min-height:24px;color:var(--ink)}
-.small-details summary::-webkit-details-marker{display:none}
-.small-details summary:after{content:'+'}
-.small-details[open] summary:after{content:'−'}
-.check{display:flex;align-items:center;gap:9px;font-family:var(--font-mono);font-size:12px;line-height:1.5;margin-top:14px;color:var(--ink);cursor:pointer}
-.check input{accent-color:var(--ink);width:15px;height:15px;margin:0}
-.shared-controls{margin-top:18px;padding-top:2px;border-top:1px solid var(--line)}
-.volume-label{display:flex;justify-content:space-between;margin-top:20px}
-.volume-label output{color:var(--ink);font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;height:22px;accent-color:var(--ink);margin:10px 0 0;cursor:pointer}
-.sustain{margin-top:14px}
-.sustain span{margin-left:auto;font-size:11px;color:var(--muted)}
-.camera-settings{margin-top:20px}
-.camera-settings .text-button{display:block;margin-top:10px}
-.beta{font-family:var(--font-mono);font-size:10px;padding:2px 5px;border:1px solid var(--warn);color:var(--warn);margin-left:6px;letter-spacing:.04em;vertical-align:middle}
-.count-legend{font-family:var(--font-mono);font-size:12px;line-height:1.8;color:var(--muted);margin:0 0 18px}
-.count-legend strong{font-weight:400;color:var(--ink)}
+/* The control panel */
+html[data-look="instrument"] .control-panel{padding:22px 20px;border:1px solid var(--line-strong);background:var(--card)}
+html[data-look="instrument"] .panel-heading .eyebrow{margin-bottom:6px}
+html[data-look="instrument"] .panel-heading h2{margin:0 0 20px;font-size:24px;line-height:1.15;letter-spacing:-.02em}
+html[data-look="instrument"] .app-panel .field{display:flex;flex-direction:column;gap:7px;margin:16px 0;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+html[data-look="instrument"] .app-panel .field :is(select,input){width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:0;background:var(--inset);color:var(--ink);font-family:var(--font-mono);font-size:13px}
+html[data-look="instrument"] .app-panel .field select{padding-right:26px}
+html[data-look="instrument"] :is(.playing-mode>span,.volume-label){font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+html[data-look="instrument"] .segmented{display:flex;margin:10px 0 16px;border:1px solid var(--line-strong);background:var(--inset)}
+html[data-look="instrument"] .segmented button{flex:1;min-height:40px;padding:9px 4px;background:transparent;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+html[data-look="instrument"] .segmented button+button{border-left:1px solid var(--line-strong)}
+html[data-look="instrument"] .segmented button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .segmented button:not([aria-pressed=true]):hover:not(:disabled){background:var(--line);color:var(--ink)}}
+html[data-look="instrument"] .small-details{padding:14px 0 0;border-top:1px solid var(--line);font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+html[data-look="instrument"] .small-details summary{display:flex;justify-content:space-between;min-height:24px;list-style:none;color:var(--ink)}
+html[data-look="instrument"] .small-details summary::-webkit-details-marker{display:none}
+html[data-look="instrument"] .small-details summary::after{content:'+'}
+html[data-look="instrument"] .small-details[open] summary::after{content:'−'}
+html[data-look="instrument"] .app-panel .check{display:flex;align-items:center;gap:9px;margin-top:14px;font-family:var(--font-mono);font-size:12px;line-height:1.5;color:var(--ink);cursor:pointer}
+html[data-look="instrument"] .app-panel .check input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+html[data-look="instrument"] .shared-controls{margin-top:18px;padding-top:2px;border-top:1px solid var(--line)}
+html[data-look="instrument"] .volume-label{display:flex;justify-content:space-between;margin-top:20px}
+html[data-look="instrument"] .volume-label output{color:var(--ink);font-variant-numeric:tabular-nums}
+html[data-look="instrument"] .app-panel input[type=range]{width:100%;height:22px;margin:10px 0 0;accent-color:var(--accent);cursor:pointer}
+html[data-look="instrument"] .sustain{margin-top:14px}
+html[data-look="instrument"] .sustain span{margin-left:auto;font-size:11px;color:var(--muted)}
+html[data-look="instrument"] .camera-settings{margin-top:20px}
+html[data-look="instrument"] .camera-settings .text-button{display:block;margin-top:10px}
+/* "Experimental" is said in words, a mono label, not a badge. */
+html[data-look="instrument"] .beta{margin-left:8px;font-family:var(--font-mono);font-size:10.5px;font-weight:400;letter-spacing:.12em;color:var(--muted);vertical-align:middle}
+html[data-look="instrument"] .count-legend{margin:0 0 18px;font-family:var(--font-mono);font-size:12px;line-height:1.8;color:var(--muted)}
+html[data-look="instrument"] .count-legend strong{font-weight:400;color:var(--ink)}
 
 /* Paper setup steps */
-.steps{list-style:none;counter-reset:steps;margin:0;padding:0;display:grid;gap:8px}
-.steps li{font-family:var(--font-mono);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:10px;counter-increment:steps}
-.steps li:before{content:counter(steps,decimal-leading-zero);font-size:11px;border:1px solid var(--line);padding:3px 5px;min-width:30px;text-align:center}
-.steps li.current{color:var(--ink)}
-.steps li.current:before{border-color:var(--accent);background:var(--accent);color:var(--paper)}
-.steps li.done{color:var(--ok)}
-.steps li.done:before{border-color:var(--ok)}
-.setup-copy{font-size:15px;line-height:1.6;color:var(--muted);margin:16px 0}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pair .field{margin-top:0}
-.octave-field{margin-bottom:0}
-.ready-label{font-family:var(--font-mono);color:var(--ok);font-size:13px;margin-bottom:0}
-.finger-choices{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
-.finger-choices label{font-family:var(--font-mono);font-size:12px;display:flex;align-items:center;gap:6px;line-height:1.9}
-.finger-choices input{accent-color:var(--ink)}
-fieldset{border:0;margin:18px 0;padding:0}
-legend{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-bottom:8px}
-.capture-instruction{font-size:15px;line-height:1.6;color:var(--ink);border-left:3px solid var(--accent);padding-left:12px}
-progress{width:100%;height:8px;accent-color:var(--ink);margin-top:14px}
+html[data-look="instrument"] .steps{display:grid;gap:8px;margin:0;padding:0;list-style:none;counter-reset:steps}
+html[data-look="instrument"] .steps li{display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:12px;color:var(--muted);counter-increment:steps}
+html[data-look="instrument"] .steps li::before{content:counter(steps,decimal-leading-zero);min-width:30px;padding:3px 5px;border:1px solid var(--line);font-size:11px;text-align:center}
+html[data-look="instrument"] .steps li.current{color:var(--ink)}
+html[data-look="instrument"] .steps li.current::before{border-color:var(--accent);color:var(--accent)}
+html[data-look="instrument"] .steps li.done{color:var(--ink)}
+html[data-look="instrument"] .steps li.done::before{border-color:var(--line-strong);color:var(--ink)}
+html[data-look="instrument"] .setup-copy{margin:16px 0;font-size:15px;line-height:1.6;color:var(--muted)}
+html[data-look="instrument"] .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html[data-look="instrument"] .app-panel .pair .field{margin-top:0}
+html[data-look="instrument"] .app-panel .octave-field{margin-bottom:0}
+html[data-look="instrument"] .ready-label{margin-bottom:0;font-family:var(--font-mono);font-size:13px;color:var(--accent)}
+html[data-look="instrument"] .finger-choices{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+html[data-look="instrument"] .finger-choices label{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:12px;line-height:1.9}
+html[data-look="instrument"] .finger-choices input{accent-color:var(--accent)}
+html[data-look="instrument"] .app-panel fieldset{margin:18px 0;padding:0;border:0}
+html[data-look="instrument"] .app-panel legend{margin-bottom:8px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+html[data-look="instrument"] .capture-instruction{padding-left:12px;border-left:3px solid var(--accent);font-size:15px;line-height:1.6;color:var(--ink)}
+html[data-look="instrument"] .app-panel progress{width:100%;height:8px;margin-top:14px;accent-color:var(--accent)}
 
-/* On-screen keyboard: drawn keys on paper */
-.keyboard-section{margin-top:72px;border-top:1px solid var(--ink);padding-top:28px}
-.keyboard-header{display:grid;grid-template-columns:7fr 5fr;gap:6%;align-items:end;margin-bottom:22px}
-.keyboard-header h2{font-size:clamp(26px,2.6vw,36px);letter-spacing:-.03em;line-height:1.1;margin:0}
-.keyboard-header>p{font-size:15px;line-height:1.7;margin:0;color:var(--muted)}
-.keyboard-header>p span{font-family:var(--font-mono);font-size:13px;letter-spacing:.08em;color:var(--ink)}
-.keyboard{position:relative;height:150px;display:flex;gap:0;padding:0;background:var(--card);border:1px solid var(--ink);border-right:0;max-width:100%;isolation:isolate;user-select:none}
-.piano-key{position:relative;flex:1;background:var(--card);color:var(--ink);border-right:1px solid var(--ink);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 10px;gap:3px;touch-action:none;font-family:var(--font-mono);font-size:12px}
-.piano-key small{font-size:10px;color:var(--muted)}
-.piano-key.black{position:absolute;top:0;height:88px;flex:none;width:7.4%;background:var(--ink);border:1px solid var(--ink);color:var(--paper);z-index:2;padding-bottom:8px;font-size:10px}
-.piano-key.black small{color:var(--line);font-size:9px}
-.piano-key.active,.piano-key:active{background:var(--accent-soft);color:var(--ink)}
-.piano-key.active small,.piano-key:active small{color:var(--ink)}
-.piano-key.black.active,.piano-key.black:active{background:var(--accent);border-color:var(--ink);color:var(--paper)}
-.piano-key.black.active small,.piano-key.black:active small{color:var(--paper)}
+/* The on-screen keyboard: engraved keys on night, the black keys darker than the white. A key held down is marked in
+   the accent's tint with an aurora edge. */
+html[data-look="instrument"] .keyboard-section{margin-top:56px;padding-top:28px;background:var(--rule-down)}
+html[data-look="instrument"] .keyboard-header{display:grid;grid-template-columns:7fr 5fr;gap:6%;align-items:end;margin-bottom:22px}
+html[data-look="instrument"] .keyboard-header h2{margin:0;font-size:clamp(26px,2.6vw,36px);line-height:1.1;letter-spacing:-.03em}
+html[data-look="instrument"] .keyboard-header>p{margin:0;font-size:15px;line-height:1.7;color:var(--muted)}
+html[data-look="instrument"] .keyboard-header>p span{font-family:var(--font-mono);font-size:13px;letter-spacing:.08em;color:var(--ink)}
+html[data-look="instrument"] .keyboard{position:relative;display:flex;gap:0;max-width:100%;height:150px;padding:0;border:1px solid var(--line-strong);border-right:0;background:var(--card);isolation:isolate;user-select:none}
+html[data-look="instrument"] .piano-key{position:relative;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;padding:0 0 10px;border-right:1px solid var(--line-strong);background:var(--card);color:var(--ink);font-family:var(--font-mono);font-size:12px;touch-action:none}
+html[data-look="instrument"] .piano-key small{font-size:10px;color:var(--muted)}
+/* A black key is 7.4% of the keyboard and app.js centres it on its line (left: n × 12.5% − 3.7%); on a phone that is
+   under 24px, so it is held at 24px and the margin keeps it centred. */
+html[data-look="instrument"] .piano-key.black{position:absolute;top:0;z-index:2;flex:none;width:max(7.4%,24px);margin-left:calc((7.4% - max(7.4%,24px)) / 2);height:88px;padding-bottom:8px;border:1px solid var(--line-strong);background:var(--inset);color:var(--ink);font-size:10px}
+html[data-look="instrument"] .piano-key.black small{font-size:9px;color:var(--muted)}
+html[data-look="instrument"] :is(.piano-key.active,.piano-key:active){border-bottom:3px solid var(--accent);background:var(--accent-soft);color:var(--ink)}
+html[data-look="instrument"] :is(.piano-key.active,.piano-key:active) small{color:var(--ink)}
+html[data-look="instrument"] :is(.piano-key.black.active,.piano-key.black:active){background:var(--accent-soft);border-color:var(--accent)}
 
-/* How it works: label column on the left, text on the right */
-.how-it-works{padding:72px 0 64px}
-.how-it-works article{display:grid;grid-template-columns:4fr 8fr;gap:6%;padding:24px 0;border-top:1px solid var(--line)}
-.how-it-works article:last-child{border-bottom:1px solid var(--line)}
-.how-it-works article>span{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;color:var(--muted);padding-top:5px}
-.how-it-works h3{font-size:22px;letter-spacing:-.02em;line-height:1.2;margin:0 0 6px;grid-column:2}
-.how-it-works p{font-size:16px;line-height:1.6;color:var(--muted);margin:0;max-width:62ch;grid-column:2}
+/* How it works: the label on the left, the words on the right, a graduated rule between rows. In the reading column,
+   on the sky's quiet zone. */
+html[data-look="instrument"] .how-it-works{padding:clamp(56px,8vh,88px) 0 0}
+html[data-look="instrument"] .how-it-works article{display:grid;grid-template-columns:4fr 8fr;gap:6%;padding:26px 0 24px;background:var(--rule-down)}
+html[data-look="instrument"] .how-it-works article>span{padding-top:5px;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;color:var(--faint)}
+html[data-look="instrument"] .how-it-works h3{grid-column:2;margin:0 0 6px;font-size:22px;line-height:1.2;letter-spacing:-.02em}
+html[data-look="instrument"] .how-it-works p{grid-column:2;max-width:34em;margin:0;font-size:16px;line-height:1.6;color:var(--muted)}
 
-footer{border-top:1px solid var(--ink);padding:22px 0 30px;display:flex;justify-content:space-between;gap:20px;font-family:var(--font-mono);font-size:13px;color:var(--muted)}
-footer a{color:var(--ink)}
-footer>div{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-footer .text-button{font-size:13px;padding:0}
+/* Credits, among the closing links (.related, portfolio.css): a button that opens the credits dialog, set like the links
+   beside it (the sans in ink on an aurora underline), not as a boxed control. */
+html[data-look="instrument"] .app-credits button{padding:0;border:0;border-radius:0;background:none;font-family:var(--font-ui);font-size:15px;line-height:inherit;color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em;cursor:pointer}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .app-credits button:hover{color:var(--accent)}}
 
-.skip-link{position:fixed;top:6px;left:10px;background:var(--ink);color:var(--paper);font-family:var(--font-mono);font-size:13px;padding:10px 12px;z-index:10;transform:translateY(-150%)}
-.skip-link:focus{transform:none}
-
-/* Dialogs */
-dialog{background:var(--card);color:var(--ink);border:1px solid var(--ink);border-radius:0;box-shadow:var(--shadow);padding:44px;width:min(900px,92vw);max-height:88dvh}
-dialog::backdrop{background:rgb(22 21 20 / .55)}
-.dialog-close{position:absolute;top:12px;right:14px;background:transparent;font-size:26px;line-height:1;color:var(--ink);width:40px;height:40px;border:1px solid transparent}
-.dialog-close:hover{border-color:var(--ink)}
-dialog h2{font-size:clamp(30px,3.4vw,44px);letter-spacing:-.035em;line-height:1.05;margin:6px 0 28px}
-.guide-columns{display:grid;grid-template-columns:7fr 5fr;gap:6%}
-.guide-columns h3{font-size:19px;letter-spacing:-.01em;margin:26px 0 6px}
-.guide-columns h3:first-child{margin-top:0}
-dialog p{font-size:15px;line-height:1.65;color:var(--muted)}
-dialog strong{color:var(--ink);font-weight:600}
-dialog a{text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
-.drawing-guide{width:100%;fill:none;stroke:var(--ink);stroke-width:1.5;background:var(--paper);border:1px solid var(--line)}
-.drawing-guide g{fill:var(--ink)}
-.drawing-guide text{fill:var(--ink);stroke:none;font-family:var(--font-mono);font-size:14px}
-.dialog-done{margin-top:20px}
+/* Dialogs: a card in the top layer, the page dimmed behind it. */
+html[data-look="instrument"] dialog{width:min(900px,92vw);max-height:88dvh;padding:44px;border:1px solid var(--line-strong);border-radius:0;background:var(--card);color:var(--ink);font-family:var(--font-ui)}
+html[data-look="instrument"] dialog::backdrop{background:var(--scrim-deep)}
+html[data-look="instrument"] .dialog-close{position:absolute;top:12px;right:14px;width:40px;height:40px;border:1px solid transparent;background:transparent;font-size:26px;line-height:1;color:var(--ink)}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .dialog-close:hover{border-color:var(--line-strong)}}
+html[data-look="instrument"] dialog h2{margin:6px 0 28px;font-size:clamp(30px,3.4vw,44px);line-height:1.05;letter-spacing:-.035em}
+html[data-look="instrument"] .guide-columns{display:grid;grid-template-columns:7fr 5fr;gap:6%}
+html[data-look="instrument"] .guide-columns h3{margin:26px 0 6px;font-size:19px;letter-spacing:-.01em}
+html[data-look="instrument"] .guide-columns h3:first-child{margin-top:0}
+html[data-look="instrument"] dialog p{font-size:15px;line-height:1.65;color:var(--muted)}
+html[data-look="instrument"] dialog strong{font-weight:600;color:var(--ink)}
+html[data-look="instrument"] dialog a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+html[data-look="instrument"] .drawing-guide{width:100%;border:1px solid var(--line);background:var(--inset);fill:none;stroke:var(--ink);stroke-width:1.5}
+html[data-look="instrument"] .drawing-guide g{fill:var(--ink)}
+html[data-look="instrument"] .drawing-guide text{fill:var(--ink);stroke:none;font-family:var(--font-mono);font-size:14px}
+html[data-look="instrument"] .dialog-done{margin-top:20px}
 
 /* Counting keeps its eight totals legible without introducing special hand signs. */
-.difficulty{margin-top:0;display:grid;grid-template-columns:1fr 1fr}
-.difficulty button{min-height:42px}
-.difficulty #count-mode{grid-column:1/-1;font-size:13px;border-bottom:1px solid var(--ink)}
-.difficulty #easy-mode{border-left:0}
-.gesture-shapes.count-shapes{grid-template-columns:repeat(4,minmax(0,1fr))}
-.hand-pair{display:flex;align-items:center;justify-content:center;gap:4px}
-.hand-pair svg{width:36px;height:47px}
-.hand-pair svg+svg{transform:scaleX(-1)}
-.count-shapes .shape-number{font-size:14px}
+html[data-look="instrument"] .difficulty{display:grid;grid-template-columns:1fr 1fr;margin-top:0}
+html[data-look="instrument"] .difficulty button{min-height:42px}
+html[data-look="instrument"] .difficulty #count-mode{grid-column:1/-1;border-bottom:1px solid var(--line-strong);font-size:13px}
+html[data-look="instrument"] .difficulty #easy-mode{border-left:0}
+html[data-look="instrument"] .gesture-shapes.count-shapes{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-look="instrument"] .hand-pair{display:flex;align-items:center;justify-content:center;gap:4px}
+html[data-look="instrument"] .hand-pair svg{width:36px;height:47px}
+html[data-look="instrument"] .hand-pair svg+svg{transform:scaleX(-1)}
+html[data-look="instrument"] .count-shapes .shape-number{font-size:14px}
 
 @media(min-width:1500px){
-  .stage{aspect-ratio:1.72}
-  .hand-art{height:200px}
+  html[data-look="instrument"] .stage{aspect-ratio:1.72}
+  html[data-look="instrument"] .hand-art{height:200px}
 }
 @media(max-width:1100px){
-  .shell{width:93%}
-  .studio{grid-template-columns:minmax(0,1fr) 265px;gap:18px}
-  .control-panel{padding:20px 16px}
-  .stage{aspect-ratio:auto;height:498px}
+  html[data-look="instrument"] .studio{grid-template-columns:minmax(0,1fr) 265px;gap:18px}
+  html[data-look="instrument"] .control-panel{padding:20px 16px}
+  html[data-look="instrument"] .stage{aspect-ratio:auto;height:498px}
+}
+@media(max-width:1024px){
+  /* Beside the controls the seven shapes' cells get too narrow for their labels ("6 · horns", "7 · +thumb"): four to a
+     row, as on a phone. */
+  html[data-look="instrument"] .gesture-shapes{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(max-width:900px){
-  .instrument-top{flex-wrap:wrap}
-  .view-tools{gap:18px}
-  .hand-art{display:none}
+  html[data-look="instrument"] .instrument-top{flex-wrap:wrap}
+  html[data-look="instrument"] .view-tools{gap:18px}
+  html[data-look="instrument"] .hand-art{display:none}
 }
 @media(max-width:760px){
-  body{font-size:16px}
-  .shell{width:90%}
-  .masthead{min-height:68px}
-  .brand{font-size:19px}
-  .intro{display:block;padding:32px 0 26px}
-  .intro>p{margin-top:16px;font-size:16px}
-  h1{font-size:34px}
-  .studio{grid-template-columns:1fr}
-  .instrument-top{gap:8px;padding-bottom:14px}
-  .mode-tabs{flex:auto}
-  .mode-tabs button{padding:10px 8px;flex:1;font-size:12px}
-  .tab-number{margin-right:6px}
-  .view-tools{width:100%;justify-content:space-between;gap:8px}
-  .view-tools .text-button{font-size:12px}
-  #help{white-space:nowrap}
-  #help span{display:none}
-  .stage{height:auto;aspect-ratio:auto;min-height:460px}
-  .stage-meta{top:12px;left:12px;right:12px}
-  .status-chip,.local-label{font-size:10px;padding:5px 7px}
-  .idle{padding:62px 18px 20px}
-  .idle h2{font-size:30px}
-  .idle-label{font-size:11px}
-  .idle>p:not(.idle-label){font-size:15px}
-  .idle .primary-button{margin-top:16px;min-height:44px;font-size:13px}
-  .idle small{font-size:11px}
-  .control-panel{margin-top:10px;padding:20px}
-  .gesture-coach{padding:17px}
-  .coach-heading{flex-wrap:wrap}
-  .coach-heading h3{font-size:19px}
-  .gesture-shapes{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-  .gesture-shapes svg{height:46px}
-  .gesture-shapes li{padding:8px 2px}
-  .count-shapes .hand-pair{gap:0}
-  .count-shapes .hand-pair svg{width:27px;height:37px}
-  .keyboard-section{margin-top:48px}
-  .keyboard-header{display:block}
-  .keyboard-header h2{font-size:24px;margin-bottom:8px}
-  .keyboard-header>p br{display:none}
-  .keyboard-header>p span{display:none}
-  .keyboard{height:130px}
-  .piano-key{font-size:11px}
-  .piano-key.black{height:76px;font-size:9px}
-  .piano-key small{display:none}
-  .how-it-works{padding:48px 0 40px}
-  .how-it-works article{grid-template-columns:1fr;gap:8px}
-  .how-it-works h3,.how-it-works p{grid-column:1}
-  footer{flex-direction:column;gap:14px}
-  footer>div{gap:18px}
-  .guide-columns{grid-template-columns:1fr;gap:12px}
-  dialog{padding:34px 20px}
-  .live-note{bottom:62px;left:12px;max-width:calc(100% - 24px)}
-  .live-note strong{font-size:28px}
-  .live-note #note-detail{font-size:11px}
-  .paper-idle .live-note{bottom:12px;left:12px;max-width:calc(100% - 170px)}
+  html[data-look="instrument"] .instrument-top{gap:8px;padding-bottom:14px}
+  html[data-look="instrument"] .mode-tabs{flex:auto}
+  html[data-look="instrument"] .mode-tabs button{flex:1;padding:10px 8px;font-size:12px}
+  html[data-look="instrument"] .tab-number{margin-right:6px}
+  html[data-look="instrument"] .view-tools{width:100%;justify-content:space-between;gap:8px}
+  html[data-look="instrument"] .view-tools .text-button{font-size:13px}
+  html[data-look="instrument"] #help{white-space:nowrap}
+  html[data-look="instrument"] .studio{grid-template-columns:1fr}
+  html[data-look="instrument"] .stage{height:auto;min-height:460px;aspect-ratio:auto}
+  html[data-look="instrument"] .stage-meta{top:12px;left:12px;right:12px}
+  html[data-look="instrument"] :is(.status-chip,.local-label){padding:5px 7px;font-size:10px}
+  html[data-look="instrument"] .idle{padding:62px 18px 20px}
+  html[data-look="instrument"] .idle h2{font-size:30px}
+  html[data-look="instrument"] .idle-label{font-size:11px}
+  html[data-look="instrument"] .idle>p:not(.idle-label){font-size:15px}
+  html[data-look="instrument"] .idle .primary-button{min-height:44px;margin-top:16px;font-size:14px}
+  html[data-look="instrument"] .idle small{font-size:11px}
+  html[data-look="instrument"] .control-panel{margin-top:10px;padding:20px}
+  html[data-look="instrument"] .gesture-coach{padding:17px}
+  html[data-look="instrument"] .coach-heading{flex-wrap:wrap}
+  html[data-look="instrument"] .coach-heading h3{font-size:19px}
+  html[data-look="instrument"] .gesture-shapes{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  html[data-look="instrument"] .gesture-shapes svg{height:46px}
+  html[data-look="instrument"] .gesture-shapes li{padding:8px 2px}
+  html[data-look="instrument"] .count-shapes .hand-pair{gap:0}
+  html[data-look="instrument"] .count-shapes .hand-pair svg{width:27px;height:37px}
+  html[data-look="instrument"] .keyboard-section{margin-top:40px}
+  html[data-look="instrument"] .keyboard-header{display:block}
+  html[data-look="instrument"] .keyboard-header h2{margin-bottom:8px;font-size:24px}
+  html[data-look="instrument"] .keyboard-header>p br{display:none}
+  html[data-look="instrument"] .keyboard-header>p span{display:none}
+  html[data-look="instrument"] .keyboard{height:130px}
+  html[data-look="instrument"] .piano-key{font-size:11px}
+  html[data-look="instrument"] .piano-key.black{height:76px;font-size:9px}
+  html[data-look="instrument"] .piano-key small{display:none}
+  html[data-look="instrument"] .how-it-works article{grid-template-columns:1fr;gap:8px}
+  html[data-look="instrument"] :is(.how-it-works h3,.how-it-works p){grid-column:1}
+  html[data-look="instrument"] .guide-columns{grid-template-columns:1fr;gap:12px}
+  html[data-look="instrument"] dialog{padding:34px 20px}
+  html[data-look="instrument"] .live-note{bottom:62px;left:12px;max-width:calc(100% - 24px)}
+  html[data-look="instrument"] .live-note strong{font-size:28px}
+  html[data-look="instrument"] .live-note #note-detail{font-size:11px}
+  html[data-look="instrument"] .paper-idle .live-note{bottom:12px;left:12px;max-width:calc(100% - 170px)}
 }
 
-/* Performance view: the stage fills the screen. Bars and panels on top are solid paper. */
-body.performing{overflow:hidden;background:var(--stage)}
-.performing .shell{width:100%}
-.performing .masthead,.performing .intro,.performing .keyboard-section,.performing .how-it-works,.performing footer{display:none}
-.performing .instrument-top{position:fixed;z-index:5;inset:0 0 auto;padding:10px 18px;background:var(--paper);border-bottom:1px solid var(--ink);gap:20px}
-.performing .mode-tabs{flex:none}
-.performing .mode-tabs button{padding:9px 14px;min-height:40px}
-.performing .view-tools{gap:18px}
-.performing .studio{display:block}
-.performing .stage-wrap{position:fixed;inset:0}
-.performing .stage{width:100vw;height:100dvh;aspect-ratio:auto;min-height:0;border:0}
-.performing .stage-meta{top:84px;left:18px;right:18px}
-.performing .idle{justify-content:center;padding:110px 32px 80px}
-.performing .hand-art{height:170px}
-.performing .live-note{bottom:60px;left:18px;max-width:min(560px,calc(100% - 36px))}
-.performing .live-note strong{font-size:42px}
-.performing .stage-caption{position:fixed;bottom:15px;left:18px;right:150px;margin:0;justify-content:flex-start;color:var(--stage-ink)}
-.performing .stage-caption>span{background:var(--stage);border:1px solid var(--stage-line);padding:3px 8px}
-.performing .stage-caption>span:empty{display:none}
-.performing .stop-button{z-index:4;bottom:14px;right:18px}
-.performing .control-panel{display:none}
-.performing.show-settings .control-panel{display:block;position:fixed;right:18px;top:96px;width:280px;max-height:calc(100dvh - 170px);overflow-y:auto;z-index:6;box-shadow:var(--shadow)}
-.performing .gesture-coach{position:fixed;top:122px;left:18px;width:240px;max-height:calc(100dvh - 290px);overflow-y:auto;margin:0;padding:14px;border-color:var(--ink);z-index:3}
-.performing .coach-heading h3{font-size:17px}
-.performing .coach-heading #hear-chord{display:none}
-.performing .gesture-tip{font-size:13px;min-height:0;margin:8px 0 10px}
-.performing .gesture-shapes{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.performing .gesture-shapes li{padding:6px 1px}
-.performing .gesture-shapes svg{width:28px;height:36px}
-.performing .shape-number{font-size:10px}
-.performing .gesture-shapes strong{font-size:13px}
-.performing .gesture-shapes small{display:none}
-.performing .first-pattern{font-size:12px;margin-top:10px;padding-top:10px}
-.performing .first-pattern strong{font-size:12px}
-.performing .first-pattern span:last-child{font-size:12px}
-.performing .original-tip{font-size:12px}
-.performing .message{position:fixed;left:50%;transform:translateX(-50%);bottom:150px;width:min(440px,85vw);z-index:7;margin:0;box-shadow:var(--shadow)}
-.performing .gesture-shapes.count-shapes{grid-template-columns:repeat(2,minmax(0,1fr))}
-.performing .count-shapes li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px;padding:7px 3px;text-align:center}
-.performing .count-shapes .hand-pair{grid-column:1;grid-row:1/3;gap:0}
-.performing .count-shapes .shape-number{grid-column:2;grid-row:1;font-size:12px}
-.performing .count-shapes strong{grid-column:2;grid-row:2;font-size:12px}
-.performing .count-shapes small{display:none}
-.performing .count-shapes .hand-pair svg{width:21px;height:29px}
-
+/* Performance view: the stage fills the window; the page around it (header, opening, keyboard, notes, footer, the sky)
+   steps out of the way. The bars and panels on top are solid night with a 1px rule. */
+html[data-look="instrument"] body.performing{overflow:hidden;background:var(--stage)}
+html[data-look="instrument"] .performing :is(.site-header,.opening,.app-intro,.keyboard-section,.how-it-works,.app-credits,.site-footer,.crank,.trace,.skyfield,.sky-sides,.app-panel>.plate-marks){display:none}
+html[data-look="instrument"] .performing .app-panel{width:100%;margin:0;padding:0;background:none}
+html[data-look="instrument"] .performing .instrument-top{position:fixed;inset:0 0 auto;z-index:5;gap:20px;padding:10px 18px;border-bottom:1px solid var(--line-strong);background:var(--paper)}
+html[data-look="instrument"] .performing .mode-tabs{flex:none}
+html[data-look="instrument"] .performing .mode-tabs button{min-height:40px;padding:9px 14px}
+html[data-look="instrument"] .performing .view-tools{gap:18px}
+html[data-look="instrument"] .performing .studio{display:block}
+html[data-look="instrument"] .performing .stage-wrap{position:fixed;inset:0}
+html[data-look="instrument"] .performing .stage{width:100vw;height:100dvh;min-height:0;aspect-ratio:auto;border:0}
+html[data-look="instrument"] .performing .stage-meta{top:84px;left:18px;right:18px}
+html[data-look="instrument"] .performing .idle{justify-content:center;padding:110px 32px 80px}
+html[data-look="instrument"] .performing .hand-art{height:170px}
+html[data-look="instrument"] .performing .live-note{bottom:60px;left:18px;max-width:min(560px,calc(100% - 36px))}
+html[data-look="instrument"] .performing .live-note strong{font-size:42px}
+html[data-look="instrument"] .performing .stage-caption{position:fixed;bottom:15px;left:18px;right:150px;justify-content:flex-start;margin:0;color:var(--on-stage)}
+html[data-look="instrument"] .performing .stage-caption>span{padding:3px 8px;border:1px solid var(--line-strong);background:var(--stage)}
+html[data-look="instrument"] .performing .stage-caption>span:empty{display:none}
+html[data-look="instrument"] .performing .stop-button{z-index:4;right:18px;bottom:14px}
+html[data-look="instrument"] .performing .control-panel{display:none}
+html[data-look="instrument"] .performing.show-settings .control-panel{position:fixed;top:96px;right:18px;z-index:6;display:block;width:280px;max-height:calc(100dvh - 170px);overflow-y:auto}
+html[data-look="instrument"] .performing .gesture-coach{position:fixed;top:122px;left:18px;z-index:3;width:240px;max-height:calc(100dvh - 290px);margin:0;padding:14px;overflow-y:auto;border-color:var(--line-strong)}
+html[data-look="instrument"] .performing .coach-heading h3{font-size:17px}
+html[data-look="instrument"] .performing .coach-heading #hear-chord{display:none}
+html[data-look="instrument"] .performing .gesture-tip{min-height:0;margin:8px 0 10px;font-size:13px}
+html[data-look="instrument"] .performing .gesture-shapes{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+html[data-look="instrument"] .performing .gesture-shapes li{padding:6px 1px}
+html[data-look="instrument"] .performing .gesture-shapes svg{width:28px;height:36px}
+html[data-look="instrument"] .performing .shape-number{font-size:10px}
+html[data-look="instrument"] .performing .gesture-shapes strong{font-size:13px}
+html[data-look="instrument"] .performing .gesture-shapes small{display:none}
+html[data-look="instrument"] .performing .first-pattern{margin-top:10px;padding-top:10px;font-size:12px}
+html[data-look="instrument"] .performing .first-pattern strong{font-size:12px}
+html[data-look="instrument"] .performing .first-pattern span:last-child{font-size:12px}
+html[data-look="instrument"] .performing .original-tip{font-size:12px}
+html[data-look="instrument"] .performing .message{position:fixed;left:50%;bottom:150px;z-index:7;width:min(440px,85vw);margin:0;transform:translateX(-50%)}
+html[data-look="instrument"] .performing .gesture-shapes.count-shapes{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-look="instrument"] .performing .count-shapes li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px;padding:7px 3px;text-align:center}
+html[data-look="instrument"] .performing .count-shapes .hand-pair{grid-column:1;grid-row:1/3;gap:0}
+html[data-look="instrument"] .performing .count-shapes .shape-number{grid-column:2;grid-row:1;font-size:12px}
+html[data-look="instrument"] .performing .count-shapes strong{grid-column:2;grid-row:2;font-size:12px}
+html[data-look="instrument"] .performing .count-shapes small{display:none}
+html[data-look="instrument"] .performing .count-shapes .hand-pair svg{width:21px;height:29px}
 @media(max-width:900px){
-  .performing .instrument-top{flex-wrap:wrap;gap:4px;padding:8px 12px}
-  .performing .view-tools{gap:15px}
-  .performing .mode-tabs button{font-size:11px;padding:8px 10px}
-  .performing .stage-meta{top:112px}
-  .performing .gesture-coach{top:150px;width:200px;padding:12px}
-  .performing.show-settings .control-panel{top:112px}
-  .performing .local-label{max-width:55%;text-align:right;line-height:1.5}
-  .performing .live-note strong{font-size:32px}
-  .performing .hand-art{display:none}
+  html[data-look="instrument"] .performing .instrument-top{flex-wrap:wrap;gap:4px;padding:8px 12px}
+  html[data-look="instrument"] .performing .view-tools{gap:15px}
+  html[data-look="instrument"] .performing .mode-tabs button{padding:8px 10px;font-size:11px}
+  html[data-look="instrument"] .performing .stage-meta{top:112px}
+  html[data-look="instrument"] .performing .gesture-coach{top:150px;width:200px;padding:12px}
+  html[data-look="instrument"] .performing.show-settings .control-panel{top:112px}
+  html[data-look="instrument"] .performing .local-label{max-width:55%;line-height:1.5;text-align:right}
+  html[data-look="instrument"] .performing .live-note strong{font-size:32px}
+  html[data-look="instrument"] .performing .hand-art{display:none}
 }
 @media(max-width:760px){
-  .performing .mode-tabs{flex:1}
-  .performing .view-tools{width:100%;justify-content:space-between}
-  .performing .view-tools .text-button{font-size:11px;min-height:38px}
-  .performing .gesture-coach{top:150px;left:12px;width:176px;max-height:calc(100dvh - 300px)}
-  .performing .gesture-coach.counting-coach{width:190px}
-  .performing .gesture-tip{font-size:11px}
-  .performing .first-pattern{font-size:11px}
-  .performing .first-pattern span:last-child{display:none}
-  .performing.show-settings .control-panel{top:112px;right:12px;max-height:calc(100dvh - 190px);width:min(290px,calc(100vw - 24px))}
-  .performing .stage-caption{font-size:11px;bottom:12px;left:12px;right:140px}
-  .performing .stop-button{right:12px;bottom:10px}
-  .performing .live-note{left:12px;bottom:56px}
-  .performing .live-note #note-detail{font-size:11px}
-  .performing .local-label{font-size:10px}
-  .performing .count-shapes .hand-pair svg{width:19px;height:27px}
+  html[data-look="instrument"] .performing .mode-tabs{flex:1}
+  html[data-look="instrument"] .performing .view-tools{width:100%;justify-content:space-between}
+  html[data-look="instrument"] .performing .view-tools .text-button{min-height:38px;font-size:12px}
+  html[data-look="instrument"] .performing .gesture-coach{top:150px;left:12px;width:176px;max-height:calc(100dvh - 300px)}
+  html[data-look="instrument"] .performing .gesture-coach.counting-coach{width:190px}
+  html[data-look="instrument"] .performing .gesture-tip{font-size:11px}
+  html[data-look="instrument"] .performing .first-pattern{font-size:11px}
+  html[data-look="instrument"] .performing .first-pattern span:last-child{display:none}
+  html[data-look="instrument"] .performing.show-settings .control-panel{top:112px;right:12px;width:min(290px,calc(100vw - 24px));max-height:calc(100dvh - 190px)}
+  html[data-look="instrument"] .performing .stage-caption{left:12px;right:140px;bottom:12px;font-size:11px}
+  html[data-look="instrument"] .performing .stop-button{right:12px;bottom:10px}
+  html[data-look="instrument"] .performing .live-note{left:12px;bottom:56px}
+  html[data-look="instrument"] .performing .live-note #note-detail{font-size:11px}
+  html[data-look="instrument"] .performing .local-label{font-size:10px}
+  html[data-look="instrument"] .performing .count-shapes .hand-pair svg{width:19px;height:27px}
 }
 @media(max-height:560px){
-  .performing .gesture-coach{top:110px;max-height:calc(100dvh - 200px);width:220px}
-  .performing .gesture-coach .first-pattern,.performing .gesture-coach .gesture-tip,.performing .gesture-coach .original-tip{display:none}
-  .performing .gesture-shapes{grid-template-columns:repeat(7,minmax(0,1fr))}
-  .performing .gesture-shapes svg{width:20px;height:26px}
-  .performing .gesture-shapes strong{font-size:11px}
-  .performing .shape-number{font-size:9px}
-  .performing .live-note strong{font-size:26px}
-  .performing .gesture-shapes.count-shapes{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .performing .count-shapes li{padding:3px}
-  .performing .count-shapes .hand-pair svg{width:16px;height:21px}
+  html[data-look="instrument"] .performing .gesture-coach{top:110px;width:220px;max-height:calc(100dvh - 200px)}
+  html[data-look="instrument"] .performing .gesture-coach :is(.first-pattern,.gesture-tip,.original-tip){display:none}
+  html[data-look="instrument"] .performing .gesture-shapes{grid-template-columns:repeat(7,minmax(0,1fr))}
+  html[data-look="instrument"] .performing .gesture-shapes svg{width:20px;height:26px}
+  html[data-look="instrument"] .performing .gesture-shapes strong{font-size:11px}
+  html[data-look="instrument"] .performing .shape-number{font-size:9px}
+  html[data-look="instrument"] .performing .live-note strong{font-size:26px}
+  html[data-look="instrument"] .performing .gesture-shapes.count-shapes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html[data-look="instrument"] .performing .count-shapes li{padding:3px}
+  html[data-look="instrument"] .performing .count-shapes .hand-pair svg{width:16px;height:21px}
 }
+
+/* While the camera runs (Stop is shown), the live sky steps aside so hand tracking keeps its frame rate: its canvas is
+   taken out of the layout, which workspace/skyfield reads as off screen (its IntersectionObserver), so it draws nothing
+   at all, and the static CSS sky and the margins' stars stand in. Stop brings it back. */
+html[data-look="instrument"] body:has(#stop:not([hidden])) .skyfield{display:none}
+html[data-look="instrument"] body:has(#stop:not([hidden])) .sky-sides{opacity:1}
+
 @media(prefers-reduced-motion:reduce){
-  *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .primary-button:hover:not(:disabled){transform:none}
+  html[data-look="instrument"] :is(.app-panel,dialog) *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

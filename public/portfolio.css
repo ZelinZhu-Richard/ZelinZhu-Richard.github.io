@@ -667,6 +667,41 @@ html.sky-live[data-look="instrument"]:not([data-theme="paper"]) .hero-art-in{bac
 @media(max-width:899px){
   .hero-art{order:-1;position:relative;z-index:0;align-self:flex-end;width:min(96vw,640px);margin:0 calc(50% - 50vw - 12vw) max(-10vw,-64px) 0;-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 80%);mask-image:linear-gradient(180deg,#000 45%,transparent 80%)}
 }
+/* A compact opening (opening()'s modifier opening--compact: the GitHub stars pages, where the list below is the point).
+   The same parts; from 900px a band only as tall as its picture needs, a smaller picture and title, and the title's
+   measure ending 18% into the picture instead of 30%, inside its faded left edge. With opening--folder (a Research
+   Stack folder, whose name is longer) a smaller title still, set a little more open for its two or three lines. Under
+   900px the picture is the same as every page's (a smaller one would lift the eyebrow onto its unfaded part as it lags
+   the scroll), and the title a little smaller (56px on the narrowest phones), a folder's smaller still. The look test
+   composites these titles over their picture as it does every page's. */
+@media(min-width:900px){
+  .opening--compact{--hero-w:min(40vw,74svh - 96px);--hero-bleed:6vw;min-height:calc(clamp(40px,11vh,128px) + var(--hero-w) * 5 / 6 + 16px)}
+  html[data-look="instrument"] .opening--compact h1{font-size:clamp(80px,4px + 7.6vw,156px)}
+  html[data-look="instrument"] .opening--compact.opening--art h1{max-width:min(100%,calc(50% + 50vw + var(--hero-bleed) - .82 * var(--hero-w) + .045em))}
+  .opening--folder{--hero-w:min(34vw,62svh - 80px)}
+  html[data-look="instrument"] .opening--folder h1{font-size:clamp(52px,12px + 4.4vw,108px);line-height:.94}
+}
+@media(max-width:899px){
+  html[data-look="instrument"] .opening--compact h1{font-size:clamp(56px,15vw,72px)}
+  html[data-look="instrument"] .opening--folder h1{font-size:clamp(40px,11vw,64px);line-height:.94}
+}
+/* An app's panel (the pages after a compact opening that hold an app: Flash, Paper Piano, Gym, Domain Expansion). The
+   app sits on solid night, never on the moving sky, with the publication plate's registration marks at its corners;
+   they are static (the panel has no reveal hook), so nothing hides or delays its controls. From 1100px it spans the
+   frame, the reading column and both margins (the header's width), so the stage has room; below that the column is the
+   frame. It is a layer above the opening. .app-intro is the line above it, in the reading column. */
+html[data-look="instrument"] .app-panel{position:relative;z-index:1;margin:0;padding:clamp(16px,2.2vw,32px);background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:16px;line-height:1.55}
+@media(min-width:1100px){html[data-look="instrument"] .app-panel{margin-inline:calc(-1 * (var(--m) + var(--G)))}}
+@media(max-width:700px){html[data-look="instrument"] .app-panel{padding:16px 12px}}
+html[data-look="instrument"] .app-intro{max-width:38em;margin:0 0 clamp(20px,3vh,32px);font-size:17px;line-height:1.6;color:var(--muted)}
+/* A trail in the eyebrow's place (instrument.mjs crumbTrail()): the same mono label and dash; the pages above as quiet
+   links, this one in ink. */
+.eyebrow--crumbs ol{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;margin:0;padding:0;list-style:none}
+.eyebrow--crumbs li{display:inline-flex;align-items:baseline}
+.eyebrow--crumbs li>span[aria-hidden]{margin:0 10px;color:var(--faint)}
+html[data-look="instrument"] .eyebrow--crumbs a{padding-block:4px;color:var(--muted);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-strong);text-underline-offset:.3em;transition:color .15s ease}
+html[data-look="instrument"] .eyebrow--crumbs [aria-current]{color:var(--ink)}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .eyebrow--crumbs a:hover{color:var(--ink);text-decoration-color:var(--accent)}}
 
 /* The orrery (site/ornament.mjs): engraved lines, 1px at any size; violet tilted rings; the amber sun. It marks the
    readout now, small, so the opening has one subject. */

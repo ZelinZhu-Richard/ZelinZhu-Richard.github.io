@@ -2,24 +2,51 @@
 // background text can sit on, it sets one plain sans with a clear type scale and loads no font file,
 // its margin decoration stays decoration (and off small screens), and every public page wears it: Research
 // first, then (the rollout) About, Projects, Art, Fun, the Neon Rain page, Work and 404, which are checked page by
-// page at the end of this file, and Daily's two pages, which workspace/daily builds from the same chrome.
+// page at the end of this file, Daily's two pages, which workspace/daily builds from the same chrome, and the 22 GitHub
+// stars pages, which workspace/github-stars builds with instrumentPage() (site/pages.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
-import { pages, LOOKS, MOTION_BOOT, SCENES, TRACE_SVG, yearOf, scenePicture, pathSeed, HERO_KEYS, HERO_SIZES, heroScene } from '../site/pages.mjs';
+import { pages, LOOKS, MOTION_BOOT, SCENES, TRACE_SVG, yearOf, scenePicture, pathSeed, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene } from '../site/pages.mjs';
 import { TIMING, arrivalPlan } from '../workspace/motion/motion.js';
 import { orrery, skySides, pageScale, marginNote, noteFilter, notePlot, noteYears, noteOrbits } from '../site/ornament.mjs';
 import { ABOUT, EXPERIENCE, PROJECTS } from '../site/content.mjs';
 import { videoPage } from '../workspace/video/page.mjs';
 import { indexGroup } from '../workspace/palette/index.mjs';
 import { renderPage as renderDaily } from '../workspace/daily/build.mjs';
+import { renderStars } from '../workspace/github-stars/build.mjs';
+import { folderUrl } from '../workspace/github-stars/research-model.js';
+import { renderFlash } from '../workspace/flash/build.mjs';
+import { renderPaperPiano } from '../workspace/ppiano/build.mjs';
+import { renderGym } from '../workspace/gym/build.mjs';
+import { renderDomainExpansion } from '../workspace/domainexp/build.mjs';
 
 const css = await readFile(new URL('../public/portfolio.css', import.meta.url), 'utf8');
 const scoped = css.slice(css.indexOf('html[data-look="instrument"]{'));
 // Every page the frame builds on the instrument look: all of them but the unlisted /choices/.
 const instrumentPages = () => [...pages()].filter(([, html]) => /^<!doctype html>\n<html lang="en" data-look="instrument">\n/.test(html));
+// The 22 GitHub stars pages as built (workspace/github-stars/build.mjs renderStars(), from its saved snapshots), [file, html].
+let starsCache = null;
+const starsBuilt = async () => (starsCache ||= (await renderStars()).files);
+// The four app pages as built (each folder's build.mjs, instrumentPage() round its own index.html; tests/app-pages.test.mjs
+// checks their frame and panel), [file, html].
+let appsCache = null;
+const appsBuilt = async () => (appsCache ||= await Promise.all([['flash/index.html', renderFlash], ['ppiano/index.html', renderPaperPiano], ['gym/index.html', renderGym], ['domainexp/index.html', renderDomainExpansion]].map(async ([file, render]) => [file, await render()])));
+// A compact opening (opening--compact, and opening--folder with it) sets its own picture width, title size and measure
+// in rules that come after the base ones in portfolio.css, as Research's sets its bleed; resolve() takes the last match,
+// so a page's variant wins where it has a rule of its own and the base holds elsewhere.
+const VARIANT = {
+  '.opening': c => `.${c}`,
+  '.hero-art': c => `.${c} .hero-art`,
+  'html[data-look="instrument"] .opening h1': c => `html[data-look="instrument"] .${c} h1`,
+  'html[data-look="instrument"] .opening--art h1': c => `html[data-look="instrument"] .${c}.opening--art h1`,
+};
+const variant = (classes, base) => [base, ...classes.filter(c => /^opening--(?:research|compact|folder)$/.test(c)).map(VARIANT[base])];
+const TITLE = 'html[data-look="instrument"] .opening h1';
+// The classes of a page's opening.
+const openingClasses = html => /<section class="(opening[^"]*)"/.exec(html)?.[1].split(' ') || [];
 
 // The declarations of one rule, by its exact selector, as { name: value }.
 function block(selector) {
@@ -139,6 +166,12 @@ function cssRules(source) {
   return out;
 }
 const RULES = cssRules(css);
+// Domain Expansion's stylesheet sets its title a size smaller on phones and its Chinese name under it (.title-aside):
+// its rules for its own opening's h1, after portfolio.css's as the page loads them. resolve() reads them only for those
+// selectors, which no other page has.
+const DOMAIN_H1 = 'html[data-look="instrument"] .domain-page .opening h1';
+const DOMAIN_ASIDE = `${DOMAIN_H1} .title-aside`;
+const PAGE_RULES = cssRules(await readFile(new URL('../workspace/domainexp/style.css', import.meta.url), 'utf8')).filter(rule => rule.selectors.some(s => s === DOMAIN_H1 || s === DOMAIN_ASIDE));
 // A screen of this width: no print, no forced colours, motion welcome, a mouse.
 function screenMatches(media, width) {
   if (!media) return true;
@@ -149,7 +182,7 @@ function screenMatches(media, width) {
 // (The instrument rules come after the legacy ones and are more specific, so source order is the cascade here.)
 export function resolve(selectors, property, width) {
   let value;
-  for (const rule of RULES) if (rule.selectors.some(s => selectors.includes(s)) && screenMatches(rule.media, width) && property in rule.declarations) value = rule.declarations[property];
+  for (const rule of [...RULES, ...PAGE_RULES]) if (rule.selectors.some(s => selectors.includes(s)) && screenMatches(rule.media, width) && property in rule.declarations) value = rule.declarations[property];
   return value;
 }
 // px for a length like "18px" or "clamp(56px,34px + 3.8vw,104px)" at a window width (and height, for vh).
@@ -653,6 +686,7 @@ const bodyOf = html => html.slice(html.indexOf('<body'));
 const mainOf = html => html.slice(html.indexOf('<main id="main">'), html.indexOf('</main>'));
 const between = (html, start, end) => { const at = html.indexOf(start); assert.ok(at >= 0, start); return html.slice(at, html.indexOf(end, at)); };
 const chapterOf = (html, id) => between(html, `<section id="${id}" class="chapter`, '\n</section>');
+const withoutAside = h1 => h1.replace(/<span class="title-aside"[^>]*>[\s\S]*?<\/span>/, '');
 const textOf = fragment => fragment.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
 test('every public page wears the look, with its sky, the drawn line and the footer scene; /choices/ stays as it was', () => {
@@ -684,7 +718,7 @@ test('every public page wears the look, with its sky, the drawn line and the foo
 });
 
 test('the hero contract: every page key has its picture at the fixed names and sizes', () => {
-  assert.deepEqual([...HERO_KEYS], ['about', 'projects', 'work', 'art', 'fun', 'blog', 'daily', 'skills', 'colophon', 'lost']);
+  assert.deepEqual([...HERO_KEYS], ['about', 'projects', 'work', 'art', 'fun', 'blog', 'daily', 'skills', 'colophon', 'lost', 'camera', 'headphones', 'cards', 'shelf']);
   for (const key of HERO_KEYS) {
     assert.deepEqual(SCENES[key], { src: `/scenes/${key}-hero.webp`, sm: `/scenes/${key}-hero-sm.webp`, width: 1800, height: 1500, smWidth: 900, smHeight: 750 }, key);
     assert.deepEqual(heroScene(key), SCENES[key]);
@@ -833,11 +867,13 @@ test('the Neon Rain page keeps every word of workspace/video/page.mjs', () => {
 const ADVANCE = ch => (/[ijl.,:;'’!|]/.test(ch) ? 0.27 : /[ftrI]/.test(ch) ? 0.38 : /[mw]/.test(ch) ? 0.86 : /[MW]/.test(ch) ? 0.94 : /[A-Z]/.test(ch) ? 0.7 : /\d/.test(ch) ? 0.6 : 0.57);
 const wordEm = (word, tracking) => [...word].reduce((sum, ch) => sum + ADVANCE(ch) + tracking, 0);
 
-test('phones, 360 to 430px: the title fits, the hero comes first off the right edge, nothing scrolls sideways, no rail', () => {
-  const title = ['html[data-look="instrument"] .opening h1'];
-  for (const [file, html] of instrumentPages()) {
+test('phones, 360 to 430px: the title fits, the hero comes first off the right edge, nothing scrolls sideways, no rail', async () => {
+  for (const [file, html] of [...instrumentPages(), ...await starsBuilt(), ...await appsBuilt()]) {
     if (!html.includes('<section class="opening')) continue;
-    const words = textOf(/<h1 [^>]*>([\s\S]*?)<\/h1>/.exec(between(html, '<section class="opening', '</section>'))[1]).split(' ');
+    // (A folder of the Research Stack sets its longer name smaller: opening--folder; Domain Expansion its own, and its
+    // Chinese name is a small line of its own under the title.)
+    const title = [...variant(openingClasses(html), TITLE), ...(file === 'domainexp/index.html' ? [DOMAIN_H1] : [])];
+    const words = textOf(withoutAside(/<h1 [^>]*>([\s\S]*?)<\/h1>/.exec(between(html, '<section class="opening', '</section>'))[1])).split(' ');
     for (const width of [360, 390, 430]) {
       const size = px(resolve(title, 'font-size', width), width);
       const tracking = parseFloat(resolve(title, 'letter-spacing', width));
@@ -896,6 +932,77 @@ test('Daily\'s two pages wear the look as built: motion, its sky, the line, the 
   }
 });
 
+// ---- The GitHub stars pages (December 2026): workspace/github-stars/page.mjs, on instrumentPage() (site/pages.mjs) ----
+// The index (708 repositories) and the Research Stack's 21 folder pages (326 tools): the frame every page has, a
+// compact opening with the shelf, then the shelf (its rail, the list), every row in the markup.
+test('the GitHub stars pages wear the look as built: the frame, a compact opening with the shelf, plain rows, nothing waiting on the list', async () => {
+  const files = await starsBuilt();
+  const { stars, research } = await renderStars();
+  assert.deepEqual([...files.keys()], ['github/stars/index.html', ...research.folders.map(f => `${folderUrl(f.id).slice(1)}index.html`)]);
+  assert.equal(files.size, 22);
+  // The sizes the browser is told are the widths the CSS draws the compact pictures at.
+  assert.equal(HERO_SIZES_COMPACT.replace(/ /g, '').replace('vh', 'svh'), resolve(['.opening--compact'], '--hero-w', 1440).replace(/ /g, ''));
+  assert.equal(HERO_SIZES_FOLDER.replace(/ /g, '').replace('vh', 'svh'), resolve(['.opening--compact', '.opening--folder'], '--hero-w', 1440).replace(/ /g, ''));
+  // Every page on the generic sky has stars of its own: these 22 and every other one.
+  const seeds = new Map([...pages()].map(([file, html]) => [/data-preset="page" data-seed="(\d+)"/.exec(html)?.[1], file]).filter(([seed]) => seed));
+  const folderOf = new Map(research.folders.map(f => [`${folderUrl(f.id).slice(1)}index.html`, f.id]));
+  for (const [file, html] of files) {
+    const path = `/${file.replace(/index\.html$/, '')}`;
+    const index = file === 'github/stars/index.html';
+    const folder = !index && file !== 'github/stars/research/index.html';
+    assert.match(html, /^<!doctype html>\n<html lang="en" data-look="instrument">\n/, file);
+    assert.ok(html.includes(MOTION_BOOT) && html.includes('<script type="module" src="/motion/motion.js"></script>'), `${file}: motion`);
+    // A Research Stack page names its folder on <body>, where research.js (this release's and the last) looks for it.
+    const body = index ? '<body class="stars-page"' : `<body class="stars-page research-page" data-research-folder="${folderOf.get(file)}"`;
+    const sky = new RegExp(`${body.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')} data-ambient-background="off">\\n<canvas class="skyfield" aria-hidden="true" data-preset="page" data-seed="(\\d+)"></canvas>`).exec(html);
+    assert.ok(sky, `${file}: no sharks, the generic sky`);
+    assert.equal(+sky[1], pathSeed(path), `${file}: its seed is its address's`);
+    assert.ok(!seeds.has(sky[1]), `${file}: a sky of its own (${seeds.get(sky[1])} has ${sky[1]})`);
+    seeds.set(sky[1], file);
+    assert.ok(html.includes(TRACE_SVG) && (html.match(/data-trace="start"/g) || []).length === 1 && html.includes('data-trace="end"'), `${file}: the line`);
+    assert.ok(html.includes(`<footer class="site-footer site-footer--scene">\n<div class="footer-scene" data-reveal="scene">\n<div class="footer-scene-art" aria-hidden="true" data-scene data-parallax="24">\n${scenePicture(SCENES.footer)}`), `${file}: the scene footer`);
+    // One opening, compact, with the shelf (a folder's smaller still), fetched first; the trail in a folder's eyebrow.
+    const opening = between(html, '<section class="opening', '\n</section>');
+    assert.ok(opening.startsWith(`<section class="opening opening--art opening--compact${folder ? ' opening--folder' : ''}" aria-labelledby="`), file);
+    assert.ok(opening.includes(`<div class="hero-art" aria-hidden="true" data-scene data-parallax-top="72">\n<div class="hero-art-in" data-reveal="art">\n${scenePicture(SCENES.shelf, { eager: true, sizes: folder ? HERO_SIZES_FOLDER : HERO_SIZES_COMPACT })}`), `${file}: the shelf`);
+    assert.equal(html.split('<section class="opening').length, 2, file);
+    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${file}: one h1`);
+    if (index) assert.ok(opening.includes(`<p class="eyebrow" data-reveal="eyebrow" data-trace="start">A reference shelf · ${stars.total} repositories</p>`), file);
+    else assert.ok(opening.includes('<nav class="eyebrow eyebrow--crumbs" aria-label="Breadcrumb" data-reveal="eyebrow" data-trace="start"><ol><li><a href="/github/stars/">GitHub stars</a><span aria-hidden="true">/</span></li>'), file);
+    assert.ok(opening.includes(`<nav class="collection-views" aria-label="Collection views" data-reveal="rise"><a href="/github/stars/"${index ? ' aria-current="page"' : ''}>All Stars</a>`), `${file}: the two views`);
+    // The first screen assembles in order, in under 900ms; the shelf's rule draws; the page closes on its links.
+    const kinds = [...bodyOf(html).matchAll(/data-reveal="([\w-]+)"/g)].map(m => m[1]);
+    assert.deepEqual(kinds.slice(0, 7), ['header', 'eyebrow', 'lines', 'rise', 'rise', 'art', 'rule'], file);
+    assert.deepEqual(kinds.slice(-3), ['rise', 'scene', 'footer'], file);
+    assert.ok(arrivalPlan([['header', 99], ...kinds.slice(1, 6).map(kind => [kind, 99])]).end + 40 < 900, file);
+    // The list: hundreds of rows, written again by stars.js and research.js, so none of it waits for a reveal, fills in,
+    // drifts or leans (motion.js would never see the rows the scripts write, and every row would cost work on scroll).
+    const list = html.slice(html.indexOf(index ? '<div id="repository-results">' : '<div id="research-results">'), html.indexOf('<aside class="related"'));
+    assert.ok(list.includes('class="repo-row"'), file);
+    assert.doesNotMatch(list, /<[^>]*\sdata-(?:reveal|fill|parallax|drift|count)(?=[\s=>])|class="(?:ledger|plate|readout|chapter-more|stack-link)\b/, `${file}: the list is plain`);
+    // No font to load, no icons, nothing hidden but what needs a script (the search and filters, their status line).
+    assert.doesNotMatch(html.slice(0, html.indexOf('<body')), /<link rel="preload"[^>]*as="font"|Neoris|Seasons|ibarra/i, file);
+    assert.doesNotMatch(mainOf(html), /<svg/, `${file}: no icons`);
+    const hidden = [...mainOf(html).matchAll(/<\w+\b[^>]*?\shidden(?=[\s>=])/g)].map(([tag]) => (/\sid="([^"]+)"/.exec(tag) || /\sclass="([^"]+)"/.exec(tag))[1]);
+    assert.deepEqual(hidden, index ? ['enhancement-status', 'search-form', 'clear-search', 'filter-bar enhanced', 'reset-filters'] : ['research-status', 'research-search-form', 'research-clear', 'filter-bar enhanced research-filters', 'research-reset'], file);
+    // Ids once each, in-page links land, no unlisted page.
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], `${file}: no id twice`);
+    for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(id), `${file}: #${id}`);
+    assert.doesNotMatch(html, /href="\/(?:choices|duke|hq|repolarisdm)(?:[/"#?])/, file);
+  }
+  // Their stylesheets: every rule on the look, every token one the look sets, the one accent (no amber, no violet), no
+  // colour of their own (the older look's light colours are gone), no trial font, no glow.
+  const declared = new Set(RULES.filter(rule => rule.selectors.some(s => s.startsWith('html[data-look="instrument"]'))).flatMap(rule => Object.keys(rule.declarations).filter(name => name.startsWith('--'))));
+  for (const [file, html] of files) for (const [, href] of html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)) assert.ok(['/portfolio.css', '/github/stars/stars.css', '/github/stars/research.css'].includes(href), `${file}: ${href}`);
+  for (const sheet of ['stars.css', 'research.css']) {
+    const text = (await readFile(new URL(`../workspace/github-stars/${sheet}`, import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const rule of cssRules(text)) for (const selector of rule.selectors) assert.match(selector, /^html\[data-look="instrument"\] /, `${sheet}: ${selector}`);
+    for (const [, name] of text.matchAll(/var\((--[\w-]+)/g)) assert.ok(declared.has(name), `${sheet} reads ${name}, which the instrument look does not set`);
+    assert.doesNotMatch(text, /--amber|--violet|#[0-9a-f]{3,8}\b|rgba?\(|@font-face|font-family:(?!var\()|Neoris|Seasons|Iowan|Georgia|box-shadow|text-shadow|backdrop-filter|border-radius:(?!0)/i, sheet);
+  }
+});
+
 // ---- The hero never sits under the words (site/DESIGN.md "Scenes") ----
 // workspace/scenes/hero-maps.json (made by workspace/scenes/tools/hero_maps.py from the committed pictures) holds each
 // hero's alpha per cell, the largest in the cell, and for the phones' file how far each cell can lift the sky's
@@ -914,10 +1021,16 @@ async function heroPages() {
     const key = /<img src="\/scenes\/([\w-]+)-hero\.webp"/.exec(opening)?.[1];
     if (!key) return;
     const text = fragment => textOf(fragment).replace(/&#39;|&rsquo;/g, '’');
-    out.push([file, { key, classes: /^<section class="([^"]+)"/.exec(opening)[1].split(' '), title: text(/<h1 [^>]*>([\s\S]*?)<\/h1>/.exec(opening)[1]), eyebrow: text(/<p class="eyebrow"[^>]*>([\s\S]*?)<\/p>/.exec(opening)[1]) }]);
+    // The eyebrow is a label, or a trail of links in its place (crumbTrail(): the Research Stack's pages). A title may
+    // carry a small line under it (Domain Expansion's Chinese name, .title-aside), set apart: `aside`, and its own rules.
+    const h1 = /<h1 [^>]*>([\s\S]*?)<\/h1>/.exec(opening)[1];
+    const aside = /<span class="title-aside"[^>]*>([\s\S]*?)<\/span>/.exec(h1)?.[1];
+    out.push([file, { key, classes: /^<section class="([^"]+)"/.exec(opening)[1].split(' '), title: text(withoutAside(h1)), eyebrow: text(/<(p|nav) class="eyebrow[^"]*"[^>]*>([\s\S]*?)<\/\1>/.exec(opening)[2]), ...(aside ? { aside: text(aside), h1: [DOMAIN_H1] } : {}) }]);
   };
   for (const [file, html] of instrumentPages()) read(file, html);
   for (const [template, path] of [['pages/index.html', '/daily/'], ['pages/eggs.html', '/daily/eggs/']]) read(path, await renderDaily(template, path));
+  for (const [file, html] of await starsBuilt()) read(file, html);
+  for (const [file, html] of await appsBuilt()) read(file, html);
   return out;
 }
 // A CSS length at a window size, with the page's custom properties, % of a width and em of a font size filled in.
@@ -935,10 +1048,10 @@ function columnAt(width) {
 }
 // A title set in the system sans at size: its lines (one, balanced into two, or a word a line, as text-wrap:balance
 // would) within `measure`, and each glyph's ink box in px from the line box's top left.
-function titleBoxes(title, size, measure) {
+function titleBoxes(title, size, measure, h1 = [TITLE]) {
   const { glyphs, ascent, descent } = MAPS.font;
-  const tracking = parseFloat(resolve(['html[data-look="instrument"] .opening h1'], 'letter-spacing', 1440));
-  const lineHeight = +resolve(['html[data-look="instrument"] .opening h1'], 'line-height', 1440) * size;
+  const tracking = parseFloat(resolve(h1, 'letter-spacing', 1440));
+  const lineHeight = +resolve(h1, 'line-height', 1440) * size;
   const glyph = ch => { assert.ok(glyphs[ch], `hero-maps.json has no glyph for "${ch}" (run workspace/scenes/tools/hero_maps.py)`); return glyphs[ch]; };
   const wide = text => [...text].reduce((sum, ch) => sum + (glyph(ch)[0] * ADVANCE_SPARE + tracking) * size, 0);
   const words = title.split(' ');
@@ -958,6 +1071,15 @@ function titleBoxes(title, size, measure) {
     }
   });
   return { lines, boxes, height: lines.length * lineHeight };
+}
+// A title's small line under it (.title-aside: mono, a full-width CJK glyph about 1em, its tracking after each), in px
+// from the title's line box's top left, below a title `height` tall; a tenth to spare, as for a wider fallback face.
+function asideBox(aside, height) {
+  const size = parseFloat(resolve([DOMAIN_ASIDE], 'font-size', 1440));
+  assert.equal(resolve([DOMAIN_ASIDE], 'display', 1440), 'block', 'the aside is a line of its own');
+  const tracking = parseFloat(resolve([DOMAIN_ASIDE], 'letter-spacing', 1440));
+  const top = height + parseFloat(resolve([DOMAIN_ASIDE], 'margin-top', 1440)) * size;
+  return [0, top, [...aside].length * (1 + tracking) * size * 1.1, top + +resolve([DOMAIN_ASIDE], 'line-height', 1440) * size];
 }
 // The cells of a map that a box (px, relative to the picture's top left, drawn `drawn` px wide) touches.
 function* cellsUnder([x0, y0, x1, y1], map, drawn) {
@@ -992,24 +1114,31 @@ test('from 900px the title never sits on the hero: every glyph is on alpha 0.1 o
   assert.equal(resolve(['.hero-art'], 'right', 1440), 'calc(50% - 50vw - var(--hero-bleed))');
   assert.equal(resolve(['.hero-art'], 'width', 1440), 'var(--hero-w)');
   const ramp = +/^linear-gradient\(90deg,transparent,#000 (\d+)%\)$/.exec(resolve(['.hero-art'], 'mask-image', 1440))[1] / 100;
-  const title = ['html[data-look="instrument"] .opening h1'];
   const pages = await heroPages();
-  assert.ok(pages.length >= 13, `${pages.length} pages with a hero`);
+  assert.ok(pages.length >= 35, `${pages.length} pages with a hero`);
   const worst = {};
   for (const [file, page] of pages) {
+    assert.ok(MAPS.heroes[page.key], `${file}: no map of the ${page.key} hero (run workspace/scenes/tools/hero_maps.py)`);
     const large = MAPS.heroes[page.key].large;
+    const title = [...variant(page.classes, TITLE), ...(page.h1 || [])];
+    const box = variant(page.classes, '.opening');
     const alpha = unpack(large.alpha);
     for (let width = 900; width <= 2560; width += width < 2000 ? 20 : 280) {
       const column = columnAt(width);
       for (const height of [600, 650, 700, 800, 900, 1080, 1200, 1440].filter(h => h <= width)) {
         const at = { width, height };
         const size = px(resolve(title, 'font-size', width), width, height);
-        const vars = { '--hero-w': px(resolve(['.opening'], '--hero-w', width), width, height) };
-        vars['--hero-bleed'] = px((page.classes.includes('opening--research') && resolve(['.opening--research'], '--hero-bleed', width)) || resolve(['.opening'], '--hero-bleed', width), width, height);
-        const measure = lengthAt(resolve(['html[data-look="instrument"] .opening--art h1'], 'max-width', width), { ...at, percentOf: column, em: size, vars });
-        const { boxes } = titleBoxes(page.title, size, measure);
-        // The title's top in the opening, and its left edge (the column's, less its -.045em margin).
-        const top = px(shorthand(resolve(['.opening'], 'padding', width))[0], width, height) + parseFloat(resolve(['html[data-look="instrument"] .eyebrow'], 'font-size', width)) * 1.6 + px(resolve(['.opening .eyebrow'], 'margin-bottom', width), width, height);
+        const vars = { '--hero-w': px(resolve(box, '--hero-w', width), width, height) };
+        vars['--hero-bleed'] = px(resolve(box, '--hero-bleed', width), width, height);
+        const measure = lengthAt(resolve(variant(page.classes, 'html[data-look="instrument"] .opening--art h1'), 'max-width', width), { ...at, percentOf: column, em: size, vars });
+        const set = titleBoxes(page.title, size, measure, title);
+        const boxes = page.aside ? [...set.boxes, asideBox(page.aside, set.height)] : set.boxes;
+        // The title's top in the opening (under the eyebrow, one line box a line it wraps to: a long trail can take two),
+        // and its left edge (the column's, less its -.045em margin).
+        const label = parseFloat(resolve(['html[data-look="instrument"] .eyebrow'], 'font-size', width));
+        const advance = (0.6 * ADVANCE_SPARE + parseFloat(resolve(['html[data-look="instrument"] .eyebrow'], 'letter-spacing', width))) * label;
+        const eyebrowLines = Math.ceil(((page.eyebrow.length + 1) * advance) / (column - 40));
+        const top = px(shorthand(resolve(box, 'padding', width))[0], width, height) + label * 1.6 * eyebrowLines + px(resolve(['.opening .eyebrow'], 'margin-bottom', width), width, height);
         const left = (width - column) / 2 + lengthAt(shorthand(resolve(title, 'margin', width))[3], { ...at, em: size });
         const drawn = vars['--hero-w'];
         const heroLeft = width + vars['--hero-bleed'] - drawn;
@@ -1036,13 +1165,14 @@ test('under 900px the words start on the hero\'s faded foot: the eyebrow keeps 4
   const pages = await heroPages();
   const worst = {};
   for (const [file, page] of pages) {
+    assert.ok(MAPS.heroes[page.key], `${file}: no map of the ${page.key} hero (run workspace/scenes/tools/hero_maps.py)`);
     const small = MAPS.heroes[page.key].small;
     const lift = unpack(small.lift);
     for (const width of [360, 375, 390, 414, 430, 480, 540, 600, 700, 768, 820, 899]) {
       const at = { width, height: 800 };
       const column = columnAt(width);
       const left = (width - column) / 2;
-      const drawn = px(resolve(['.hero-art'], 'width', width), width);
+      const drawn = px(resolve(variant(page.classes, '.hero-art'), 'width', width), width);
       const [, right, bottom] = shorthand(resolve(['.hero-art'], 'margin', width));
       const bleed = +/^calc\(50% - 50vw - (\d+)vw\)$/.exec(right)[1] * width / 100;
       const heroLeft = width + bleed - drawn;
@@ -1055,13 +1185,17 @@ test('under 900px the words start on the hero\'s faded foot: the eyebrow keeps 4
       const run = (page.eyebrow.length + 1) * advance;
       const lines = Math.ceil(run / room);
       const eyebrow = Array.from({ length: lines }, (_, i) => [left + 40, textTop + i * label * 1.6, left + 40 + Math.min(room, run - i * room), textTop + (i + 1) * label * 1.6]);
-      const size = px(resolve(['html[data-look="instrument"] .opening h1'], 'font-size', width), width);
+      const h1 = [...variant(page.classes, TITLE), ...(page.h1 || [])];
+      const size = px(resolve(h1, 'font-size', width), width);
       const titleTop = textTop + lines * label * 1.6 + px(resolve(['.opening .eyebrow'], 'margin-bottom', width), width);
-      const titleLeft = left + lengthAt(shorthand(resolve(['html[data-look="instrument"] .opening h1'], 'margin', width))[3], { ...at, em: size });
-      const title = titleBoxes(page.title, size, column).boxes.map(([x0, y0, x1, y1]) => [titleLeft + x0, titleTop + y0, titleLeft + x1, titleTop + y1]);
-      for (const [kind, boxes, ink, minimum] of [['eyebrow', eyebrow, '--muted', 4.5], ['title', title, '--ink', 3]]) {
+      const titleLeft = left + lengthAt(shorthand(resolve(h1, 'margin', width))[3], { ...at, em: size });
+      const set = titleBoxes(page.title, size, column, h1);
+      const title = set.boxes.map(([x0, y0, x1, y1]) => [titleLeft + x0, titleTop + y0, titleLeft + x1, titleTop + y1]);
+      // A small line under the title (.title-aside, --muted) is held to the eyebrow's 4.5:1, and moves with the title.
+      const aside = page.aside ? [asideBox(page.aside, set.height)].map(([x0, y0, x1, y1]) => [titleLeft + x0, titleTop + y0, titleLeft + x1, titleTop + y1]) : [];
+      for (const [kind, boxes, ink, minimum] of [['eyebrow', eyebrow, '--muted', 4.5], ['title', title, '--ink', 3], ['aside', aside, '--muted', 4.5]]) {
         // The picture lags the scroll (its --parallax, 28px here) and the title less (14px); the eyebrow does not move.
-        const lagged = +resolve(['.hero-art'], '--parallax', width) - (kind === 'title' ? +resolve(['[data-parallax-top="14"]'], '--parallax', width) : 0);
+        const lagged = +resolve(['.hero-art'], '--parallax', width) - (kind !== 'eyebrow' ? +resolve(['[data-parallax-top="14"]'], '--parallax', width) : 0);
         for (const dx of [-10, 0, 10]) for (const dy of [0, lagged + 6]) {
           for (const [x0, y0, x1, y1] of boxes) {
             for (const [r, c] of cellsUnder([x0 - heroLeft - dx, y0 - dy, x1 - heroLeft - dx, y1 - dy], small, drawn)) {

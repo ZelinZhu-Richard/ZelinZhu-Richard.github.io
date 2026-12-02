@@ -57,7 +57,8 @@ test('type and purpose drill-down controls stay scoped and progressive limits ap
   assert.equal([...overview.matchAll(/class="repo-row"/g)].length,2);
   assert.match(overview,/data-type="library" data-open-type="true"/);
   assert.match(overview,/data-type="library" data-purpose="agents" data-open-purpose="true"/);
-  assert.match(overview,/<h2 id="type-heading-library">Libraries &amp; frameworks/);
+  // A type's heading opens with its dial: its place among the catalog's types, the same in every filtered view.
+  assert.match(overview,/<h2 id="type-heading-library"><span class="dial">01<\/span> Libraries &amp; frameworks <span class="type-count">40<\/span><\/h2>/);
   assert.match(overview,/<h3 id="type-library-pile-agents-heading">AI agents &amp; coding/);
   const detail = renderTypeGroups(groups,types,{limits:{agents:18}});
   assert.equal([...detail.matchAll(/class="repo-row"/g)].length,30);
@@ -94,12 +95,24 @@ test('static route includes every repo without JavaScript and excludes authoring
   assert.match(html,/https:\/\/zelinzhu-richard.github.io\/github\/stars\//);
   assert.match(html,/enhancement-status[^>]*hidden/);
   assert.equal([...html.matchAll(/class="repo-type-group"/g)].length,catalog.types.length);
-  assert.match(html,/<h2 id="type-heading-application">Applications/);
+  assert.match(html,/<h2 id="type-heading-application"><span class="dial">01<\/span> Applications <span class="type-count">\d+<\/span><\/h2>/);
   assert.match(html,/<h3 id="type-application-pile-[^"]+-heading">/);
+  // The type index links every type's section, and the dials number the types in the catalog's order.
+  for(const [i,type] of catalog.types.entries()) {
+    assert.ok(html.includes(`<a class="pile-link" href="#type-${type.id}" data-type="${type.id}">`),type.id);
+    assert.ok(html.includes(`<h2 id="type-heading-${type.id}"><span class="dial">${String(i+1).padStart(2,'0')}</span>`),type.id);
+  }
+  // The browser's half ships; the build-only modules (the page's frame, the catalog's checks) and the authoring data do not.
   const files=await readdir(resolve(target,'github/stars'));
-  for(const file of ['index.html','model.js','render.mjs','stars.css','stars.js','stars.json','research']) assert.ok(files.includes(file));
-  assert.ok(!files.some(file=>/^(?:data|scripts|tests|research-stack\.json|research-essentials\.json)$/.test(file)));
+  for(const file of ['index.html','model.js','render.mjs','stars.css','stars.js','stars.json','research','research.js','research-model.js','research-render.mjs','research.css','research.json']) assert.ok(files.includes(file),file);
+  assert.ok(!files.some(file=>/^(?:data|scripts|tests|page\.mjs|build\.mjs|research-build\.mjs|research-catalog\.mjs|research-stack\.json|research-essentials\.json)$/.test(file)),files.join(', '));
   assert.match(html,/href="\/github\/stars\/research\/"/);
+  // Rows on the instrument look: no icons, no badge boxes; a link that leaves the site says so.
+  assert.doesNotMatch(html.slice(html.indexOf('<main')),/<svg(?! class="sky-side)/,'no icons in the page');
+  assert.equal([...html.matchAll(/class="repo-name" href="https:\/\/github\.com\/[^"]+" target="_blank" rel="noopener noreferrer">[\s\S]*?<span class="visually-hidden"> \(opens in a new tab\)<\/span><\/a>/g)].length,catalog.total);
+  // Hundreds of rows: none waits for a reveal (motion.js), so nothing costs per-row work on scroll and nothing is hidden
+  // after a jump to an anchor; stars.js rewrites the list with the same markup.
+  assert.doesNotMatch(html.slice(html.indexOf('<div id="repository-results">'),html.indexOf('<aside class="related"')),/<[^>]*\sdata-(?:reveal|fill|parallax)(?=[\s=>])/);
 });
 
 test('star library is linked from About and from the site index on the homepage and Contact page', async () => {

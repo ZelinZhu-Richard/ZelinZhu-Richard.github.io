@@ -35,8 +35,12 @@ export const SCENE_SMALL = '(max-width: 899px)';
 // A page's hero: /scenes/<key>-hero.webp, 1800x1500, transparent, every edge fading to nothing, the object bleeding
 // off the right edge with the upper-left third left empty for the title; and its half-size file for phones.
 export const heroScene = key => Object.freeze({ src: `/scenes/${key}-hero.webp`, sm: `/scenes/${key}-hero-sm.webp`, width: 1800, height: 1500, smWidth: 900, smHeight: 750 });
-// Every page with a hero of its own, by key ('lost' is the 404 page). Research's is SCENES.researchHero.
-export const HERO_KEYS = Object.freeze(['about', 'projects', 'work', 'art', 'fun', 'blog', 'daily', 'skills', 'colophon', 'lost']);
+// Every page with a hero of its own, by key ('lost' is the 404 page). Research's is SCENES.researchHero. The last four
+// are the pages built outside site/pages.mjs's own bodies (December 2026): 'camera' (the camera on its small tripod:
+// Gym and Domain Expansion), 'headphones' (on their stand: Paper Piano), 'cards' (a fanned hand of five blank ruled
+// index cards, one lifted: Flash) and 'shelf' (one bay of the bookshelf, its one warm shelf light: every GitHub stars
+// page).
+export const HERO_KEYS = Object.freeze(['about', 'projects', 'work', 'art', 'fun', 'blog', 'daily', 'skills', 'colophon', 'lost', 'camera', 'headphones', 'cards', 'shelf']);
 export const SCENES = Object.freeze({
   // The brass loupe on a stack of printed image plates (workspace/home/ROOM.md), transparent, edges fading out.
   researchHero: heroScene('research'),
@@ -53,28 +57,38 @@ export const scenePicture = (scene, { eager = false, sizes = '100vw' } = {}) => 
 <source media="${SCENE_SMALL}" srcset="${escape(scene.sm)}" width="${scene.smWidth}" height="${scene.smHeight}">
 <img src="${escape(scene.src)}" srcset="${escape(scene.sm)} ${scene.smWidth}w, ${escape(scene.src)} ${scene.width}w" sizes="${escape(sizes)}" alt="" width="${scene.width}" height="${scene.height}"${eager ? ' loading="eager" fetchpriority="high"' : ' loading="lazy"'} decoding="async">
 </picture>`;
-// How wide the hero is drawn from 900px (portfolio.css .opening --hero-w; vh for svh, which sizes may not know).
+// How wide the hero is drawn from 900px (portfolio.css .opening --hero-w; vh for svh, which sizes may not know), and in
+// a compact opening (.opening--compact, and with .opening--folder).
 export const HERO_SIZES = 'min(55vw, 108vh - 104px)';
+export const HERO_SIZES_COMPACT = 'min(40vw, 74vh - 96px)';
+export const HERO_SIZES_FOLDER = 'min(34vw, 62vh - 80px)';
 // The page's hero illustration: it bleeds off the right edge behind the title. Three layers, one job each: the outer
 // one lags the scroll (data-parallax-top), the middle one follows a mouse a few px (motion.js) and is revealed
 // (data-reveal="art"), the picture fades in. data-scene: what portfolio.js takes out if the image is missing.
-export const heroArt = scene => `<div class="hero-art" aria-hidden="true" data-scene data-parallax-top="72">
+export const heroArt = (scene, sizes = HERO_SIZES) => `<div class="hero-art" aria-hidden="true" data-scene data-parallax-top="72">
 <div class="hero-art-in" data-reveal="art">
-${scenePicture(scene, { eager: true, sizes: HERO_SIZES })}
+${scenePicture(scene, { eager: true, sizes })}
 </div>
 </div>`;
 
 // ---- The page's parts ----
+// A trail of the pages above this one, in the eyebrow's place (a Research Stack folder: GitHub stars / Research Stack /
+// AI & machine learning / Computer vision): [{ href, label, attrs }], plain text labels, the last one this page (no
+// href, aria-current). attrs: extra attributes on a link, as markup (the Research Stack's data-folder-link, which its
+// script reads). It is the eyebrow (the same mono label, its aurora dash, where the drawn line starts), as a nav.
+export const crumbTrail = crumbs => `<nav class="eyebrow eyebrow--crumbs" aria-label="Breadcrumb" data-reveal="eyebrow" data-trace="start"><ol>${crumbs.map(({ href, label, attrs = '' }) => `<li>${href ? `<a href="${escape(href)}"${attrs ? ` ${attrs}` : ''}>${escape(label)}</a><span aria-hidden="true">/</span>` : `<span aria-current="page">${escape(label)}</span>`}</li>`).join('')}</ol></nav>`;
 // The opening (the hero): eyebrow, a very large title, the lede (filled in word by word as it is read, data-fill),
 // anything after it (`after`, markup), and optionally a hero illustration (`art`, one of SCENES). The eyebrow is where
 // the drawn line down the page starts (data-trace="start"). eyebrow, title, lede and after are markup: escape plain
-// text first. The lede is filled in only when it is plain text. modifier: an extra class for a page's own variant.
-export const opening = ({ id, eyebrow, title, lede, after = '', art = null, modifier = '' }) => `<section class="opening${art ? ' opening--art' : ''}${modifier ? ` ${modifier}` : ''}" aria-labelledby="${escape(id)}">
+// text first. The lede is filled in only when it is plain text. modifier: an extra class for a page's own variant
+// (opening--compact: a shorter opening over a long list, the GitHub stars pages; opening--folder, with it: a smaller
+// title for a page inside a collection). crumbs: a trail (crumbTrail()) in place of the eyebrow.
+export const opening = ({ id, eyebrow = '', crumbs = null, title, lede, after = '', art = null, modifier = '' }) => `<section class="opening${art ? ' opening--art' : ''}${modifier ? ` ${modifier}` : ''}" aria-labelledby="${escape(id)}">
 <div class="opening-text">
-<p class="eyebrow" data-reveal="eyebrow" data-trace="start">${eyebrow}</p>
+${crumbs ? crumbTrail(crumbs) : `<p class="eyebrow" data-reveal="eyebrow" data-trace="start">${eyebrow}</p>`}
 <h1 id="${escape(id)}" data-reveal="lines" data-parallax-top="14">${title}</h1>
 <p class="lede" data-reveal="rise" data-fill>${lede}</p>${after ? `\n${after}` : ''}
-</div>${art ? `\n${heroArt(art)}` : ''}
+</div>${art ? `\n${heroArt(art, /\bopening--folder\b/.test(modifier) ? HERO_SIZES_FOLDER : /\bopening--compact\b/.test(modifier) ? HERO_SIZES_COMPACT : HERO_SIZES)}` : ''}
 </section>`;
 
 // A numbered chapter: its graduated rule, the rail (the giant numeral, the dial and the heading, pinned on wide
