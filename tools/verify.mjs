@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inventory } from './manifest.mjs';
+// The Spotify player's two addresses, as written (workspace/spotify/config.mjs; the Spotify rule below).
+const SPOTIFY_SOURCE = new URL('../workspace/spotify/config.mjs', import.meta.url);
+const { PLAYLIST_ID, EMBED_URL, PLAYLIST_URL } = await import(SPOTIFY_SOURCE.href);
 const root = process.argv[2] || 'dist';
 const files = await inventory(root);
 const names = new Set(files.map(x => x.file));
@@ -154,6 +157,8 @@ for (const file of ['github/stars/research/index.html', 'github/stars/research/g
 // The instrument pages' motion, Canvas UI and live sky (site/DESIGN.md "Motion"; workspace/canvasui/vendor/README.md;
 // workspace/skyfield/README.md).
 for (const file of ['motion/motion.js', 'canvasui/adapter.js', 'canvasui/vendor/ripple.js', 'canvasui/vendor/glass.js', 'canvasui/vendor/LICENSE.md', 'skyfield/skyfield.js']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+// The Spotify player (workspace/spotify): its script, the config it imports, and the card's style.
+for (const file of ['spotify/widget.js', 'spotify/config.mjs', 'spotify/widget.css']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 // The licence asks for its notice in every copy: each vendored component starts with it.
 for (const file of ['canvasui/vendor/ripple.js', 'canvasui/vendor/glass.js']) {
   const text = documents.get(file) || '';
@@ -258,9 +263,17 @@ for (const [file, catalog] of APP_REQUESTERS) {
   if (!urls.length) errors.push(`Catalog lists no files: ${catalog}`);
   for (const url of urls) if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) errors.push(`Catalog ${catalog} (${file} fetches what it lists) names an address off this site: ${url}`);
 }
+// The second exception is the Spotify player (December 2026; the Spotify rule below): spotify/config.mjs, which the
+// Fun page's spotify/widget.js imports, may hold the player's two addresses exactly as written, and nothing else of
+// another host. The widget names no address and makes no request; the iframe it makes on a press is the one way it
+// reaches Spotify.
+const SPOTIFY_CONFIG = 'spotify/config.mjs';
+const quoteRe = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+const SPOTIFY_LITERALS = new RegExp(`(["'\`])(?:${quoteRe(EMBED_URL)}|${quoteRe(PLAYLIST_URL)})\\1`, 'g');
 for (const file of instrumentRuntime) {
   let text = code(documents.get(file) || '');
   if (file === DAILY_CONFIG && dailyOrigin) text = text.replace(`'${dailyOrigin}'`, "''");
+  if (file === SPOTIFY_CONFIG) text = text.replace(SPOTIFY_LITERALS, "''");
   if (REMOTE.test(text)) errors.push(`Another host named in code an instrument page runs: ${file}`);
   const allowed = DAILY_REQUESTERS.has(file) || APP_REQUESTERS.has(file) || VENDORED_LOADERS.has(file);
   if (REQUESTS.test(text.replace(SITE_REQUEST, '')) && !allowed) errors.push(`Network request in code an instrument page runs: ${file}`);
@@ -296,6 +309,133 @@ for (const [file, text] of documents) {
   const labelled = (text.match(/Switch to static page/g) || []).length;
   if (/<html\b[^>]*\sdata-look="instrument"/.test(text) && (corners !== 1 || labelled !== 1)) errors.push(`An instrument page needs exactly one "Switch to static page" link (found ${labelled}): ${file}`);
   if (/^(?:choices|duke|hq|repolarisdm)\//.test(file) && (labelled || /href=["'](?:https:\/\/zelinzhu-richard\.github\.io)?\/static\//.test(text))) errors.push(`Unlisted page links to the static page: ${file}`);
+}
+// Spotify (workspace/spotify/README.md; December 2026): the one other host a page may reach. The player is Spotify's
+// own page in an iframe, made when "Load player" is pressed by spotify/widget.js (the Fun page) or by the homepage's
+// bundle (_home/, workspace/home's music card). That the iframe is made only on the press is held by the tests
+// (tests/spotify.test.mjs, workspace/home/tests/music-chip.test.mjs); this rule holds the shape around it, so nothing
+// else can reach Spotify:
+// - The config holds the only two addresses, exactly as published (the embed with its two parameters, the playlist
+//   with none), and ships as written. Only the widget may import it. The widget names no address, imports nothing
+//   else, creates only its iframe and buttons, and makes no request of its own (no fetch, image, script, link,
+//   dynamic import or src it sets but the config's embed address).
+// - In code only spotify/config.mjs and the homepage's bundle may write the two addresses, and the bundle only as the
+//   homepage content's embedUrl and playlistUrl. Nothing may name any other Spotify address, except a plain link a
+//   visitor follows (an href in data, like a palette entry). Comments in hand-written code may name it.
+// - A share link's si or pt is never published: not on a Spotify address anywhere, and in the code that writes the
+//   addresses not as a string that starts such a parameter either.
+// - Built HTML (and a feed's posts) names Spotify only in a plain link (<a href="https://open.spotify.com/..."> or
+//   https://www.spotify.com/..., no query; a fragment is fine), read as the browser reads it (character references
+//   decoded): never in an iframe, a preconnect or preload, a script or an image. No stylesheet, data or other text
+//   file names it. Only the widget and the homepage's bundle make an iframe at all, inline scripts included.
+// - A page with the player and a Content-Security-Policy lets frames come from https://open.spotify.com (or a path of
+//   it the embed is under) and nowhere else; a page without the player lets none come from Spotify, nor from any host
+//   ('*', a bare scheme, a wildcard host, or no frame directive at all).
+{
+  const SPOTIFY_WIDGET = 'spotify/widget.js';
+  const SPOTIFY_HOST = /(?<![\w-])(?:[\w-]+\.)*(?:spotify\.com|spotifycdn\.com|spotify\.net|spotify\.link|spotify\.design|scdn\.co|pscdn\.co|spoti\.fi|spotilocal\.com)(?![\w-])/i;
+  const SHARE_PARAMETER = /(?:spotify\.com|spoti\.fi)[^\s"'`<>)]*?[?&](?:amp;)?(?:si|pt)=/i;
+  // In the code that writes the addresses: a string that starts a share parameter, or one set by name.
+  const SHARE_STRING = /["'`][?&]?(?:amp;)?(?:si|pt)=|searchParams\s*\.\s*(?:set|append)\s*\(\s*["'`](?:si|pt)["'`]/i;
+  const plainLink = href => /^https:\/\/(?:open|www)\.spotify\.com\/[\w/.-]*(?:#[\w-]*)?$/.test(href);
+  const homeBundle = file => file.startsWith('_home/') && /\.m?js$/.test(file);
+  const homeShell = html => /<html\b[^>]*\sdata-home=/.test(html);
+  const EMBED_PATH = new URL(EMBED_URL).pathname;
+  // A frame source that lets the player in and nothing else: Spotify's origin, or a path of it the embed is under.
+  const playerFrames = source => {
+    const m = /^https:\/\/open\.spotify\.com(\/\S*)?$/.exec(source);
+    if (!m) return false;
+    const path = m[1] || '/';
+    return path.endsWith('/') ? EMBED_PATH.startsWith(path) : EMBED_PATH === path;
+  };
+  // A frame source that would let Spotify in: any host, a bare scheme, a wildcard host, or Spotify by name.
+  const opensToSpotify = source => source === '*' || /^(?:https?|wss?):$/i.test(source) || /^(?:[a-z][\w+.-]*:\/\/)?\*(?:[.:/]|$)/i.test(source) || /spotify|scdn\.co/i.test(source);
+  // Character references as a browser reads them. In HTML, < and > stay escaped (so tags stay tags) and so do quotes
+  // (so attributes stay whole); `all` decodes everything, for the HTML a feed carries inside its XML.
+  const NAMED = { amp: '&', period: '.', colon: ':', sol: '/', lowbar: '_', hyphen: '-', dash: '-', num: '#', quest: '?', equals: '=', percnt: '%', commat: '@', nbsp: ' ', quot: '"', apos: "'", lt: '<', gt: '>' };
+  const decode = (text, all = false) => text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));?/gi, (whole, dec, hex, name) => {
+    const point = dec ? Number(dec) : hex ? parseInt(hex, 16) : null;
+    const ch = point === null ? NAMED[name.toLowerCase()] : point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : undefined;
+    return ch === undefined || (!all && '<>"\''.includes(ch)) ? whole : ch;
+  });
+  const withoutPlainLinks = html => html.replace(/<a\b[^>]*>/gi, tag => tag.replace(/\shref=(["'])([^"']*)\1/i, (attr, q, href) => (plainLink(href) ? '' : attr)));
+  const MAKES_IFRAME = /(["'`])iframe\1|<iframe\b/i;
+  const configImport = (source, file) => [...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["'`]([^"'`]+)["'`]/g)].some(m => {
+    try { return new URL(m[1], `https://local.test/${file}`).pathname.slice(1) === SPOTIFY_CONFIG; } catch { return false; }
+  }) || /spotify\/config(?:\.mjs)?\b/.test(source.replace(/^\s*\/\/.*$/gm, ''));
+  if (!/^[A-Za-z0-9]{22}$/.test(PLAYLIST_ID) || EMBED_URL !== `https://open.spotify.com/embed/playlist/${PLAYLIST_ID}?utm_source=generator&theme=0` || PLAYLIST_URL !== `https://open.spotify.com/playlist/${PLAYLIST_ID}`) {
+    errors.push('workspace/spotify/config.mjs must hold a playlist id, the embed address with exactly ?utm_source=generator&theme=0, and the playlist address with no query');
+  }
+  if (names.has(SPOTIFY_CONFIG) && documents.get(SPOTIFY_CONFIG) !== await readFile(SPOTIFY_SOURCE, 'utf8')) errors.push(`${SPOTIFY_CONFIG} is not workspace/spotify/config.mjs as written`);
+  if (names.has(SPOTIFY_WIDGET)) {
+    const widget = code(documents.get(SPOTIFY_WIDGET) || '');
+    const imports = [...widget.matchAll(/\bimport\b[\s\S]*?(?:;|$)/gm)].map(m => m[0].trim());
+    if (imports.join('\n') !== "import { EMBED_URL } from './config.mjs';") errors.push(`${SPOTIFY_WIDGET} must import the player's address from ./config.mjs and nothing else (found: ${imports.join(' | ') || 'none'})`);
+    for (const m of widget.matchAll(/createElement\s*\(([^)]*)\)/g)) if (!/^\s*["'](?:iframe|button)["']\s*$/.test(m[1])) errors.push(`${SPOTIFY_WIDGET} may create only its iframe and buttons, not ${m[1].trim()}`);
+    if (/\b(?:fetch|importScripts|sendBeacon)\s*\(|\bnew\s+(?:XMLHttpRequest|WebSocket|EventSource|Worker|SharedWorker|Image|Audio)\b|\.(?:src|href|srcset|data)\s*=|insertAdjacentHTML|innerHTML|outerHTML|document\.write|\bopen\s*\(/.test(widget)) errors.push(`${SPOTIFY_WIDGET} makes a request of its own, or sets an address it does not take from the config`);
+    const srcs = [...widget.matchAll(/["'`]src["'`]\s*,\s*([^\]\n]*)\]/g)].map(m => m[1].trim());
+    if (srcs.join() !== 'EMBED_URL' || (widget.match(/["'`]src["'`]/g) || []).length !== 1) errors.push(`${SPOTIFY_WIDGET} sets one src, the config's EMBED_URL (found: ${srcs.join(', ') || 'none'})`);
+  }
+  const homeHasPlayer = [...documents].some(([file, text]) => homeBundle(file) && text.includes(EMBED_URL));
+  const WIDGET_TAG = new RegExp(`<script\\b[^>]*\\ssrc=["']/${quoteRe(SPOTIFY_WIDGET)}(?:\\?[^"'#]*)?["'][^>]*>`, 'i');
+  for (const [file, text] of documents) {
+    if (SHARE_PARAMETER.test(text)) errors.push(`A Spotify share link's own parameter (si or pt) is published in ${file}`);
+    if (file.endsWith('.html')) {
+      const html = decode(text);
+      if (SHARE_PARAMETER.test(html)) errors.push(`A Spotify share link's own parameter (si or pt) is published in ${file}`);
+      for (const [tag] of html.matchAll(/<iframe\b[^>]*>/gi)) if (SPOTIFY_HOST.test(tag)) errors.push(`A Spotify iframe in the built HTML of ${file}: the player is made only when the visitor asks for it`);
+      for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) if (SPOTIFY_HOST.test(tag)) errors.push(`A <link> to Spotify (a preconnect, preload or stylesheet) in ${file}`);
+      for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) if (SPOTIFY_HOST.test(tag)) errors.push(`A Spotify script in ${file}`);
+      if (/spotify\/config(?:\.mjs)?\b/.test(html)) errors.push(`${file} loads ${SPOTIFY_CONFIG} itself: only ${SPOTIFY_WIDGET} may import it`);
+      for (const [, attrs, inline] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+        if (/\ssrc=/i.test(attrs) || /\stype=["'](?:application\/(?:ld\+)?json|importmap)["']/i.test(attrs)) continue;
+        if (MAKES_IFRAME.test(code(inline))) errors.push(`An inline script in ${file} makes an iframe: only the Spotify player's code may`);
+      }
+      const player = WIDGET_TAG.test(html) || (homeShell(html) && homeHasPlayer);
+      if (!homeShell(html) && player !== /\sdata-spotify="(?:full|compact)"/.test(html)) errors.push(`${file}: a page loads /${SPOTIFY_WIDGET} exactly when it has a Spotify placeholder (data-spotify)`);
+      // A Content-Security-Policy: frames from Spotify only, where the player is; from Spotify never, elsewhere.
+      const cspTag = [...html.matchAll(/<meta\b[^>]*>/gi)].map(m => m[0]).find(tag => /\shttp-equiv=["']Content-Security-Policy["']/i.test(tag));
+      if (cspTag) {
+        const value = /\scontent=(?:"([^"]*)"|'([^']*)')/i.exec(cspTag);
+        const policy = decode(value?.[1] ?? value?.[2] ?? '', true);
+        const directives = new Map(policy.split(';').map(d => d.trim().split(/\s+/)).filter(([name]) => name).map(([name, ...values]) => [name.toLowerCase(), values]));
+        const frames = directives.get('frame-src') || directives.get('child-src') || directives.get('default-src') || ['*'];
+        if (player && !(frames.length && frames.every(playerFrames))) errors.push(`${file} has the Spotify player, so its Content-Security-Policy must allow frames from https://open.spotify.com and nothing else (frame-src ${frames.join(' ')})`);
+        if (!player && frames.some(opensToSpotify)) errors.push(`${file} has no Spotify player, so its Content-Security-Policy must not allow frames from Spotify (frame-src ${frames.join(' ')})`);
+      }
+      // What is left once the plain links (and the policy, checked above) are taken out names no Spotify address.
+      if (SPOTIFY_HOST.test(withoutPlainLinks(html.replace(cspTag || '\0', '')))) errors.push(`Spotify is named in ${file} other than in a plain link (<a href="https://open.spotify.com/...">, no query)`);
+    } else if (/\.m?js$/.test(file)) {
+      const bundle = homeBundle(file);
+      const writes = file === SPOTIFY_CONFIG || bundle;
+      // A comment in hand-written code may say where something came from; a bundle is read as it ships.
+      const source = bundle ? text : code(text);
+      // An href in data (a palette entry) is a link the visitor follows, not a request.
+      let rest = source.replace(/(\bhref["']?\s*:\s*)(["'`])([^"'`\s]*)\2/g, (whole, key, q, url) => (plainLink(url) ? `${key}${q}${q}` : whole));
+      if (writes) rest = rest.replace(SPOTIFY_LITERALS, '$1$1');
+      if (SPOTIFY_HOST.test(rest)) errors.push(writes ? `Spotify is named in ${file} other than by the player's two addresses (workspace/spotify/config.mjs)` : `Spotify is named in ${file}: only ${SPOTIFY_CONFIG} and the homepage's bundle may write the player's address`);
+      if ((writes || file === SPOTIFY_WIDGET) && SHARE_STRING.test(source)) errors.push(`${file} writes a Spotify share link's own parameter (si or pt)`);
+      if (bundle) {
+        for (const [key, url] of [['embedUrl', EMBED_URL], ['playlistUrl', PLAYLIST_URL]]) {
+          const every = (text.match(new RegExp(`(["'\`])${quoteRe(url)}\\1`, 'g')) || []).length;
+          const asContent = (text.match(new RegExp(`\\b${key}["']?\\s*:\\s*(["'\`])${quoteRe(url)}\\1`, 'g')) || []).length;
+          if (every !== asContent) errors.push(`${file} writes the Spotify player's address other than as the homepage content's ${key} (workspace/home/content.mjs), the one place its card reads it from`);
+        }
+      }
+      if (file !== SPOTIFY_WIDGET && configImport(source, file)) errors.push(`${file} imports ${SPOTIFY_CONFIG}: only ${SPOTIFY_WIDGET} may, so nothing else can reach the player's address`);
+      if (file !== SPOTIFY_WIDGET && !bundle && MAKES_IFRAME.test(source)) errors.push(`Code that makes an iframe outside the Spotify player: ${file}`);
+    } else if (file.endsWith('.xml')) {
+      // A feed carries its posts' HTML, escaped or in CDATA: read it as a feed reader shows it.
+      const xml = decode(text, true);
+      for (const [tag] of xml.matchAll(/<(?:iframe|script|img|link)\b[^>]*>/gi)) if (SPOTIFY_HOST.test(tag)) errors.push(`Spotify is loaded (an iframe, script, image or link) in ${file}`);
+      if (SPOTIFY_HOST.test(withoutPlainLinks(xml))) errors.push(`Spotify is named in ${file} other than in a plain link`);
+    } else if (SPOTIFY_HOST.test(text)) errors.push(`Spotify is named in ${file}`);
+  }
+  // Text files the checks above do not read (an SVG, a web manifest, a source map, captions, notes) name it nowhere.
+  for (const { file } of files) {
+    if (!/\.(?:svg|htm|xhtml|webmanifest|map|vtt|srt|csv|tsv|md|ics|ya?ml|rss|atom)$/i.test(file)) continue;
+    if (SPOTIFY_HOST.test(decode(await readFile(`${root}/${file}`, 'utf8'), true))) errors.push(`Spotify is named in ${file}`);
+  }
 }
 if (errors.length) { console.error([...new Set(errors)].join('\n')); process.exitCode = 1; }
 else console.log(`Verified ${files.length} production files: local links, anchors, asset/module paths, JS syntax, case sensitivity, metadata, and repository hygiene (${(files.reduce((n,x)=>n+x.bytes,0)/1024/1024).toFixed(1)} MiB).`);

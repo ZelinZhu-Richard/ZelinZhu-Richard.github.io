@@ -21,6 +21,7 @@ import { indexGroup, indexItem } from '../workspace/palette/index.mjs';
 import { COLOPHON_DESCRIPTION, colophonPage } from '../workspace/colophon/page.mjs';
 import { FEED_PATH, FEED_TITLE } from '../workspace/blog/feed.mjs';
 import { citeBlock } from '../workspace/cite/bibtex.mjs';
+import { spotifyCard, SPOTIFY_ASSETS } from '../workspace/spotify/card.mjs';
 
 export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, readout, shot, artifact, TRACE_SVG };
 
@@ -242,7 +243,9 @@ ${list.map((p, i) => projectChapter(dials[i], p)).join('\n')}
 ${related('More', `${link('/fun/', 'Fun')}${link('/research/', 'Research')}${link('/work/', 'All work')}`)}`;
 }
 
-// /fun/ (05): the three camera toys and Flash, a chapter each, under a readout of the four.
+// /fun/ (05): the three camera toys and Flash, a chapter each, under a readout of the four; then Favourite songs, my
+// playlist on Spotify (workspace/spotify: a card whose player loads only when it is asked for, and the plain link).
+// The readout keeps its four ways in; the page scale marks all five chapters.
 const FUN_TOYS = ['paper-piano', 'gym', 'domain-expansion'];
 function funPage() {
   const toys = FUN_TOYS.map(projectById);
@@ -252,7 +255,8 @@ function funPage() {
     ...toys.map((p, i) => projectEntry(dial(i + 1), p, p.tags.join(', '), p.year)),
     { id: 'flash', dial: dial(toys.length + 1), name: flash.title, value: 'A card designer', note: 'Needs no camera' },
   ];
-  return `${pageScale(entries.map(e => ({ id: e.id, n: e.dial, name: e.name })))}
+  const songs = { id: 'songs', dial: dial(entries.length + 1), name: 'Favourite songs' };
+  return `${pageScale([...entries, songs].map(e => ({ id: e.id, n: e.dial, name: e.name })))}
 ${opening({
     id: 'fun-title',
     eyebrow: place('fun'),
@@ -264,6 +268,7 @@ ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'fun') })}
 ${toys.map((p, i) => projectChapter(dial(i + 1), p)).join('\n')}
 ${instrumentChapter(dial(toys.length + 1), 'flash', escape(flash.title), `<p class="project-desc" data-reveal="lines">${escape(flash.hint)}</p>
 <p class="chapter-more" data-reveal="rise">${link(flash.href, 'Open Flash')}</p>`, { lead: 'A card designer that needs no camera.' })}
+${instrumentChapter(songs.dial, songs.id, escape(songs.name), spotifyCard({ id: songs.id }), { lead: 'A playlist I keep coming back to.' })}
 ${related('More', `${link('/flash/','Flash')}${link('/art/', 'Art')}${link('/projects/', 'Projects')}${link('/work/', 'All work')}`)}`;
 }
 
@@ -567,7 +572,7 @@ export function pages() {
     ['choices/index.html',frame('/choices/','Choices','A personal map of possible next steps.',choicesPage,{ stylesheet: '/choices/style.css', script: '/choices/tree.js', bodyClass: 'choices-page', robots: 'noindex, nofollow', referrer: 'no-referrer' })],
     ['work/index.html',frame('/work/','Work',`${WORK_COUNTS.total} projects by Richard Zhu: a quant research system, an accent-bias benchmark for speech recognition, a stock analysis app, and ${WORK_COUNTS.site.toLowerCase()} things that live on this site.`,workPage(),{ stylesheet: '/work/style.css', ...instrument('page') })],
     ['projects/index.html',frame('/projects/','Projects','Projects by Richard Zhu: Nexus Tensor Alpha, a quant research system; EqualVoice, an accent-bias benchmark for speech recognition; and Apex Analysis, an open-source stock analysis app.',projectsPage(),{ ...instrument('projects') })],
-    ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',funPage(),{ ...instrument('fun') })],
+    ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',funPage(),{ ...SPOTIFY_ASSETS, ...instrument('fun') })],
     ['about/index.html',frame('/about/','About','About Richard Zhu, a high school senior working on computer science, economics and machine learning research.',aboutPage(),{ stylesheet: ['/portrait/portrait.css', BUBBLES.stylesheet], script: ['/portrait/about.js', BUBBLES.script], head: jsonLd(PERSON), ...instrument('about') })],
     ['research/index.html',frame('/research/','Research','Richard Zhu’s machine learning research at UNC PRIMES, his NeurIPS 2026 Agenthon workshop poster, and related projects.',researchPage(),{ ...instrument('research') })],
     ['404.html',frame('/404.html','Page not found','This page could not be found.',lostPage(),{ script: '/palette/notfound.js', ...instrument('page') })],

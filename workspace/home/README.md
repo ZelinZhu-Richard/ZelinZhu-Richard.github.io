@@ -33,5 +33,6 @@ Do not edit `release/` by hand. It holds `index.html`, `contacts/index.html`, th
 | `modules/site-content.js` | Turns `homeContent()` into the build template `#build/site-content.mjs`. |
 | `app/` | `app.vue`, the two pages, components, the window-contract plugin and `assets/css/home.css`. |
 | `engine/` | The scene facade (`index.js`), its heavy half (`stage.js`) and `core/rng.js`. |
+| `app/music/` | The ambient music: `score.js` (the piece as data, pure) and `ambient.js` (WebAudio). Loaded on the first press of Sound. CONTRACTS.md section 5. |
 | `contract.mjs`, `CONTRACTS.md` | The names shared by the app, the engine and the rest of the site, and what they mean. |
 | `stamp.mjs`, `scripts/`, `build.mjs` | The release: stamp, generate, check and copy. |

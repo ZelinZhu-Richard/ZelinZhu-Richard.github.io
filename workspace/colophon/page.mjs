@@ -47,7 +47,7 @@ export const SWATCHES = [
 const CREDITS = [
   {
     name: 'The homepage',
-    text: 'The homepage and the Contact page are my own Nuxt and Vue project: a Three.js scene that moves as you scroll, with GSAP driving the scroll. The scene, the models, the choreography and the sounds are mine. Scripts generate the models; the room is built and baked in Blender from code. The sounds are synthesized in your browser, so there are no audio files. Nuxt, Vue and Three.js are open-source libraries bundled into it. So is GSAP, which is free to use under its own license but is not open source.',
+    text: 'The homepage and the Contact page are my own Nuxt and Vue project: a Three.js scene that moves as you scroll, with GSAP driving the scroll. The scene, the models, the choreography, the sounds and the ambient music are mine. Scripts generate the models; the room is built and baked in Blender from code. The sounds and the music are synthesized in your browser, so there are no audio files. Nuxt, Vue and Three.js are open-source libraries bundled into it. So is GSAP, which is free to use under its own license but is not open source.',
     links: [['/colophon/licenses.txt', 'Library licenses'], [`${REPO}/blob/main/THIRD_PARTY.md`, 'Provenance notes']],
   },
   {
@@ -68,12 +68,16 @@ const CREDITS = [
     name: 'Sync',
     text: 'Daily is connected to a Supabase project. The page reads a public copy of my game from it, and a vendored copy of supabase-js handles my sign-in.',
   },
+  {
+    name: 'The playlist',
+    text: 'The Favourite songs player on Fun, and the one behind the homepage’s Music chip, is Spotify’s own embedded player. It loads from Spotify only when you press Load player. No Spotify code is in the repository: the site makes the frame, and what is inside it is Spotify’s.',
+  },
 ];
 
 const LIMITS = [
-  ['Analytics', 'No analytics and no tracking scripts. GitHub Pages, which serves the site, logs IP addresses for security.'],
-  ['Cookies', 'The site sets no cookies. Some pages keep settings or progress in your browser’s local storage.'],
-  ['JavaScript', 'The pages you read are static HTML and work without JavaScript, the homepage and Contact included. The 3D scene and its sound need it, and so do the camera toys, Flash and Daily.'],
+  ['Analytics', 'No analytics and no tracking scripts. GitHub Pages, which serves the site, logs IP addresses for security. Spotify’s player, once you load it, is Spotify’s page, under Spotify’s privacy policy.'],
+  ['Cookies', 'The site sets no cookies. Some pages keep settings or progress in your browser’s local storage. Spotify’s player, once you load it, may set its own.'],
+  ['JavaScript', 'The pages you read are static HTML and work without JavaScript, the homepage and Contact included. The 3D scene and its sound and music need it, and so do the camera toys, Flash, Daily and the Spotify player; without it, a plain link opens the playlist on Spotify.'],
 ];
 
 // Same marks as the rest of the site: ↗ leaves it and opens a new tab (also said in words), → stays.
@@ -148,7 +152,7 @@ ${FIGURES.map(figure).join('\n')}
 </dl>`, 'Counted from the built files on every build.')}
 ${section('build', `<p data-reveal="rise">A build script renders the pages from a few data files and copies each feature from its own folder. The homepage and Contact page are the exception: I build them with Nuxt on my own machine and commit the output, and the site build checks that it still matches its sources before copying it. Then a checker walks the output and fails the build on a broken link, a missing anchor, a JavaScript syntax error or anything that looks like a leaked key.</p>
 <p data-reveal="rise">The large picture beside the title on most pages with the night look, and the view from the window in their footers, are objects from the homepage’s room, rendered in Blender ahead of time by scripts in the repository and committed as images. Their models, materials and lighting are made in code; nothing in them is downloaded.</p>
-<p data-reveal="rise">A push to main runs the tests, builds the site and deploys it. Nothing is fetched at build time. Of my pages in <a href="#everything">the list below</a>, only Daily calls an outside server: it asks Supabase for my game.</p>
+<p data-reveal="rise">A push to main runs the tests, builds the site and deploys it. Nothing is fetched at build time. Of my pages in <a href="#everything">the list below</a>, only Daily calls an outside server by itself: it asks Supabase for my game. The Spotify player on Fun and on the homepage loads from Spotify only when you press Load player.</p>
 <p class="chapter-more" data-reveal="rise">${textLink([REPO, 'Source on GitHub'])}</p>`, 'Every page ships as plain HTML, CSS and JavaScript.')}
 ${section('type', `<dl class="colophon-rows" data-reveal="items">
 ${FACES.map(faceRow).join('\n')}

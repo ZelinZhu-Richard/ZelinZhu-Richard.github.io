@@ -7,7 +7,7 @@ import { listFiles } from '../stamp.mjs';
 
 const HOME = fileURLToPath(new URL('..', import.meta.url));
 /** Modules plain node must load without workspace/home/node_modules. */
-const ZERO_DEP = ['content.mjs', 'contract.mjs', 'stamp.mjs', 'build.mjs', 'engine/core/rng.js', 'app/utils/text.js'];
+const ZERO_DEP = ['content.mjs', 'contract.mjs', 'stamp.mjs', 'build.mjs', 'engine/core/rng.js', 'app/utils/text.js', 'app/music/score.js', 'app/music/ambient.js'];
 
 /** Source text without comments (keeps "https://" inside strings). */
 function code(text, file) {

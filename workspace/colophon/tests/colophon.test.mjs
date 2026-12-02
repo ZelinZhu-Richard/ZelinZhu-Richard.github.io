@@ -352,7 +352,7 @@ test('the facts in the copy still hold in the repo', async () => {
   const verify = await read('tools/verify.mjs');
   for (const message of ['Missing local target', 'Missing anchor', 'JavaScript syntax error', 'Possible secret material']) assert.ok(verify.includes(message), message);
   assert.match(await read('tools/build.mjs'), /tools\/verify\.mjs[\s\S]*process\.exit\(/, 'the build stops when the checker fails');
-  // "Only Daily calls an outside server: it asks Supabase for my game." If sync is ever switched off,
+  // "Only Daily calls an outside server by itself: it asks Supabase for my game." If sync is ever switched off,
   // the Build and Sync copy must change.
   assert.ok(cloudEnabled(CLOUD), 'Daily has a Supabase project configured');
   const cloud = await read('workspace/daily/app/cloud.js');
@@ -372,6 +372,18 @@ test('the facts in the copy still hold in the repo', async () => {
   assert.ok(existsSync(repo('workspace/home/release/stamp.json')), 'the built homepage is committed with its stamp');
   for (const file of ['build_room.py', 'export_room.py', 'make_textures.py']) assert.ok(existsSync(repo(`workspace/home/assets-src/room/${file}`)), file);
   assert.match(await read('workspace/home/engine/audio/player.js'), /WebAudio only, no audio files/);
+  // "The sounds and the music are synthesized in your browser": the ambient music is played live from its score.
+  assert.match(await read('workspace/home/app/music/ambient.js'), /^\/\/ The ambient music, played live from score\.js with WebAudio\. No audio files\./);
+  // "It loads from Spotify only when you press Load player. No Spotify code is in the repository": Fun's widget makes
+  // the iframe inside its button's click, the homepage's card only in the v-else of "Load player", and the widget's one
+  // import is the config.
+  const widget = await read('workspace/spotify/widget.js');
+  assert.ok(widget.indexOf("load.addEventListener('click'") > 0 && widget.indexOf("load.addEventListener('click'") < widget.indexOf("doc.createElement('iframe')"), 'Fun: the iframe is made on the press');
+  assert.deepEqual([...widget.matchAll(/^import .* from '([^']+)';$/gm)].map(m => m[1]), ['./config.mjs']);
+  const chip = await read('workspace/home/app/components/MusicChip.vue');
+  assert.ok(chip.indexOf('<template v-if="!spotifyCard.loaded">') > 0 && chip.indexOf('<template v-if="!spotifyCard.loaded">') < chip.indexOf('<template v-else>') && chip.indexOf('<template v-else>') < chip.indexOf('<iframe'), 'the homepage: the iframe is made on the press');
+  assert.match(await read('THIRD_PARTY.md'), /## Spotify\n[\s\S]*No Spotify code is in this repository/);
+  for (const text of [page.match(/<dt>The playlist<\/dt>[\s\S]*?<\/dd>/)?.[0] || '', page.match(/<dt>Cookies<\/dt>[\s\S]*?<\/dd>/)?.[0] || '']) assert.match(text, /Spotify/, 'the Borrowed and Cookies rows name the player');
   const { files } = JSON.parse(await read('workspace/home/release/stamp.json'));
   assert.ok(files.length > 0);
   for (const { file } of files) {

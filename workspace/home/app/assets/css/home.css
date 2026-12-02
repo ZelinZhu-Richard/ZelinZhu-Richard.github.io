@@ -71,6 +71,11 @@ button { font: inherit; color: inherit; }
 .menu-toggle,
 .sound-toggle,
 .static-switch,
+.music-chip,
+.music-card-title,
+.music-load,
+.music-tracks,
+.music-card-link,
 .preloader-label,
 .contact-title,
 .contact-links,
@@ -220,7 +225,8 @@ html[data-home-webgl="lost"] .scene-canvas { display: none; }
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.6rem 0;
+  min-height: 2.75rem;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--muted);
@@ -239,9 +245,12 @@ html:not([data-home-js]) .sound-toggle { display: none; }
 
 /* The menu's panel opens over the static-page link below it. */
 .menu { position: relative; z-index: 1; }
+/* 44px tall by its line (older Safari ignores display: flex on a summary). */
 .menu-toggle {
   display: block;
-  padding: 0.6rem 0;
+  min-height: 2.75rem;
+  padding: 0;
+  line-height: 2.75rem;
   list-style: none;
   color: var(--muted);
   text-shadow: var(--halo);
@@ -304,7 +313,8 @@ html:not([data-home-js]) .sound-toggle { display: none; }
   text-shadow: var(--halo);
   white-space: nowrap;
 }
-.static-switch::before {
+.static-switch::before,
+.music-chip::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -316,6 +326,134 @@ html:not([data-home-js]) .sound-toggle { display: none; }
   mask-composite: intersect;
 }
 .static-switch:hover { color: var(--ink); }
+
+/* "Music" (MusicChip.vue): the static-page link's twin, on the same quiet line under the
+   header but on the left, under the name. That line is clear on every page and at every
+   width: portrait frames start below it (--switch-clear), landscape frames centre their
+   text well under it, and at 390px the two labels leave about 70px between them. The
+   bottom corners stay with the scroll cue, the low text, the stone panel, the loading
+   count and the lowest stone. Without JavaScript it is a plain link to the playlist; with
+   it, a button that shows and hides the card below. Same voice, same feathered backplate,
+   44px tall. In the accent while the card shows or its player is loaded. */
+.music-chip {
+  position: absolute;
+  top: 100%;
+  left: var(--gx);
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--switch-h);
+  margin: 0 0 0 calc(-1 * var(--switch-pad));
+  padding: 0 var(--switch-pad);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: none;
+  text-shadow: var(--halo);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.music-chip:hover { color: var(--ink); }
+.music-chip[aria-expanded="true"],
+.music-chip.is-playing { color: var(--aurora); }
+
+/* The card: under the chip on wide screens (about 320px, never reaching the right-hand
+   Sound and Menu), across the bottom on phones. Not modal. Its body scrolls inside it when
+   the window is short, so it never climbs into the header, and the close button, outside
+   that scroller, never scrolls away. Below the menu's panel. Hidden (the chip, Escape, a
+   stone's panel), a loaded player plays on. Focus lands on the card itself after "Load
+   player": its outline is the hairline in the accent. */
+.music-card {
+  position: absolute;
+  top: calc(100% + var(--switch-h));
+  left: calc(var(--gx) - var(--switch-pad));
+  display: flex;
+  flex-direction: column;
+  width: 20rem;
+  max-width: calc(100vw - 2 * var(--gx) + 2 * var(--switch-pad));
+  max-height: calc(100vh - var(--header-h) - var(--switch-h) - 1rem);
+  max-height: calc(100svh - var(--header-h) - var(--switch-h) - 1rem);
+  background: rgb(16 15 21 / 0.96);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 44px rgb(var(--shade) / 0.55);
+}
+.music-card:focus { outline: none; }
+.music-card:focus-visible { outline: 1px solid var(--aurora); outline-offset: -1px; }
+.music-card-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.15rem 0.4rem;
+}
+.music-card-title { padding: 0.35rem 2.75rem 0.25rem 0; color: var(--muted); }
+.music-card-note {
+  margin-top: 0.5rem;
+  font: 400 0.9375rem/1.45 var(--serif);
+  color: var(--muted);
+}
+.music-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 2.75rem;
+  margin-top: 0.4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.music-load .cue-rule { width: 2.875rem; transition: width 0.3s ease; }
+.music-load:hover, .music-load:focus-visible { color: var(--aurora); }
+.music-load:hover .cue-rule, .music-load:focus-visible .cue-rule { width: 4rem; }
+.music-frame {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  border: 0;
+  border-radius: 12px;
+  /* Light, not this page's dark: if Spotify's page declares no colour scheme (light), the
+     two match and the frame stays transparent at its rounded corners; a mismatch would
+     paint the corners with the frame's own canvas colour. ("normal" would resolve to the
+     page's dark, from its color-scheme meta.) */
+  color-scheme: light;
+  background: transparent;
+}
+.music-tracks {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.music-tracks:hover, .music-tracks[aria-pressed="true"] { color: var(--ink); }
+.music-card-link {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 2.75rem;
+  color: var(--muted);
+  text-decoration-color: var(--faint);
+}
+.music-card-link:hover { color: var(--aurora); }
+.music-card-close {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: rgb(16 15 21 / 0.96);
+  color: var(--muted);
+  font: 400 1.35rem/1 var(--mono);
+  cursor: pointer;
+}
+.music-card-close:hover { color: var(--ink); }
+.music-chip:focus-visible,
+.music-card :focus-visible { outline-color: var(--aurora); }
 
 /* ---------------------------------------------------------------- story --- */
 
@@ -674,6 +812,26 @@ html:not([data-home-js]) .sound-toggle { display: none; }
 
 @media (max-width: 40rem) {
   :root { --header-h: 3.25rem; }
+  /* Phones: the music card across the bottom, full width less a margin, never up into the
+     header's line or the chip's. */
+  .music-card {
+    position: fixed;
+    top: auto;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - var(--header-h) - var(--switch-h) - 1.5rem);
+    max-height: calc(100svh - var(--header-h) - var(--switch-h) - 1.5rem);
+  }
+  /* While it shows, the page makes room for it (MusicChip.vue measures it into
+     --music-card-room): the end of a plain page can be scrolled clear of it, and a focused
+     link is scrolled into view above it. The staged story's frames are fixed; there the
+     card can be hidden, and a stone's panel hides it. */
+  html { scroll-padding-bottom: var(--music-card-room, 0px); }
+  .page-contact,
+  .story:not(.is-staged) { padding-bottom: var(--music-card-room, 0px); }
   .masthead-tools { gap: 1.1rem; }
   .masthead-name { font-size: 1.125rem; }
   .stones.is-list .stones-list { grid-template-columns: minmax(0, 1fr); }
@@ -692,9 +850,25 @@ html:not([data-home-js]) .sound-toggle { display: none; }
   .story.is-staged .stones.is-list .stone-subtitle { display: none; }
   .story.is-staged .stone-panel { bottom: 1rem; padding: 1rem 1.2rem; }
   .story.is-staged .stone-panel-title { font-size: 2rem; }
+  /* The card's body scrolls here: only the compact player, so the track list never fills
+     the scroller and takes over its wheel and swipes. */
+  .music-tracks { display: none; }
+  .music-frame { height: 152px; }
+}
+
+/* A narrow window or a large default font: the two labels on the line under the header
+   need about 16.5rem plus the two gutters, so below 20rem (320px at the default 16px, 400px
+   at 125%) the static-page link wraps onto a second line rather than run into the chip. */
+@media (max-width: 20rem) {
+  .static-switch {
+    max-width: calc(100% - 2 * var(--gx) - 5.5rem);
+    white-space: normal;
+    text-align: right;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .music-load .cue-rule { transition: none; }
   .hero-cue .cue-rule,
   .sound-toggle[aria-pressed="true"] .sound-bars span { animation: none; }
   .sky-still,

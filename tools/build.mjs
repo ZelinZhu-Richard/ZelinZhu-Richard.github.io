@@ -9,6 +9,7 @@ import { buildGym } from '../workspace/gym/build.mjs';
 import { buildDomainExpansion } from '../workspace/domainexp/build.mjs';
 import { buildSkills } from '../workspace/skills/build.mjs';
 import { buildVideo } from '../workspace/video/build.mjs';
+import { buildSpotify } from '../workspace/spotify/build.mjs';
 import { buildRepolarisdm } from '../workspace/repolarisdm/build.mjs';
 import { buildBlog } from '../workspace/blog/build.mjs';
 import { POSTS } from '../workspace/blog/posts.mjs';
@@ -53,6 +54,8 @@ await buildPaperPiano('dist');
 await buildGym('dist');
 await buildDomainExpansion('dist');
 await buildVideo('dist');
+// The Spotify player's script, config and card style (/spotify/), which the Fun page's Favourite songs chapter loads.
+await buildSpotify('dist');
 await buildPortrait('dist');
 await buildTagBubbles('dist');
 await buildSkills('dist');

@@ -4,6 +4,8 @@
 // so the app bundle never imports PARTS or LINKS from outside workspace/home.
 import { PARTS } from '../stones/parts.mjs';
 import { LINKS } from '../../site/content.mjs';
+// Richard's playlist: the site names it in this one file (workspace/spotify/README.md).
+import { EMBED_URL, PLAYLIST_ID, PLAYLIST_URL } from '../spotify/config.mjs';
 
 /**
  * Chapter text format (no HTML, no class names):
@@ -49,14 +51,18 @@ const CONTACT_LINKS = [
  * @typedef {{
  *   skip: string, scroll: string, menu: string, sound: string, open: string, close: string,
  *   contact: string, sections: string, siteMenu: string, loading: string, opening: string,
- *   staticPage: string,
+ *   staticPage: string, soundHint: string, music: string, musicHint: string, musicLinkHint: string,
+ *   musicTitle: string, playerNote: string, loadPlayer: string, showTracks: string,
+ *   openPlaylist: string, playerTitle: string, soundOffNotice: string, playerClosedNotice: string,
  * }} UiWords
+ * @typedef {{ playlistId: string, embedUrl: string, playlistUrl: string }} SpotifyPlaylist
  * @typedef {{
  *   meta: { home: PageMeta, contact: PageMeta },
  *   hero: { name: string, line: string },
  *   chapters: Chapter[],
  *   stones: Stone[],
  *   contact: { lines: string[], links: ContactLink[] },
+ *   spotify: SpotifyPlaylist,
  *   ui: UiWords,
  * }} HomeContent
  */
@@ -76,6 +82,24 @@ const UI = {
   opening: 'Opening',
   // The link to the painted one-column page at STATIC_PAGE_PATH (contract.mjs).
   staticPage: 'Switch to static page',
+  // The Sound toggle's description (SoundToggle.vue): what "on" plays.
+  soundHint: 'Ambient music and hover notes',
+  // The music chip and its card (MusicChip.vue). The two hints follow "Music: " in the
+  // chip's accessible name, as a button (JavaScript) and as the plain link (without it).
+  // playerNote is the Fun card's note (workspace/spotify/card.mjs, SPOTIFY_NOTE; the tests
+  // hold the two equal). playerTitle is the Spotify iframe's title.
+  music: 'Music',
+  musicHint: 'Richard\'s playlist on Spotify',
+  musicLinkHint: 'open playlist in Spotify',
+  musicTitle: 'Favourite songs',
+  playerNote: 'The player is Spotify’s own. It loads from Spotify, under Spotify’s privacy policy, only when you ask for it.',
+  loadPlayer: 'Load player',
+  showTracks: 'Show tracks',
+  openPlaylist: 'Open playlist in Spotify',
+  playerTitle: 'Spotify playlist: Richard\'s favourite songs',
+  // Read out (politely) when one sound source stops the other.
+  soundOffNotice: 'Sound off',
+  playerClosedNotice: 'Spotify player closed',
 };
 
 /**
@@ -103,6 +127,7 @@ export function homeContent() {
         .filter(([id]) => typeof LINKS[id] === 'string' && LINKS[id])
         .map(([id, label, href]) => ({ id, label, href: href(LINKS[id]) })),
     },
+    spotify: { playlistId: PLAYLIST_ID, embedUrl: EMBED_URL, playlistUrl: PLAYLIST_URL },
     ui: { ...UI },
   };
 }

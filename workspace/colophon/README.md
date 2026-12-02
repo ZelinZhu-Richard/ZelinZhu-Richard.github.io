@@ -25,7 +25,8 @@ This page makes statements of fact about the site. Keep each one tied to somethi
 | --- | --- |
 | The site build has no npm dependencies (the zero) | `package.json` |
 | The homepage is a Nuxt app built ahead of time and committed, on Nuxt, Vue, Three.js and GSAP | `workspace/home/package.json`, `workspace/home/release/stamp.json` |
-| The room is built and baked in Blender from code; the sounds are synthesized, with no audio files | `workspace/home/assets-src/room/`, `workspace/home/engine/audio/player.js`, the files in the release stamp |
+| The room is built and baked in Blender from code; the sounds and the ambient music are synthesized, with no audio files | `workspace/home/assets-src/room/`, `workspace/home/engine/audio/player.js`, `workspace/home/app/music/ambient.js`, the files in the release stamp |
+| The Spotify player loads only when Load player is pressed, and no Spotify code is in the repository | `workspace/spotify/widget.js` (the iframe is made in the button's click), `workspace/home/app/components/MusicChip.vue` (the iframe is the `v-else` of "Load player"), the Spotify section of `THIRD_PARTY.md` |
 | No analytics on the homepage | the files in `workspace/home/release/` |
 | The license file names each library at the version the homepage pins, with its full license text | `workspace/home/package.json`, and `workspace/home/node_modules` where it is installed |
 | The swatch values | the `html[data-look="instrument"]` block of `public/portfolio.css` (and the framed page wears that look) |
@@ -42,8 +43,8 @@ This page makes statements of fact about the site. Keep each one tied to somethi
 These are not tested. Check them by hand when the site changes:
 
 - "MiB, mostly MediaPipe and OpenCV for the camera toys". On 2026-11-23 the three camera toys' `vendor/` folders were about 89 of 135 MiB.
-- "Of my pages in the list below, only Daily calls an outside server." Search a new feature for `fetch(` and for outside addresses in `src` and `href` before it is added to the index.
-- "The site sets no cookies." No shipped file used the cookie API on 2026-11-23.
+- "Of my pages in the list below, only Daily calls an outside server by itself." Search a new feature for `fetch(` and for outside addresses in `src` and `href` before it is added to the index. The Spotify player is the one other host, reached only on a press: the tests check that its iframe is made only in the press (`tests/spotify.test.mjs`, `workspace/home/tests/music-chip.test.mjs`), and `tools/verify.mjs` checks that nothing else can reach Spotify (only the widget imports the config, the widget makes no request of its own, the homepage's bundle writes the address only as its content).
+- "The site sets no cookies." No shipped file used the cookie API on 2026-11-23. Spotify's player, once loaded, is Spotify's page and may set its own; the Analytics and Cookies rows say so.
 - The Borrowed section follows `THIRD_PARTY.md` and `workspace/ascii-sharks/NOTICE.txt`. Update both together.
 
 The page never names an unlisted page, and the figures leave the unlisted folders out: they count what a visitor can open.

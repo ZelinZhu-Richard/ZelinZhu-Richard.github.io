@@ -7,12 +7,13 @@
 // - With a scene, a click or Enter opens a small panel and travels: scene.release(id),
 //   then location.assign(href). A tap on a touch screen opens the panel first (a second
 //   tap, or Open, travels). Esc closes the panel and cancels the trip. Without a scene the
-//   links are ordinary links.
+//   links are ordinary links. Opening the panel hides the music card (MusicChip.vue).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import content from '#build/site-content.mjs';
 import { HOME_WEBGL } from '~~/contract.mjs';
 import { focusStone, onSceneStoneClick, pickStone, releaseStone, sceneHot, sceneRef, sceneState, stonesScreen } from '~/composables/useScene.js';
 import { playHover } from '~/composables/useSound.js';
+import { spotifyCard } from '~/composables/useSpotify.js';
 import { storyState } from '~/composables/useStoryMotion.js';
 import { normaliseScreen, placeLabels, stoneItems } from '~/utils/stones.js';
 
@@ -25,6 +26,8 @@ const props = defineProps({
 const PANEL_HOLD_MS = 420;
 /** The trip goes ahead even if release() never resolves (ms). */
 const RELEASE_TIMEOUT_MS = 4000;
+/** Fixed controls the labels keep clear of. */
+const AVOID = '.static-switch, .music-chip, .music-card';
 
 const { ui } = content;
 const stones = stoneItems(content.stones);
@@ -96,8 +99,9 @@ function layout() {
   if (!sizes) measure();
   const rect = host.getBoundingClientRect();
   const top = document.querySelector('.masthead')?.getBoundingClientRect().bottom || 0;
-  // Labels keep clear of the fixed "Switch to static page" link under the header.
-  const avoid = [...document.querySelectorAll('.static-switch')].map(el => {
+  // Labels keep clear of the fixed controls under the header: the "Switch to static page"
+  // link, the music chip and, while it is open, the music card (MusicChip.vue).
+  const avoid = [...document.querySelectorAll(AVOID)].map(el => {
     const r = el.getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height };
   });
@@ -153,6 +157,11 @@ const onResize = () => {
   sizes = null;
   requestLayout();
 };
+// The music card opens, closes and changes height: place the labels again once it has.
+watch(() => [spotifyCard.open, spotifyCard.loaded, spotifyCard.tracks], async () => {
+  await nextTick();
+  if (placed.value && inView.value) requestLayout();
+});
 
 // ---- hover, focus, sound ----------------------------------------------------------------
 
@@ -198,6 +207,8 @@ async function travel(stone) {
 async function openPanel(stone, moveFocus) {
   if (panel.value?.id !== stone.id) cancelTravel();
   panel.value = stone;
+  // The music card steps aside (a loaded player plays on), so it never covers the panel.
+  spotifyCard.open = false;
   if (!moveFocus) return;
   await nextTick();
   openLink.value?.focus({ preventScroll: true });

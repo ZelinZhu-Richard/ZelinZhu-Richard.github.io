@@ -674,7 +674,8 @@ const REBUILT = {
   'about/index.html': { hero: 'about', readout: 4, chapters: ['me', 'experience', 'tools', 'more'], section: '01' },
   'projects/index.html': { hero: 'projects', readout: 3, chapters: ['nexus-tensor-alpha', 'equalvoice', 'apex-analysis'], section: '02' },
   'art/index.html': { hero: 'art', readout: 0, chapters: ['neon-rain', 'portrait'], section: '04' },
-  'fun/index.html': { hero: 'fun', readout: 4, chapters: ['paper-piano', 'gym', 'domain-expansion', 'flash'], section: '05' },
+  // Fun's readout keeps its four ways in; Favourite songs (workspace/spotify) is its fifth chapter.
+  'fun/index.html': { hero: 'fun', readout: 4, chapters: ['paper-piano', 'gym', 'domain-expansion', 'flash', 'songs'], section: '05' },
   'video/index.html': { hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },
   // workspace/work/page.mjs's body: its index of all the projects is its own (nav.work-index), not a readout.
   'work/index.html': { hero: 'work', readout: 0, chapters: ['quant', 'on-this-site'], section: '' },
@@ -792,8 +793,9 @@ test('without JavaScript every rebuilt page is all there: nothing hidden by mark
   }
   for (const file of Object.keys(REBUILT)) {
     // Copy buttons ship hidden (they need the clipboard); 404's line about the address asked for is filled in by
-    // workspace/palette/notfound.js, so it ships hidden too. Nothing else is hidden by the markup.
-    const shown = bodyOf(all.get(file)).replace(/<button type="button" class="copy-button"[^>]*>/g, '').replace('<p class="lost" data-lost hidden>', '').replace('<span data-lost-guess hidden>', '');
+    // workspace/palette/notfound.js, so it ships hidden too; so does Fun's "Load player", which workspace/spotify/widget.js
+    // shows (without it the plain link to the playlist is the way in). Nothing else is hidden by the markup.
+    const shown = bodyOf(all.get(file)).replace(/<button type="button" class="copy-button"[^>]*>/g, '').replace(/<button type="button" class="spotify-load" data-spotify-load [^>]*>/g, '').replace('<p class="lost" data-lost hidden>', '').replace('<span data-lost-guess hidden>', '');
     assert.doesNotMatch(shown, /<[^>]*\shidden(?:[\s>=])|<[^>]*style="[^"]*(?:opacity|visibility|display:\s*none)/, `${file}: nothing hidden by markup`);
   }
   const has = (file, hrefs) => { for (const href of hrefs) assert.ok(all.get(file).includes(`href="${href}"`), `${file} links ${href}`); };
