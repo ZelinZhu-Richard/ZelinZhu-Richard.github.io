@@ -36,7 +36,7 @@ writes it from `posts.mjs`, so there is nothing to edit by hand. The index and e
 | File | What it is |
 | --- | --- |
 | `posts.mjs` | The posts. Ships empty, so `/blog/` says the first posts are on the way. |
-| `page.mjs` | Renders the index and post bodies; `site/pages.mjs` wraps them in the site frame. |
+| `page.mjs` | Renders the index and post bodies on the instrument look's markup (`site/instrument.mjs`): the index is an opening beside `/scenes/blog-hero.webp` and one chapter, 06.1 Posts, with one dense row per post; a post is a smaller opening and the body at the reading measure. `site/pages.mjs` wraps them in the site frame. |
 | `feed.mjs` | Builds the RSS feed as a string. No clock: the same posts give the same bytes. |
-| `style.css` | Blog styles. |
+| `style.css` | Blog styles; the instrument look's are scoped under `html[data-look="instrument"]`. |
 | `build.mjs` | Copies `style.css` and writes `feed.xml` to `dist/blog/`. |

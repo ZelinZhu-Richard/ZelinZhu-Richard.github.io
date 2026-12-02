@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -21,11 +22,14 @@ export function next(index) {
   return `<nav class="stone-next" aria-label="Next part"><a class="next" href="${n.href}"><small>Next stone · ${num(PARTS.indexOf(n))} / ${num(PARTS.length - 1)}</small> <strong>${escape(n.title)} →</strong> <em>${escape(n.subtitle)}</em></a><a class="prev" href="${p.href}">← ${escape(p.title)}</a></nav>`;
 }
 
+// The arrival check (arrive.js) runs before the first paint, so it is written into the head inline, without its
+// comments: a dozen lines are not worth a request that blocks the page.
+export const ARRIVE = readFileSync(join(source, 'arrive.js'), 'utf8').split('\n').filter(line => line.trim() && !line.trim().startsWith('//')).join('\n');
 let version = '';
 export function withStones(html, { index, noNext }) {
   if (html.includes('/stones/stones.css')) return html;
   const stamp = version ? `?v=${version}` : '';
-  const head = `<link rel="stylesheet" href="/stones/stones.css${stamp}">\n<script src="/stones/arrive.js${stamp}"></script>\n`;
+  const head = `<link rel="stylesheet" href="/stones/stones.css${stamp}">\n<script>${ARRIVE}</script>\n`;
   let out = html.replace(/<\/head\s*>/i, head + '</head>');
   if (!noNext && index >= 0) out = out.replace(/(<\/main>)/i, `${next(index)}\n$1`);
   return out;
@@ -52,11 +56,9 @@ export async function buildStones(output) {
   const target = join(output, 'stones');
   await mkdir(target, { recursive: true });
   const css = await readFile(join(source, 'stones.css'));
-  const arrive = await readFile(join(source, 'arrive.js'));
   await writeFile(join(target, 'stones.css'), css);
-  await writeFile(join(target, 'arrive.js'), arrive);
-  // Version stamps so a browser never runs a cached older build of the arrival script or the styles.
-  version = createHash('sha256').update(css).update(arrive).digest('hex').slice(0, 10);
+  // A version stamp so a browser never uses a cached older build of the styles.
+  version = createHash('sha256').update(css).digest('hex').slice(0, 10);
   // The homepage and Contact page are workspace/home's release: the build leaves them as they are. Their stones
   // travel to the section pages below, whose arrive.js plays the fade (it reads the referrer).
   for (const file of await htmlFiles(output)) {

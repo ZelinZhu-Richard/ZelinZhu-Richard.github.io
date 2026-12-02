@@ -57,19 +57,22 @@ test('every shipped raster has provenance; no external reference photos ship',as
  for(let n=0;n<5;n++){assert.equal(manifest['richard-'+n].width,434);assert.equal(manifest['richard-'+n].height,724);}
 });
 test('shark opt-out prevents engine creation on Duke, normal pages retain startup and restoration',async()=>{
- const source=(await readFile(join(repo,'workspace/ascii-sharks/background.js'),'utf8')).replace(/^import.*\n/,'');
+ // background.js loads the engine on demand (import()); the stand-in hands it over at once, and the test waits a turn.
+ const source=(await readFile(join(repo,'workspace/ascii-sharks/background.js'),'utf8')).replace("import('./vendor/index.js')",'loadOceanEngine()');
+ const turn=()=>new Promise(resolve=>setImmediate(resolve));
  for(const off of [true,false]){
   let constructed=0,appended=0;const handlers={};
   const node=()=>({hidden:false,setAttribute(){},append(){},remove(){},addEventListener(){}});
+  const OceanEngine=class{constructor(){constructed++}pause(){}resume(){}destroy(){}};
   const context={
-   OceanEngine:class{constructor(){constructed++}pause(){}resume(){}destroy(){}},
+   loadOceanEngine:()=>Promise.resolve({OceanEngine}),
    document:{hidden:false,querySelector:()=>({}),querySelectorAll:()=>[],createElement:node,createElementNS:node,
     addEventListener(){},body:{dataset:off?{ambientBackground:'off'}:{},append(){appended++}}},
    window:{innerWidth:1440,matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener:(n,f)=>handlers[n]=f},
    localStorage:{getItem:()=>null},MutationObserver:class{observe(){}disconnect(){}},console
   };
-  vm.runInNewContext(source,context);
+  vm.runInNewContext(source,context);await turn();
   assert.equal(constructed,off?0:1);assert.equal(appended,off?0:1);
-  handlers.pagehide();handlers.pageshow();assert.equal(constructed,off?0:2);
+  handlers.pagehide();handlers.pageshow();await turn();assert.equal(constructed,off?0:2);
  }
 });

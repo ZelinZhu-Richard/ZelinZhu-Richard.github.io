@@ -4,7 +4,8 @@ import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildScenes, SCENE_ASSETS } from '../build.mjs';
+import { buildScenes, HERO_SCENES, SCENE_ASSETS } from '../build.mjs';
+import { HERO_KEYS } from '../../../site/instrument.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const art = join(root, 'art');
@@ -33,9 +34,18 @@ function dims(c) {
   return { ...canvas, frame: { width: v.readUInt16LE(6) & 0x3fff, height: v.readUInt16LE(8) & 0x3fff } };
 }
 
-test('art/ holds exactly the four contracted images', async () => {
+test('art/ holds exactly the contracted images: eleven heroes and the footer, each with its small file', async () => {
   const files = (await readdir(art)).sort();
   assert.deepEqual(files, SCENE_ASSETS.map((a) => a.file).sort());
+  assert.equal(SCENE_ASSETS.length, 2 * HERO_SCENES.length + 2);
+});
+
+test('every page key with a hero (site/instrument.mjs HERO_KEYS) has its pair here, and Research its own', () => {
+  assert.deepEqual([...HERO_SCENES].sort(), ['research', ...HERO_KEYS].sort());
+  const files = new Set(SCENE_ASSETS.map((a) => a.file));
+  for (const key of HERO_SCENES) {
+    assert.ok(files.has(`${key}-hero.webp`) && files.has(`${key}-hero-sm.webp`), `${key}: both files`);
+  }
 });
 
 for (const asset of SCENE_ASSETS) {
@@ -58,7 +68,8 @@ for (const asset of SCENE_ASSETS) {
 
 test('the small versions are exactly half the large ones', () => {
   const by = Object.fromEntries(SCENE_ASSETS.map((a) => [a.file, a]));
-  for (const [big, sm] of [['research-hero.webp', 'research-hero-sm.webp'], ['footer.webp', 'footer-sm.webp']]) {
+  const pairs = [...HERO_SCENES.map((key) => [`${key}-hero.webp`, `${key}-hero-sm.webp`]), ['footer.webp', 'footer-sm.webp']];
+  for (const [big, sm] of pairs) {
     assert.equal(by[sm].width * 2, by[big].width);
     assert.equal(by[sm].height * 2, by[big].height);
   }

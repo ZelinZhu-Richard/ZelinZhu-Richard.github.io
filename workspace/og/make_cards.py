@@ -4,11 +4,13 @@
 Usage (from the repo root):
     python3 workspace/og/make_cards.py     # writes workspace/og/cards/<name>.png for every card in cards.json
 
-Local macOS tooling. Needs Python 3 with Pillow, and the system fonts Iowan Old Style (or Charter) and Menlo.
-Headings use TT Neoris from public/_nuxt/. The PNGs are committed; the Node build only copies them.
+Local macOS tooling. Needs Python 3 with Pillow, and the macOS system fonts Helvetica Neue and Menlo (the
+pages' own font stack, in which Helvetica Neue stands for the system sans; no font file is shipped or read from the
+repo). The PNGs are committed; the Node build only copies them.
 
-The card is the site's panel with a hard shadow: night paper, one card, one orange offset shadow.
-Every measurement below is in final 1200x630 pixels.
+The card is the night instrument look (site/DESIGN.md): night paper, one plate with registration marks at its
+corners instead of a box, the eyebrow's aurora dash as the one accent, the plain sans, and a graduated rule above
+the signature. No shadow, no amber. Every measurement below is in final 1200x630 pixels.
 """
 import json
 import sys
@@ -25,59 +27,66 @@ W, H = 1200, 630
 # Boxes, rules and the photo sit on whole pixels and are drawn once at final size, so their edges stay hard.
 SCALE = 2
 
-# The night theme tokens from public/portfolio.css; SHADE is the colour in --shadow.
+# The instrument look's night tokens (html[data-look="instrument"] in public/portfolio.css), one job each.
 # tests/og.test.mjs compares these lines with that file, so the cards cannot drift from the site.
-PAPER = '#100f15'
-CARD = '#16151c'
+PAPER = '#0e0d1f'
+CARD = '#14132c'
 INK = '#ece9e1'
-MUTED = '#a8a398'
-FAINT = '#8a867e'
-LINE = '#2d2b34'
-ACCENT = '#e8743b'
-SHADE = '#3a3843'
+MUTED = '#b6b2c8'
+FAINT = '#938fad'
+LINE = '#29264a'
+LINE_STRONG = '#46426e'
+ACCENT = '#39f0a6'
 
 HOST = 'zelinzhu-richard.github.io'
 WORDMARK = 'Richard Zhu'
 
-PANEL = (56, 52, 1132, 566)
-PANEL_SHADOW = 12
+PANEL = (56, 52, 1144, 578)
+# The registration marks: 18px arms, 1px, set 6px outside each corner of a plate (portfolio.css .plate-marks).
+MARK, MARK_OUT = 18, 6
 PAD = 56
 LEFT, TOP, RIGHT, BOTTOM = PANEL[0] + PAD, PANEL[1] + PAD, PANEL[2] - PAD, PANEL[3] - PAD
 
 PHOTO = (248, 310)
 # A centred crop leaves no room above the hair, so the crop sits a quarter of the way down instead.
 PHOTO_CENTRE = (0.5, 0.25)
-PHOTO_SHADOW = 8
 PHOTO_GAP = 56
 
-LABEL_SIZE, LABEL_SPACING = 24, 1.5
+LABEL_SIZE, LABEL_SPACING = 22, 3.0
+# The eyebrow's aurora dash before the label (portfolio.css .opening .eyebrow::before, 28px), and the gap after it.
+DASH, DASH_GAP = 28, 14
 TITLE_SIZES = range(128, 71, -4)
-TITLE_TRACKING = -0.045
+TITLE_TRACKING = -0.04
 TITLE_GAP = 36
 TEXT_SIZE, TEXT_LEADING, TEXT_LINES, TEXT_MEASURE = 34, 1.42, 3, 800
 TEXT_GAP = 30
-WORDMARK_SIZE, WORDMARK_TRACKING = 28, -0.02
+WORDMARK_SIZE, WORDMARK_TRACKING = 28, -0.015
 ADDRESS_SIZE = 22
 # The least space between the name and the address in the bottom row.
 ADDRESS_GAP = 32
-RULE_GAP = 26
+# The graduated rule hangs from its line (portfolio.css --rule-down): ticks of 11, 7 and 4px every 80, 40 and 8px.
+RULE_GAP = 30
+TICKS = ((80, 11, 'LINE_STRONG'), (40, 7, 'LINE_STRONG'), (8, 4, 'LINE'))
 # The least air between the last line of text and the rule. A two-line title over three lines of text has less.
 RULE_MARGIN = 16
 
+# (path, face index in the collection). Headings and the name in Helvetica Neue Medium (the look's titles are
+# semibold), reading text in Helvetica Neue Regular, labels and the address in Menlo.
+HELVETICA_NEUE = Path('/System/Library/Fonts/HelveticaNeue.ttc')
 FONTS = {
-    'display': [REPO / 'public' / '_nuxt' / 'TTNeorisTrialRegular.CykOY4gR.ttf'],
-    'body': [Path('/System/Library/Fonts/Supplemental/Iowan Old Style.ttc'), Path('/System/Library/Fonts/Supplemental/Charter.ttc')],
-    'mono': [Path('/System/Library/Fonts/Menlo.ttc')],
+    'display': [(HELVETICA_NEUE, 10)],
+    'body': [(HELVETICA_NEUE, 0)],
+    'mono': [(Path('/System/Library/Fonts/Menlo.ttc'), 0)],
 }
 
 
 @lru_cache(maxsize=None)
 def face(role, size):
-    for path in FONTS[role]:
+    for path, index in FONTS[role]:
         if path.exists():
             # Basic layout on every machine, so a Pillow built with Raqm measures and draws the same.
-            return ImageFont.truetype(str(path), round(size * SCALE), layout_engine=ImageFont.Layout.BASIC)
-    sys.exit(f'make_cards: font not found: {" or ".join(p.name for p in FONTS[role])}. This script needs the repo fonts and the macOS system fonts.')
+            return ImageFont.truetype(str(path), round(size * SCALE), index=index, layout_engine=ImageFont.Layout.BASIC)
+    sys.exit(f'make_cards: font not found: {" or ".join(p.name for p, _ in FONTS[role])}. This script needs the macOS system fonts.')
 
 
 @lru_cache(maxsize=None)
@@ -183,6 +192,23 @@ def box(draw, x0, y0, x1, y1, fill):
     draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
 
 
+def marks(draw, x0, y0, x1, y1):
+    """A plate's four registration marks: an L of two 1px arms at each corner, MARK_OUT outside it, in FAINT."""
+    left, top, right, bottom = x0 - MARK_OUT, y0 - MARK_OUT, x1 + MARK_OUT - 1, y1 + MARK_OUT - 1
+    for cx, cy, dx, dy in ((left, top, 1, 1), (right, top, -1, 1), (right, bottom, -1, -1), (left, bottom, 1, -1)):
+        draw.line((cx, cy, cx + dx * (MARK - 1), cy), fill=FAINT)
+        draw.line((cx, cy, cx, cy + dy * (MARK - 1)), fill=FAINT)
+
+
+def graduated_rule(draw, x0, x1, y):
+    """The look's graduated rule hanging from a 1px line at y: major ticks every 80px, then 40, minor every 8."""
+    colours = {'LINE': LINE, 'LINE_STRONG': LINE_STRONG}
+    for step, length, colour in reversed(TICKS):
+        for x in range(x0, x1, step):
+            draw.line((x, y, x, y + length - 1), fill=colours[colour])
+    box(draw, x0, y, x1, y + 1, LINE_STRONG)
+
+
 def draw_card(card):
     image = Image.new('RGB', (W, H), PAPER)
     draw = ImageDraw.Draw(image)
@@ -202,21 +228,22 @@ def draw_card(card):
         return width
 
     x0, y0, x1, y1 = PANEL
-    box(draw, x0 + PANEL_SHADOW, y0 + PANEL_SHADOW, x1 + PANEL_SHADOW, y1 + PANEL_SHADOW, ACCENT)
-    box(draw, x0, y0, x1, y1, INK)
-    box(draw, x0 + 2, y0 + 2, x1 - 2, y1 - 2, CARD)
+    box(draw, x0, y0, x1, y1, CARD)
+    marks(draw, x0, y0, x1, y1)
 
     width = RIGHT - LEFT
     if card.get('photo'):
+        # The portrait on its own plate inside the card, as on the About page: the photo, its marks round it.
         px, py = RIGHT - PHOTO[0], TOP
-        box(draw, px + PHOTO_SHADOW, py + PHOTO_SHADOW, RIGHT + PHOTO_SHADOW, py + PHOTO[1] + PHOTO_SHADOW, SHADE)
         image.paste(portrait(), (px, py))
-        draw.rectangle((px, py, RIGHT - 1, py + PHOTO[1] - 1), outline=INK, width=2)
+        marks(draw, px, py, RIGHT, py + PHOTO[1])
         width -= PHOTO[0] + PHOTO_GAP
 
     label = face('mono', LABEL_SIZE)
     y = TOP + cap_height(label)
-    text(LEFT, y, copy(card, 'label').upper(), label, MUTED, width, LABEL_SPACING)
+    dash = round(y - cap_height(label) / 2)
+    box(draw, LEFT, dash - 1, LEFT + DASH, dash + 1, ACCENT)
+    text(LEFT + DASH + DASH_GAP, y, copy(card, 'label').upper(), label, MUTED, width - DASH - DASH_GAP, LABEL_SPACING)
 
     size, lines = fit_title(copy(card, 'title'), width)
     title = face('display', size)
@@ -240,7 +267,7 @@ def draw_card(card):
     rule = round(BOTTOM - cap_height(wordmark) - RULE_GAP)
     if y > rule - RULE_MARGIN:
         sys.exit(f'make_cards: the title and text of {card["name"]!r} run into the bottom row. Shorten one of them.')
-    box(draw, LEFT, rule, RIGHT, rule + 1, LINE)
+    graduated_rule(draw, LEFT, RIGHT, rule)
     # The name signs every card, except the ones whose title is already the name.
     room = RIGHT - LEFT
     if copy(card, 'title') != WORDMARK:

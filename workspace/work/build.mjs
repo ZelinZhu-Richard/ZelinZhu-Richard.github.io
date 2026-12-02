@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 const source = fileURLToPath(new URL('.', import.meta.url));
 
-// The /work/ HTML comes from site/pages.mjs; this copies its stylesheet and screenshots.
+// The /work/ body is workPage() in page.mjs, which site/pages.mjs frames; this copies its stylesheet and screenshots.
 export async function buildWork(output) {
   const target = join(output, 'work');
   await mkdir(join(target, 'shots'), { recursive: true });

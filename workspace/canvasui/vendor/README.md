@@ -18,7 +18,7 @@ The registry ships TypeScript. Each file is that source with its type annotation
 
 ## Local changes
 
-- `ripple.js`: a `tint` option (and `uTint` uniform) colours the light on the wave crests in the overlay mode this site uses. Upstream draws it white. Marked "Local change" in the file.
+- `ripple.js`: a `tint` option (and `uTint` uniform) colours the light on the wave crests in the overlay mode this site uses. Upstream draws it white. And a `maxPixelRatio` option caps the canvas's density (upstream: 2); the site draws its soft ring at 1, a quarter of the pixels on a 2x screen. Both marked "Local change" in the file.
 - `glass.js`: none.
 
 ## How the site uses them

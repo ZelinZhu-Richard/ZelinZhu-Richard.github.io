@@ -40,9 +40,11 @@ const canvasDimensionLimits = new WeakMap();
 function getCanvasPixelRatio(
   element,
   context,
+  // Local change: the most buffer px per CSS px (upstream: 2), so a soft effect can be drawn at 1 (DEFAULTS.maxPixelRatio).
+  cap = 2,
 ) {
   const scale = window.visualViewport?.scale || 1;
-  const requested = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  const requested = Math.min(window.devicePixelRatio || 1, cap) * scale;
   const width = Math.max(element.clientWidth, 1);
   const height = Math.max(element.clientHeight, 1);
   let maxDimension = 8192;
@@ -182,6 +184,8 @@ const DEFAULTS = {
   // Local change: the colour of the light on the crests when the page is not drawn into the canvas
   // (the overlay this site uses), as linear RGB 0..1. Upstream draws it white.
   tint: [1, 1, 1],
+  // Local change: the canvas's density cap (see getCanvasPixelRatio). Upstream always uses 2.
+  maxPixelRatio: 2,
 };
 
 const MAX_RIPPLES = 12;
@@ -382,7 +386,7 @@ export function createRipple(
   let contentMaxX = 1;
 
   function syncCanvasSize() {
-    const dpr = getCanvasPixelRatio(output, gl);
+    const dpr = getCanvasPixelRatio(output, gl, Math.max(Number(config.maxPixelRatio) || 2, 0.5));
     const width = Math.max(1, Math.round(output.clientWidth * dpr));
     const height = Math.max(1, Math.round(output.clientHeight * dpr));
     if (output.width !== width || output.height !== height) {

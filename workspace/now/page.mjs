@@ -1,4 +1,13 @@
+// The /now/ body, on the instrument look's markup (site/DESIGN.md "Markup contract"; site/instrument.mjs
+// writes it): an opening beside the Daily illustration, then three numbered chapters. /now/ is not built or linked
+// at the moment (site/pages.mjs stopped rendering it when the site became seven sections); frame('/now/', ...,
+// { look: 'instrument' }) would publish it again.
 import { validateNow } from './validate.mjs';
+import { pageScale } from '../../site/ornament.mjs';
+import { chapter, heroScene, opening } from '../../site/instrument.mjs';
+
+// The opening's illustration: Now shares Daily's (the asset contract in workspace/scenes).
+export const NOW_HERO = heroScene('daily');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STATUS_LABELS = { enrolled: 'Enrolled', 'sitting-in': 'Sitting in', auditing: 'Auditing', 'self-study': 'Self-study' };
@@ -45,10 +54,6 @@ const milestone = m => {
 </li>`;
 };
 
-const head = (id, title, eyebrow) => `<div class="now-section-head">
-<h2 id="${id}">${title}</h2>
-<p class="now-eyebrow">${eyebrow}</p>
-</div>`;
 
 // The caret sits inside the items, glued to the last one, so it never wraps onto its own line.
 const currently = items => {
@@ -61,28 +66,23 @@ export function nowPage(data) {
   validateNow(data);
   const updated = formatUpdated(data.updated);
   const updatedTime = `<time datetime="${escape(data.updated)}">${escape(updated)}</time>`;
-  return `<section class="page-intro now-intro">
-<p class="eyebrow now-mono">Now · updated ${updatedTime}</p>
-<h1>Learning in public</h1>
-<p class="lede now-lede">A running log of what I'm studying, what I've shipped, and what's next. I update it as things move — wins and misses both.</p>
-<p class="now-currently"><span class="now-currently-label">currently${arrow}</span> <span class="now-currently-items">${currently(data.currently)}</span></p>
-</section>
-<section class="experience now-section now-courses" aria-labelledby="now-term">
-${head('now-term', `${escape(data.term.label)} ${escape(data.term.emphasis)}`, '01 — Coursework &amp; study')}
-<ol>${data.courses.map(course).join('')}</ol>
-</section>
-<section class="now-section now-milestones" aria-labelledby="now-milestones-title">
-${head('now-milestones-title', 'Shipped and next', '02 — Milestones')}
-<ol class="now-timeline">${data.milestones.map(milestone).join('')}</ol>
-</section>
-<section class="now-section now-month" aria-labelledby="now-month-title" data-now-month hidden>
-<div class="now-section-head">
-<h2 id="now-month-title" class="now-month-title">This month</h2>
-<p class="now-eyebrow">03 — Daily receipts · <span data-now-month-key></span></p>
-</div>
+  const term = `${escape(data.term.label)} ${escape(data.term.emphasis)}`;
+  return `${pageScale([{ id: 'now-term', n: '01', name: term }, { id: 'now-milestones', n: '02', name: 'Shipped and next' }])}
+${opening({
+    id: 'now-title',
+    eyebrow: `Now · updated ${updatedTime}`,
+    title: 'Now',
+    lede: 'Learning in public. A running log of what I\'m studying, what I\'ve shipped, and what\'s next. I update it as things move — wins and misses both.',
+    after: `<p class="now-currently" data-reveal="rise"><span class="now-currently-label">currently${arrow}</span> <span class="now-currently-items">${currently(data.currently)}</span></p>`,
+    art: NOW_HERO,
+  })}
+${chapter('01', 'now-term', term, `<p class="now-eyebrow">Coursework &amp; study</p>
+<ol class="now-courses" data-reveal="items">${data.courses.map(course).join('')}</ol>`)}
+${chapter('02', 'now-milestones', 'Shipped and next', `<p class="now-eyebrow">Milestones</p>
+<ol class="now-timeline" data-reveal="items">${data.milestones.map(milestone).join('')}</ol>`)}
+${chapter('03', 'now-month', 'This month', `<p class="now-eyebrow">Daily receipts · <span data-now-month-key></span></p>
 <dl class="now-stats" data-now-stats></dl>
-<a class="now-month-link" href="/daily/">See the receipts on Daily <span aria-hidden="true">↗</span></a>
-</section>
+<p class="chapter-more"><a class="now-month-link" href="/daily/">See the receipts on Daily <span aria-hidden="true">→</span></a></p>`, { className: 'now-month', attrs: 'data-now-month hidden' })}
 <p class="now-closing">Last updated ${updatedTime}</p>
 <script type="module" src="/now/strip.js"></script>`;
 }

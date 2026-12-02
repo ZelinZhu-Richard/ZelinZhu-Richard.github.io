@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TOKENS, rgb01, PRESSABLE, RIPPLE, GLASS, eligible } from '../adapter.js';
+import { TOKENS, rgb01, PRESSABLE, RIPPLE, RIPPLE_IDLE, GLASS, eligible } from '../adapter.js';
 import { CANVASUI_FILES } from '../build.mjs';
 
 const here = file => new URL(`../${file}`, import.meta.url);
@@ -39,11 +39,12 @@ test('the components are plain JavaScript that parses, with the one documented l
   // Type syntax is gone (no interfaces, type aliases, generics on calls or non-null assertions left).
   for (const source of [ripple, glass]) assert.doesNotMatch(source, /^\s*(?:export )?(?:interface|type) \w+/m);
   const body = source => source.slice(source.indexOf('*/') + 2);
-  assert.equal((body(ripple).match(/Local change/g) || []).length, 2, 'the tint option and its uniform');
+  assert.equal((body(ripple).match(/Local change/g) || []).length, 4, 'the tint option and its uniform; the density cap and its option');
+  assert.match(ripple, /const requested = Math\.min\(window\.devicePixelRatio \|\| 1, cap\) \* scale;/);
   assert.match(ripple, /uniform vec3 uTint;/);
   assert.doesNotMatch(body(glass), /Local change/);
   const readme = await read('vendor/README.md');
-  for (const fact of ['https://canvasui.dev/r/ripple-vanilla.json', 'https://canvasui.dev/r/glass-vanilla.json', '51a0c077cff39e0588bc124efe53c02007d5fd3c', '2026-12-01', 'MIT + Commons Clause', 'stripTypeScriptTypes', '`tint`']) assert.ok(readme.includes(fact), fact);
+  for (const fact of ['https://canvasui.dev/r/ripple-vanilla.json', 'https://canvasui.dev/r/glass-vanilla.json', '51a0c077cff39e0588bc124efe53c02007d5fd3c', '2026-12-01', 'MIT + Commons Clause', 'stripTypeScriptTypes', '`tint`', '`maxPixelRatio`']) assert.ok(readme.includes(fact), fact);
 });
 
 test('the adapter uses the site tokens, overlay mode only, and stays out of the way', async () => {
@@ -56,6 +57,8 @@ test('the adapter uses the site tokens, overlay mode only, and stays out of the 
   assert.equal(RIPPLE.refraction, 0, 'overlay: it never bends the page');
   assert.equal(RIPPLE.trigger, 'none', 'only the page\'s own controls send ripples');
   assert.equal(RIPPLE.interval, 0, 'no ripples on their own');
+  assert.equal(RIPPLE.maxPixelRatio, 1, 'a soft ring: drawn at 1 buffer px per CSS px');
+  assert.ok(RIPPLE_IDLE >= 2000 && RIPPLE_IDLE <= 10000, 'its canvas goes a few seconds after the last press');
   assert.deepEqual([GLASS.zoom, GLASS.blur, GLASS.aberration], [1, 0, 0], 'a clear lens: no zoom, no frost, no colour fringes');
   assert.ok(GLASS.size <= 64, 'a small loupe');
   assert.equal(eligible({ webgl2: true }), true);
@@ -68,6 +71,12 @@ test('the adapter uses the site tokens, overlay mode only, and stays out of the 
   assert.doesNotMatch(adapter, /layoutsubtree|drawElementImage|appendChild\(content|\.append\(plate\)|innerHTML/);
   assert.match(adapter, /setAttribute\('aria-hidden', 'true'\)/);
   assert.match(adapter, /webglcontextlost/);
+  // No canvas or context until a press: the ripple's canvas is made inside the press handler, and let go when idle.
+  const press = adapter.slice(adapter.indexOf('const press = event => {'), adapter.indexOf("root.addEventListener('pointerdown', press"));
+  assert.ok(press.includes("overlay(root, 'cui-ripple')"), 'made on the first press');
+  assert.equal((adapter.match(/overlay\(root, 'cui-ripple'\)/g) || []).length, 1, 'and nowhere else');
+  assert.match(press, /idle = win\.setTimeout\(release, RIPPLE_IDLE\);/);
+  assert.match(adapter, /getExtension\('WEBGL_lose_context'\)\?\.loseContext\(\)/, 'its context is released, not left to the collector');
   assert.match(adapter, /prefers-reduced-motion: reduce/);
   for (const imported of adapter.matchAll(/import\('([^']+)'\)/g)) assert.match(imported[1], /^\.\/vendor\/(ripple|glass)\.js$/);
   for (const selector of PRESSABLE.split(',')) assert.ok(!/body|main|html/.test(selector), selector);

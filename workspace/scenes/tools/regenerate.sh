@@ -19,4 +19,5 @@ fi
 "$BLENDER" -b --factory-startup -P "$here/render_hero.py" -- --tex "$dev/scenes/tex" --out "$dev/scenes"
 "$BLENDER" -b --factory-startup -P "$here/render_footer.py" -- --tex "$roomtex" --out "$dev/scenes"
 "$PYTHON" "$here/finish.py" --raw "$dev/scenes"
+"$PYTHON" "$here/hero_maps.py"
 node --test "$workspace/scenes/tests/"*.test.mjs

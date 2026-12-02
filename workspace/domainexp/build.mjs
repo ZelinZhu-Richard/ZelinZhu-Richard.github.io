@@ -11,7 +11,10 @@ export async function buildDomainExpansion(output) {
   const target = join(output, 'domainexp');
   await mkdir(target, {recursive: true});
   for (const file of runtime) await cp(join(source, file), join(target, file));
-  const header = pages().get('work/index.html').match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0];
+  // /work/ wears the instrument look (site/DESIGN.md): its header carries a reveal hook and a drawn rule that only that
+  // look uses. This page is on the older look, so it takes the header without them.
+  const header = pages().get('work/index.html').match(/<header class="site-header"[^>]*>[\s\S]*?<\/header>/)?.[0]
+    ?.replace(/^<header class="site-header"[^>]*>/, '<header class="site-header">').replace(/\n?<span class="rule rule--up"[^>]*><span><\/span><\/span>/, '');
   // The site menu is the seven stones; Domain Expansion sits under Fun (workspace/stones marks it current).
   if (!header || !header.includes('href="/fun/"')) throw new Error('Site navigation to Fun is missing.');
   const activeHeader = header.replaceAll(' aria-current="page"', '');

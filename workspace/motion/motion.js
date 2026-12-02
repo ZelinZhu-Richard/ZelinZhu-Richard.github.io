@@ -4,7 +4,7 @@
 // first paint (only when motion is welcome); portfolio.css hides the blocks that will be revealed only under
 // that class, on screens, and only while it is there. This module then reveals them, once each, as they come
 // into view, and drives the parts that follow the scroll and the pointer. If it never runs, the inline script
-// takes html.motion away again after two seconds and everything is simply there.
+// takes html.motion away again after a second and everything is simply there.
 //
 // One requestAnimationFrame loop, started by input and stopped when everything has settled. Layout is read in
 // one pass (on load and resize) and cached; the loop only writes transforms, opacity and custom properties.
@@ -93,6 +93,16 @@ export const passedMiddle = (top, viewportHeight) => top < viewportHeight * 0.5;
 // A block the window jumped past (scrollTo, an anchor far down, a reload) never intersected the window, so it was
 // never revealed: once it lies wholly above the window it is shown at once. bottom: in the document, scrollY: px.
 export const jumpedPast = (bottom, scrollY) => bottom <= scrollY;
+// Once the scroll has settled (SETTLE ms without a scroll event), nothing at or above the window's foot may stay hidden:
+// a jump can leave a block in the strip the observer does not count (its -8% margin at the bottom) with nowhere further
+// to scroll, and an observer and animation frames wait while a page is hidden. For a block not yet revealed (top and
+// bottom in the document), the top to reveal it with, in px from the window's top (-1: wholly above the window, so at
+// once; revealMode() decides the rest), or null while it is still below the window.
+export const SETTLE = 160;
+export function afterJump(top, bottom, scrollY, viewportHeight) {
+  if (jumpedPast(bottom, scrollY)) return -1;
+  return top < scrollY + viewportHeight ? top - scrollY : null;
+}
 
 // ---- Lead paragraphs filled in as they are read (data-fill) ----
 // Each word goes from the faint colour (0) to ink (1) as its line's middle crosses from 70% to 40% of the window's
@@ -304,7 +314,10 @@ export function skyBoxes(doc, rectOf) {
   const header = doc.querySelector('.site-header');
   const parts = [...doc.querySelectorAll('.opening-text > *')];
   const cut = parts.findIndex(el => el.tagName === 'H1') + 1 || parts.length;
-  const words = [unionRect(parts.slice(0, cut).map(rectOf)), unionRect(parts.slice(cut).map(rectOf))].filter(Boolean);
+  // A part with no box (hidden until a script fills it in, as 404's address line is) measures as 0x0 at the window's
+  // corner: left out, or the union would stretch to that corner.
+  const boxes = list => list.map(rectOf).filter(r => r.width > 0 || r.height > 0);
+  const words = [unionRect(boxes(parts.slice(0, cut))), unionRect(boxes(parts.slice(cut)))].filter(Boolean);
   const footer = doc.querySelector('.footer-call') || doc.querySelector('.site-footer');
   const notes = [...doc.querySelectorAll('.margin-note')].filter(n => n.offsetParent).map(rectOf);
   return { column, rest: [...(header ? [rectOf(header)] : []), ...words, ...(footer ? [rectOf(footer)] : []), ...notes] };
@@ -314,10 +327,13 @@ export function skyBoxes(doc, rectOf) {
 const INTERACTIVE = 'a[href],button,summary,[role="button"],input,select,textarea,label[for]';
 // Links and buttons whose label rolls on hover (two stacked copies; the second is hidden from assistive technology).
 export const ROLL = '.plate-links>a,.chapter-more a,.cite>summary,.stack-link a';
-// Blocks given their reveal by this script (see boot()), as [selector, kind].
-export const LATE = [['.keywords', 'items'], ['.stone-next', 'rise']];
+// Blocks given their reveal by this script (see boot()), as [selector, kind]: markup another module writes (the stones'
+// "next part" link, a page's closing links) or a test fixes (the keyword lists).
+export const LATE = [['.keywords', 'items'], ['.stone-next', 'rise'], ['.related', 'rise']];
 // Cards that lean a degree towards the pointer.
 export const TILT = '.plate,.ledger li,.readout li>a';
+// Where a visitor's pause (the button at the foot of the page) is kept between pages.
+export const HELD_KEY = 'motion-held';
 let booted = false;
 
 export function boot(win = globalThis.window) {
@@ -541,14 +557,15 @@ export function boot(win = globalThis.window) {
       watched.set(target, [...(watched.get(target) || []), el]);
     }
     // A jump (scrollTo, an anchor far down) can carry blocks from below the window to above it without their ever
-    // intersecting it: anything wholly above the window is shown at once (as a block met above the middle is).
-    const bottoms = new Map(); // observed element, not yet revealed -> its bottom in the document
+    // intersecting it: anything wholly above the window is shown at once (as a block met above the middle is), and
+    // once the scroll settles anything at or above the window's foot is shown or plays (afterJump()).
+    const spans = new Map(); // observed element, not yet revealed -> [top, bottom] in the document
     const io = new win.IntersectionObserver(list => {
       const entering = [];
       for (const entry of list) {
         if (!entry.isIntersecting) continue;
         io.unobserve(entry.target);
-        bottoms.delete(entry.target);
+        spans.delete(entry.target);
         for (const el of watched.get(entry.target) || []) entering.push([el, entry.boundingClientRect.top]);
       }
       entering.sort((a, b) => order.get(a[0]) - order.get(b[0]));
@@ -558,19 +575,36 @@ export function boot(win = globalThis.window) {
     for (const target of watched.keys()) io.observe(target);
     onMeasure(() => {
       for (const target of watched.keys()) {
-        if (!watched.get(target).some(el => !el.classList.contains('is-in') && !revealing.has(el))) { bottoms.delete(target); continue; }
+        if (!watched.get(target).some(el => !el.classList.contains('is-in') && !revealing.has(el))) { spans.delete(target); continue; }
         const r = docRect(target);
-        bottoms.set(target, r.top + r.height);
+        spans.set(target, [r.top, r.top + r.height]);
       }
     });
+    // targets: [[observed element, its top in the window to reveal it with]]
+    const revealNow = targets => {
+      if (!targets.length) return;
+      for (const [target] of targets) { io.unobserve(target); spans.delete(target); }
+      reveal(targets.flatMap(([target, top]) => watched.get(target).map(el => [el, top])).sort((a, b) => order.get(a[0]) - order.get(b[0])), false);
+    };
     tickers.add(() => {
       const passed = [];
-      for (const [target, bottom] of bottoms) if (jumpedPast(bottom, view.y)) passed.push(target);
-      if (!passed.length) return false;
-      for (const target of passed) { io.unobserve(target); bottoms.delete(target); }
-      reveal(passed.flatMap(target => watched.get(target).map(el => [el, -1])).sort((a, b) => order.get(a[0]) - order.get(b[0])), false);
+      for (const [target, [, bottom]] of spans) if (jumpedPast(bottom, view.y)) passed.push([target, -1]);
+      revealNow(passed);
       return false;
     });
+    // The settle check runs on a timer, not a frame, so it also runs where frames are held back (a hidden page).
+    let settling = 0;
+    const settle = () => {
+      settling = 0;
+      view.y = win.scrollY;
+      const due = [];
+      for (const [target, [top, bottom]] of spans) {
+        const at = afterJump(top, bottom, view.y, view.h);
+        if (at !== null) due.push([target, at]);
+      }
+      revealNow(due);
+    };
+    win.addEventListener('scroll', () => { win.clearTimeout(settling); settling = win.setTimeout(settle, SETTLE); }, { passive: true });
   }
 
   // ---- Lead paragraphs filled in as they are read (data-fill; FILL above; portfolio.css colours the words) ----
@@ -771,13 +805,20 @@ export function boot(win = globalThis.window) {
     const head = trace.querySelector('.trace-head');
     let built = null;
     let drawn = -1;
+    // Drawn to whole px: the eased length keeps changing in tiny steps, and each write repaints the line, so the two
+    // writes are skipped while the rounded length stays the same.
+    let painted = NaN;
     const paintTrace = () => {
-      path.style.strokeDashoffset = (1000 * (1 - drawn / Math.max(1, built.length))).toFixed(2);
-      const [x, y] = tracePointAt(built.samples, drawn);
+      const at = Math.round(drawn);
+      if (at === painted) return;
+      painted = at;
+      path.style.strokeDashoffset = (1000 * (1 - at / Math.max(1, built.length))).toFixed(2);
+      const [x, y] = tracePointAt(built.samples, at);
       head?.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     };
     onMeasure(() => {
       built = null;
+      painted = NaN;
       const main = doc.querySelector('main');
       if (!wide.matches || !main || !path) { path?.removeAttribute('d'); return; }
       const column = docRect(main);
@@ -892,13 +933,54 @@ export function boot(win = globalThis.window) {
 
   measure();
 
+  // ---- A visitor's pause for what moves by itself (WCAG 2.2.2): the sky's drift and, on About, the tag bubbles ----
+  // A button at the foot of the page, made only where something does move by itself: the sky once it runs and drifts,
+  // and the bubbles. Pressed (aria-pressed), it holds the sky still where it is and stops the bubbles (html.motion-held,
+  // which workspace/tag-bubbles/bubbles.js reads, and a 'motion-held' event on the document); the choice is kept for the
+  // next page (localStorage, where there is one). Under reduced motion nothing drifts, so there is no button.
+  let held = false;
+  try { held = win.localStorage?.getItem(HELD_KEY) === '1'; } catch { /* storage is optional */ }
+  root.classList.toggle('motion-held', held);
+  let liveSky = null;
+  let toggle = null;
+  const bubbles = Boolean(doc.querySelector('.experience .tags'));
+  const offerPause = () => {
+    if (reduce.matches) return;
+    const label = liveSky && bubbles ? 'Pause the sky and bubbles' : liveSky ? 'Pause the sky' : 'Pause the bubbles';
+    if (toggle) { toggle.textContent = label; return; }
+    const foot = doc.querySelector('.footer-bottom');
+    if (!foot) return;
+    toggle = doc.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'motion-toggle';
+    toggle.textContent = label;
+    toggle.setAttribute('aria-pressed', String(held));
+    toggle.addEventListener('click', () => {
+      held = !held;
+      toggle.setAttribute('aria-pressed', String(held));
+      root.classList.toggle('motion-held', held);
+      try { win.localStorage?.setItem(HELD_KEY, held ? '1' : '0'); } catch { /* storage is optional */ }
+      liveSky?.hold?.(held || still());
+      doc.dispatchEvent(new win.CustomEvent('motion-held', { detail: { held } }));
+    });
+    foot.append(toggle);
+  };
+  if (bubbles) offerPause();
+
   // ---- After the first paint and the load: the live sky, then Canvas UI ----
   const afterLoad = fn => {
     const go = () => (win.requestIdleCallback ? win.requestIdleCallback(fn, { timeout: 1500 }) : win.setTimeout(fn, 200));
     if (doc.readyState === 'complete') go(); else win.addEventListener('load', go, { once: true });
   };
   const canvas = doc.querySelector('canvas.skyfield');
-  if (canvas) afterLoad(() => mountSky(win, canvas, { view, pointer, tickers, request, onMeasure, measure: queueMeasure, docRect }));
+  // The sky drifts only where motion runs: when it does not (the script came after the head's guard), it is held still
+  // and follows neither the scroll nor the pointer, like everything else on the page.
+  const onLive = sky => {
+    if (still() || sky.stats?.().reducedMotion) return;
+    liveSky = sky;
+    offerPause();
+  };
+  if (canvas) afterLoad(() => mountSky(win, canvas, { view, pointer, tickers, request, onMeasure, measure: queueMeasure, docRect, still, held: () => held, onLive }));
   if (!still() && 'WebGL2RenderingContext' in win && !win.navigator?.connection?.saveData) {
     afterLoad(() => import('/canvasui/adapter.js').then(m => m.mountCanvasUi({ root: doc })).catch(() => { /* the page is complete without it */ }));
   }
@@ -922,7 +1004,10 @@ export function boot(win = globalThis.window) {
 // Without the module (not built, failing, an unknown preset) or WebGL 2, the sky is disposed, the canvas removed and
 // the CSS sky and the static margin stars stay as they were. load: how the module is fetched (the tests pass the
 // source file).
-export async function mountSky(win, canvas, { view, pointer, tickers, request, onMeasure, measure, docRect }, load = () => import('/skyfield/skyfield.js')) {
+// - hold(on): held still where it is (no drift; zones still redraw). still(): the page's own motion is off (the script
+//   came too late), so the sky holds still and is fed no scroll or pointer; held(): the visitor paused it. onLive(sky):
+//   called once its first frame is up.
+export async function mountSky(win, canvas, { view, pointer, tickers, request, onMeasure, measure, docRect, still = () => false, held = () => false, onLive = () => {} }, load = () => import('/skyfield/skyfield.js')) {
   const doc = win.document;
   const root = doc.documentElement;
   // Mounted once per canvas (canvas.dataset.skyfield is the sky's own status).
@@ -944,8 +1029,14 @@ export async function mountSky(win, canvas, { view, pointer, tickers, request, o
     sky = mountSkyfield(canvas, options) || null;
   } catch { sky = null; }
   if (!sky) return give();
+  if (still() || held()) sky.hold?.(true);
   // The scrim goes on with the sky's first frame, not before; no frame (no WebGL 2, a shader error) and the canvas goes.
-  Promise.resolve(sky.ready ?? true).then(ok => (ok ? !gone && root.classList.add('sky-live') : give()), give);
+  Promise.resolve(sky.ready ?? true).then(ok => {
+    if (!ok) return give();
+    if (gone) return;
+    root.classList.add('sky-live');
+    onLive(sky);
+  }, give);
   let fixed = [];
   let boxes = [];
   onMeasure(() => {
@@ -960,8 +1051,10 @@ export async function mountSky(win, canvas, { view, pointer, tickers, request, o
   let sent = '';
   tickers.add(function feedSky() {
     if (gone) { tickers.delete(feedSky); return false; }
-    sky.setScroll(scrollProgress(view.y, view.docH, view.h));
-    sky.setPointer(pointer.seen ? pointer.nx : 0, pointer.seen ? pointer.ny : 0);
+    if (!still()) {
+      sky.setScroll(scrollProgress(view.y, view.docH, view.h));
+      sky.setPointer(pointer.seen ? pointer.nx : 0, pointer.seen ? pointer.ny : 0);
+    }
     const onScreen = boxes.map(b => (b ? { x: b.left, y: b.top - view.y, width: b.width, height: b.height } : null));
     // The reading column first, then the page scale (fixed), then the rest in page order.
     const zones = quietZones([...onScreen.slice(0, 1).filter(Boolean), ...fixed, ...onScreen.slice(1)], view.w, view.h);

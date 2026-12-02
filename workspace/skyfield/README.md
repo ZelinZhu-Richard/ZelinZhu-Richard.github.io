@@ -64,7 +64,8 @@ drawn and the canvas stays empty: keep the CSS sky as the fallback.
 | `setQuietZones(list)` | Up to 6. An Element is a box, measured every frame (a header, a figure). `{ left, right }` or `{ element, column: true }` is a full-height reading column. `{ left, top, right, bottom }` (or `x, y, width, height`, a DOMRect) is a box. Viewport CSS px. `null` restores the default: a centred column 62% of the width (320 to 1000 px) |
 | `setPreset(name)` | Switch the composition; no recompile |
 | `pause()`, `resume()` | Stop and restart drawing |
-| `stats()` | `status`, `tier`, `scale` (buffer px per CSS px), `width`/`height` (buffer), `cssWidth`/`cssHeight`, `frames`, `fps` (cap), `measuredFps`, `drawMs` (CPU submit time), `compileMs`, `governor`, `steps`, `paused`, `hidden`, `offscreen`, `reducedMotion`, `software`, `preset`, `seed`, `time` |
+| `hold(on = true)` | Hold the sky still where it is (no drift, twinkle or easing; scroll and pointer are kept for later), or let it move again. A held sky still redraws when its quiet zones change. The pages' "Pause the sky" button and a page whose motion is off use it. |
+| `stats()` | `status`, `tier`, `scale` (buffer px per CSS px), `width`/`height` (buffer), `cssWidth`/`cssHeight`, `frames`, `fps` (cap), `measuredFps`, `drawMs` (CPU submit time), `compileMs`, `governor`, `steps`, `paused`, `held`, `hidden`, `offscreen`, `reducedMotion`, `software`, `preset`, `seed`, `time` |
 | `dispose()` | Cancel everything, release the context (`WEBGL_lose_context`) |
 | `ready` | A promise: `true` after the first frame, `false` if it never draws |
 

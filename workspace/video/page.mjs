@@ -7,7 +7,7 @@ export const videoPage = `<article class="film-page">
 <p class="film-deck">A ten-second noir clip. I made it from generated stills and 3D motion instead of a text-to-video model.</p>
 </header>
 <figure class="film-player">
-<video controls playsinline preload="none" poster="/video/assets/neon-rain-poster.jpg" width="1920" height="1080" aria-label="Neon Rain, a short film by Richard Zhu" aria-describedby="film-caption">
+<video controls playsinline preload="none" data-poster="/video/assets/neon-rain-poster.webp" width="1920" height="1080" aria-label="Neon Rain, a short film by Richard Zhu" aria-describedby="film-caption">
 <source src="/video/assets/neon-rain.mp4" type="video/mp4">
 Your browser does not support embedded video. <a href="/video/assets/neon-rain.mp4">Download Neon Rain</a> to watch it.
 </video>

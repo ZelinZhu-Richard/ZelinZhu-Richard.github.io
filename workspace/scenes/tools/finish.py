@@ -26,7 +26,10 @@ WORKSPACE = os.path.dirname(SCENES)
 
 BG = np.array([0x0c, 0x0b, 0x19], np.float32) / 255          # page --sky-top
 BG_LOW = np.array([0x18, 0x15, 0x3f], np.float32) / 255      # page --sky-bottom
-BUDGET = {'research-hero.webp': 450_000, 'research-hero-sm.webp': 150_000, 'footer.webp': 350_000,
+# A hero is the first screen's one picture, fetched at high priority: 200 KB (75 KB for phones) at most, as
+# workspace/scenes/build.mjs's contract checks; an outlier fails here, at the finish, not on the page.
+HERO_BUDGET = (200_000, 75_000)
+BUDGET = {'research-hero.webp': HERO_BUDGET[0], 'research-hero-sm.webp': HERO_BUDGET[1], 'footer.webp': 350_000,
           'footer-sm.webp': 120_000}
 QUALITY = 82
 
@@ -106,17 +109,18 @@ def resize_premultiplied(rgb, a, size):
 
 
 def encode(rgb, a, path, seed):
-    """WebP, lossy colour at QUALITY with alpha kept; steps the quality down only if the budget demands it."""
+    """WebP, lossy colour at QUALITY with alpha kept; over the budget it steps down, the alpha's quality first (an
+    alpha plane with much fine partial coverage, like the armillary's rings, is what makes a file large; at 70 it
+    composites over the page within 1/255 of the lossless one at the 99th percentile), then the colour's."""
     name = os.path.basename(path)
     im = Image.fromarray(np.dstack([dither_to_u8(rgb, seed), dither_to_u8(a[..., None], seed + 1)]), 'RGBA')
-    q = QUALITY
-    while True:
-        im.save(path, 'WEBP', quality=q, alpha_quality=100, method=6)
+    steps = [(QUALITY, aq) for aq in (100, 90, 80, 70)] + [(q, 70) for q in range(QUALITY - 2, 59, -2)]
+    for q, aq in steps:
+        im.save(path, 'WEBP', quality=q, alpha_quality=aq, method=6)
         size = os.path.getsize(path)
-        if size <= BUDGET[name] or q <= 60:
+        if size <= BUDGET[name]:
             break
-        q -= 2
-    print(f'{name}: {im.size[0]}x{im.size[1]}, {size:,} bytes (budget {BUDGET[name]:,}), quality {q}')
+    print(f'{name}: {im.size[0]}x{im.size[1]}, {size:,} bytes (budget {BUDGET[name]:,}), quality {q}, alpha quality {aq}')
     if size > BUDGET[name]:
         sys.exit(f'{name} is over its budget')
     return im

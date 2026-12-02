@@ -90,7 +90,8 @@ for (const [file, text] of documents) {
     if (file === 'choices/index.html' && !/<meta name="referrer" content="no-referrer">/.test(text)) errors.push('Unlisted Choices page must omit referrers');
     if (/gtag:\{enabled:true/.test(text)) errors.push(`Incorrect production metadata or analytics: ${file}`);
     if (!text.includes('https://zelinzhu-richard.github.io')) errors.push(`Production metadata missing: ${file}`);
-    for (const m of text.matchAll(/(?:src|href)=["']([^"']+)["']/g)) {
+    // (poster= also catches data-poster=, the film's poster that portfolio.js sets when the player comes near.)
+    for (const m of text.matchAll(/(?:src|href|poster)=["']([^"']+)["']/g)) {
       localReference(m[1], file);
       if (choicesLink(m[1], file)) errors.push(`Unlisted Choices page linked from ${file}`);
     }
@@ -111,7 +112,7 @@ for (const [file, text] of documents) {
     for (const m of text.matchAll(/["'`]((?:\/(?:_home|home-assets|_nuxt|audio|images|models|textures|timelines|libs)\/)[^"'`\s]+\.[a-zA-Z0-9]+)["'`]/g)) localReference(m[1], file);
   }
 }
-for (const file of ['skills/index.html', 'skills/style.css', 'video/index.html', 'video/style.css', 'video/assets/neon-rain.mp4', 'video/assets/neon-rain-poster.jpg', 'index.html', 'hero-name/ibarra-real-nova-italic.woff2', 'hero-name/OFL.txt', 'work/index.html', 'about/index.html', 'research/index.html', 'contacts/index.html', 'domainexp/index.html', 'domainexp/style.css', 'domainexp/app.js', 'domainexp/camera.js', 'domainexp/geometry.js', 'domainexp/render.js', 'domainexp/dust.js', 'domainexp/fireball.js', 'domainexp/vision.js', 'domainexp/vision-worker.js', 'domainexp/vendor/hand_landmarker.task', 'domainexp/vendor/mediapipe/vision_bundle.mjs', 'domainexp/vendor/mediapipe/wasm/vision_wasm_internal.js', 'domainexp/vendor/mediapipe/wasm/vision_wasm_internal.wasm', 'domainexp/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js', 'domainexp/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm', 'domainexp/vendor/MEDIAPIPE-LICENSE.txt', 'gym/index.html', 'gym/app.js', 'gym/camera.js', 'gym/vision-worker.js', 'gym/vendor/pose_landmarker_lite.task', 'gym/vendor/mediapipe/vision_bundle.mjs', 'gym/vendor/mediapipe/wasm/vision_wasm_internal.wasm', 'ppiano/index.html', 'ppiano/app.js', 'ppiano/camera.js', 'ppiano/vision-worker.js', 'ppiano/vendor/hand_landmarker.task', 'ppiano/vendor/opencv.js', 'ppiano/assets/samples.json', 'flash/index.html', 'flash/editor.js', 'flash/renderer.js', 'flash/card.css', 'flash/export-assets.js', '404.html', 'Zelin_Zhu_CV.pdf', '.nojekyll', 'robots.txt', 'sitemap.xml']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+for (const file of ['skills/index.html', 'skills/style.css', 'video/index.html', 'video/style.css', 'video/assets/neon-rain.mp4', 'video/assets/neon-rain-poster.jpg', 'video/assets/neon-rain-poster.webp', 'index.html', 'hero-name/ibarra-real-nova-italic.woff2', 'hero-name/OFL.txt', 'work/index.html', 'about/index.html', 'research/index.html', 'contacts/index.html', 'domainexp/index.html', 'domainexp/style.css', 'domainexp/app.js', 'domainexp/camera.js', 'domainexp/geometry.js', 'domainexp/render.js', 'domainexp/dust.js', 'domainexp/fireball.js', 'domainexp/vision.js', 'domainexp/vision-worker.js', 'domainexp/vendor/hand_landmarker.task', 'domainexp/vendor/mediapipe/vision_bundle.mjs', 'domainexp/vendor/mediapipe/wasm/vision_wasm_internal.js', 'domainexp/vendor/mediapipe/wasm/vision_wasm_internal.wasm', 'domainexp/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js', 'domainexp/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm', 'domainexp/vendor/MEDIAPIPE-LICENSE.txt', 'gym/index.html', 'gym/app.js', 'gym/camera.js', 'gym/vision-worker.js', 'gym/vendor/pose_landmarker_lite.task', 'gym/vendor/mediapipe/vision_bundle.mjs', 'gym/vendor/mediapipe/wasm/vision_wasm_internal.wasm', 'ppiano/index.html', 'ppiano/app.js', 'ppiano/camera.js', 'ppiano/vision-worker.js', 'ppiano/vendor/hand_landmarker.task', 'ppiano/vendor/opencv.js', 'ppiano/assets/samples.json', 'flash/index.html', 'flash/editor.js', 'flash/renderer.js', 'flash/card.css', 'flash/export-assets.js', '404.html', 'Zelin_Zhu_CV.pdf', '.nojekyll', 'robots.txt', 'sitemap.xml']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 if (!(await readFile(`${root}/Zelin_Zhu_CV.pdf`)).subarray(0, 5).equals(Buffer.from('%PDF-'))) errors.push('CV is not a valid PDF file');
 // The homepage and Contact page are workspace/home's Nuxt release (html[data-home]) with the site index the build adds.
 for (const file of ['index.html', 'contacts/index.html']) {
@@ -153,19 +154,22 @@ for (const file of ['canvasui/vendor/ripple.js', 'canvasui/vendor/glass.js']) {
   if (!text.startsWith('/*') || !text.includes('MIT + Commons Clause License Condition v1.0') || !text.includes('Copyright (c) 2026 David Haz') || !text.includes('do not sell, sublicense, or redistribute the components themselves')) errors.push(`Canvas UI licence notice missing: ${file}`);
 }
 // The scene illustrations (workspace/scenes/build.mjs, SCENES in site/pages.mjs). A page that shows one names its large
-// file (<img src>) and its small one (<source srcset>): each must ship, and be a WebP whose own size is the width and
-// height the tag declares, so the page reserves the right box and nothing is stretched.
+// file (<img src>) and its small one (<source srcset>, and both in the <img srcset> with width descriptors): each must
+// ship, and be a WebP whose own size is the width and height the tag declares (a candidate with a width descriptor: that
+// width, at the declared proportions), so the page reserves the right box and nothing is stretched.
 for (const [file, text] of documents) {
   if (!file.endsWith('.html')) continue;
   for (const [tag] of text.matchAll(/<(?:img|source)\b[^>]*>/g)) {
     const attr = name => new RegExp(`\\s${name}=["']([^"']*)["']`).exec(tag)?.[1];
-    for (const ref of [attr('src'), ...srcsetUrls(attr('srcset') || '')].filter(ref => ref?.startsWith('/scenes/'))) {
+    const candidates = (attr('srcset') || '').split(',').map(c => c.trim().split(/\s+/)).filter(([url]) => url).map(([url, d]) => [url, /^\d+w$/.test(d || '') ? parseInt(d, 10) : null]);
+    for (const [ref, w] of [[attr('src'), null], ...candidates].filter(([ref]) => ref?.startsWith('/scenes/'))) {
       const path = ref.slice(1);
       if (!names.has(path)) { errors.push(`Missing scene image ${ref} in ${file}`); continue; }
       const size = webpSize(await readFile(`${root}/${path}`));
       const declared = `${attr('width')}x${attr('height')}`;
+      const expected = w === null ? declared : `${w}x${Math.round((w * +attr('height')) / +attr('width'))}`;
       if (!size) errors.push(`Scene image is not a WebP: ${ref} in ${file}`);
-      else if (`${size.width}x${size.height}` !== declared) errors.push(`Scene image ${ref} is ${size.width}x${size.height}, but ${file} declares ${declared}`);
+      else if (`${size.width}x${size.height}` !== expected) errors.push(`Scene image ${ref} is ${size.width}x${size.height}, but ${file} declares ${expected}${w === null ? '' : ` (${w}w at ${declared})`}`);
     }
   }
 }
@@ -216,10 +220,20 @@ for (const queue = [...instrumentRuntime]; queue.length;) {
     if (names.has(path) && !instrumentRuntime.has(path)) { instrumentRuntime.add(path); queue.push(path); }
   }
 }
+// The one exception is Daily's own app (workspace/daily/README.md "Sync"; added when Daily moved onto the look,
+// December 2026): the look's runtime still asks nothing of another host, but Daily's feature talks to a server on
+// purpose. daily/app/backend.js reads /daily/snapshot.json from this site, and daily/app/cloud.js reads the owner's
+// Supabase project, whose address daily/app/cloud-config.js holds (a public URL and publishable key; daily/build.mjs
+// refuses a secret one). Only those two files may make requests, and only that one Supabase origin, named only in the
+// config, may appear; every other file an instrument page runs, Daily's included, stays under the check.
+const DAILY_REQUESTERS = new Set(['daily/app/backend.js', 'daily/app/cloud.js']);
+const DAILY_CONFIG = 'daily/app/cloud-config.js';
+const dailyOrigin = /\burl:\s*'(https:\/\/[a-z0-9]+\.supabase\.co)'/.exec(code(documents.get(DAILY_CONFIG) || ''))?.[1];
 for (const file of instrumentRuntime) {
-  const text = code(documents.get(file) || '');
+  let text = code(documents.get(file) || '');
+  if (file === DAILY_CONFIG && dailyOrigin) text = text.replace(`'${dailyOrigin}'`, "''");
   if (REMOTE.test(text)) errors.push(`Another host named in code an instrument page runs: ${file}`);
-  if (REQUESTS.test(text)) errors.push(`Network request in code an instrument page runs: ${file}`);
+  if (REQUESTS.test(text) && !DAILY_REQUESTERS.has(file)) errors.push(`Network request in code an instrument page runs: ${file}`);
 }
 for (const file of instrumentStyles) if (/@import|url\(\s*["']?(?!data:)(?:[a-z][\w+.-]*:|\/\/)/i.test(documents.get(file) || '')) errors.push(`External request from a stylesheet an instrument page loads: ${file}`);
 if (errors.length) { console.error([...new Set(errors)].join('\n')); process.exitCode = 1; }

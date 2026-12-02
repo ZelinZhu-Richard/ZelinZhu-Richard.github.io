@@ -8,7 +8,7 @@ Code-derived documentation for the narrow `/skills/` extension, imported from lo
 | --- | --- |
 | `content.mjs` | `usedSkills`: each entry's stable `slug`, display `name`, `author`, one-sentence `description`, and upstream `repository` URL. |
 | `page.mjs` | Page introduction, section headings, in-page navigation, entry markup, repository-link labels, and the authored-skills empty state. Content fields are HTML-escaped during rendering. |
-| `style.css` | Skills-specific section grid, spacing, entry typography, wrapping, and mobile layout. |
+| `style.css` | The skill rows and the jump links, and their instrument-look refinements (scoped under `html[data-look="instrument"]`). The opening and the chapters are the shared components in `public/portfolio.css`. |
 | `../../public/portfolio.css` | Existing background, fonts, colors, page frame, actions, shared menu presentation, focus treatment, and reduced-motion behavior. |
 
 The initial entry is **SkillSpector**, authored by **NVIDIA**, with upstream repository `https://github.com/NVIDIA/SkillSpector`. Its heading links to the stable permalink `/skills/#skillspector`. Repository links open a new tab with `noopener noreferrer`; the accessible link label announces that behavior.
@@ -19,9 +19,9 @@ The introduction links to `#skills-i-use` and `#skills-i-create`. Each section h
 
 ## Visual continuity
 
-The page uses the site's paper-and-ink design (`site/DESIGN.md`): paper ground, ink text, Neoris headings with no italic accent word, serif descriptions, and mono for authors and section labels. Each section opens on a 1px ink rule; entries are separated by 1px `--line` rules. The accent appears only through the shared focus ring, the header's current item and link hover.
+December 2026: the page wears the night-instrument look (`site/DESIGN.md`), built from the shared markup in `site/instrument.mjs`: an opening (eyebrow "About · Agent skills", the giant title "Skills", the lede, the two jump links) beside the page's illustration (`/scenes/skills-hero.webp`), then two chapters, `01 Skills I use` and `02 Skills I create`, each with its giant numeral, pinned heading and a lead that fills in as it is read. The page scale in the left margin marks both. The skill rows stay dense: name (an `h3`, linked to its own row) and author on one line, the description muted at the reading measure, the repository as a chapter link with `↗`, hairlines between rows. The accent is the aurora green, for links, focus and the current place only.
 
-Above 700px, sections use a `1fr 1.5fr` two-column grid with an 8% gap: heading on the left, entries or empty state on the right. Sections have 48px top and 80px bottom padding. Skill headings wrap their name and author as needed; names permit long-word wrapping. Descriptions are limited to 65 characters of typographic width. Additional entries receive a thin separator and 32px spacing.
+Skill headings wrap their name and author as needed; names permit long-word wrapping. The body is a module-level string (`skillsPage`), as `site/pages.mjs` passes it to `frame()`.
 
 ## Responsive and interaction behavior
 

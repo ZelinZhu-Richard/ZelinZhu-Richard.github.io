@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { PARTS } from '../workspace/stones/parts.mjs';
-import { buildStones, isHomeShell, withStones } from '../workspace/stones/build.mjs';
+import { ARRIVE, buildStones, isHomeShell, withStones } from '../workspace/stones/build.mjs';
 import { RELEASE_DIR } from '../workspace/home/stamp.mjs';
 
 const SITE = 'https://zelinzhu-richard.github.io';
@@ -56,15 +56,18 @@ test('the homepage and Contact page are left as the release built them; the sect
     await writeFile(join(out, file), html);
   }
   await buildStones(out);
-  assert.deepEqual((await readdir(join(out, 'stones'))).sort(), ['arrive.js', 'stones.css'], 'no homepage stone script ships');
+  assert.deepEqual((await readdir(join(out, 'stones'))).sort(), ['stones.css'], 'no stone script ships: the arrival check is inline');
   for (const [file, html] of Object.entries(home)) {
     assert.ok(isHomeShell(html), `${file} is the release shell`);
     assert.equal(await readFile(join(out, file), 'utf8'), html, `${file} is untouched`);
   }
   const about = await readFile(join(out, 'about/index.html'), 'utf8');
-  const version = about.match(/\/stones\/arrive\.js\?v=([0-9a-f]{10})"/)?.[1];
-  assert.ok(version, 'the arrival script is versioned');
-  assert.ok(about.includes(`<link rel="stylesheet" href="/stones/stones.css?v=${version}">\n<script src="/stones/arrive.js?v=${version}"></script>\n</head>`));
+  const version = about.match(/\/stones\/stones\.css\?v=([0-9a-f]{10})"/)?.[1];
+  assert.ok(version, 'the styles are versioned');
+  // The arrival check is written into the head (no request that blocks the page), without its comments.
+  assert.ok(about.includes(`<link rel="stylesheet" href="/stones/stones.css?v=${version}">\n<script>${ARRIVE}</script>\n</head>`));
+  assert.doesNotMatch(ARRIVE, /^\s*\/\/|<\/script/m);
+  assert.match(ARRIVE, /document\.documentElement\.classList\.add\('stone-arrive'\)/);
   assert.match(about, /<nav class="stone-next" aria-label="Next part"><a class="next" href="\/projects\/">/);
   assert.match(about, /<nav id="navigation" class="stone-nav" aria-label="Main navigation">/, 'the old page list becomes the stone menu');
   assert.match(await readFile(join(out, 'colophon/index.html'), 'utf8'), /class="stone-nav"/);

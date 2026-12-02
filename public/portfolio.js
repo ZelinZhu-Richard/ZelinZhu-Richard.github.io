@@ -44,6 +44,17 @@ for (const img of document.querySelectorAll('[data-scene] img')) {
   else img.addEventListener('error', missing, { once: true });
 }
 
+// A film's poster (data-poster; the Neon Rain player) is fetched only when the player comes near the window: it sits
+// below the page's first screen, and a poster is never lazy by itself. The 16:9 box comes from the width and height.
+const posters = [...document.querySelectorAll('video[data-poster]')];
+const showPoster = video => { if (!video.poster) video.poster = video.dataset.poster; };
+if (posters.length && 'IntersectionObserver' in window) {
+  const near = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) { showPoster(entry.target); near.unobserve(entry.target); }
+  }, { rootMargin: '600px 0px' });
+  for (const video of posters) near.observe(video);
+} else posters.forEach(showPoster);
+
 // The page scale on instrument pages (pageScale() in site/ornament.mjs; wide screens only). Each section's
 // mark moves to the point of the scroll where that section reaches the reading line, 30% down the window;
 // the last mark passed is the current section (aria-current="location"); --p is how far down the page the

@@ -1,20 +1,19 @@
-/* /colophon/ — only what /portfolio.css does not already give. Tokens and rules: site/DESIGN.md. */
+/* /colophon/ — only what /portfolio.css does not already give. Tokens and rules: site/DESIGN.md.
+   The opening and the seven chapters are the shared instrument components (portfolio.css); this file styles what
+   sits inside them. Scoped rules for the instrument look follow the base ones. */
 
-.colophon-section{padding:56px 0;border-top:1px solid var(--ink)}
-.colophon-section>p{max-width:680px}
 .colophon-note{font-size:16px;color:var(--muted)}
 
 /* Numbers. The label comes first in the markup, so it is read as "pages, 65"; the number is drawn on top. */
-.colophon-numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 24px;margin:36px 0 28px}
+.colophon-numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px 24px;margin:0}
 .colophon-numbers div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:12px}
 .colophon-numbers dt{max-width:22ch;font-family:var(--font-mono);font-size:12px;line-height:1.5;color:var(--muted)}
 .colophon-numbers dd{margin:0;font-family:var(--font-display);font-size:clamp(44px,6vw,84px);line-height:1;letter-spacing:-.04em}
 /* The page's one accent: the zero. */
 .colophon-numbers [data-stat="deps"]{color:var(--accent)}
-.colophon-numbers+.colophon-note{margin:0;font-family:var(--font-mono);font-size:12px}
 
 /* Label / value rows: Type, Borrowed, What it does not do. */
-.colophon-rows{margin:36px 0 0}
+.colophon-rows{margin:0;border-bottom:1px solid var(--line)}
 .colophon-rows>div{display:grid;grid-template-columns:3fr 9fr;gap:24px;padding:24px 0;border-top:1px solid var(--line)}
 .colophon-rows dt{padding-top:6px;font-family:var(--font-mono);font-size:13px;color:var(--muted)}
 .colophon-rows dd{min-width:0;margin:0}
@@ -37,13 +36,13 @@
 .colophon-more+.colophon-more{margin-top:14px}
 
 /* Colour */
-.colophon-swatches{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 16px;max-width:880px;margin:36px 0 0;padding:0;font-family:var(--font-mono);font-size:12px;line-height:1.5;color:var(--muted)}
+.colophon-swatches{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 16px;max-width:880px;margin:40px 0 0;padding:0;font-family:var(--font-mono);font-size:12px;line-height:1.5;color:var(--muted)}
 /* forced-color-adjust: a swatch that Windows high contrast repaints would show the wrong colour. */
 .colophon-chip{display:block;aspect-ratio:1;margin-bottom:10px;border:1px solid var(--line);forced-color-adjust:none}
 .colophon-swatches code{display:block;font:inherit;color:var(--ink)}
 
 /* Everything here: group label on the left, its rows on the right. */
-.colophon-index{margin:36px 0 0;border-bottom:1px solid var(--line)}
+.colophon-index{margin:0;border-bottom:1px solid var(--line)}
 .colophon-group{display:grid;grid-template-columns:3fr 9fr;gap:24px;border-top:1px solid var(--line)}
 .colophon-group h3{margin:0;padding-top:21px;font-family:var(--font-mono);font-size:13px;line-height:1.6;letter-spacing:0;color:var(--muted)}
 .colophon-group ul{list-style:none;min-width:0;margin:0;padding:0}
@@ -61,7 +60,6 @@
   .colophon-more+.colophon-more{margin-top:34px}
 }
 @media(max-width:700px){
-  .colophon-section{padding:40px 0}
   .colophon-numbers{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 16px}
   .colophon-rows>div,.colophon-group{grid-template-columns:1fr;gap:6px}
   .colophon-rows dt{padding-top:0}
@@ -74,4 +72,39 @@
 /* Print swaps the tokens for ink on white, so a filled square would no longer match the value under it. */
 @media print{
   .colophon-chip{display:none}
+}
+
+/* ---- The instrument look (site/DESIGN.md): its tokens, the system sans and its type scale. ----
+   The numbers read like the readout's values (500, tight); the rows are the instrument's label and value plates;
+   the zero is the page's one accent, and a hovered title its only other use. */
+html[data-look="instrument"] .colophon-note{font-size:15.5px;line-height:1.55}
+/* Two by two: the chapter body is eight columns of the page, too narrow for four large figures in a row. */
+html[data-look="instrument"] .colophon-numbers{grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 6%}
+html[data-look="instrument"] .colophon-numbers dt{font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] .colophon-numbers dd{font-size:clamp(48px,20px + 3.6vw,96px);font-weight:500;line-height:.9;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+html[data-look="instrument"] .colophon-rows>div{grid-template-columns:minmax(0,3fr) minmax(0,9fr);padding:22px 0 24px}
+html[data-look="instrument"] .colophon-rows dt{padding-top:4px;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] .colophon-rows p{max-width:34em}
+html[data-look="instrument"] .colophon-credits dt{padding-top:0;font-size:clamp(21px,17px + .45vw,24px);font-weight:600;line-height:1.25;letter-spacing:-.014em;text-transform:none;color:var(--ink)}
+html[data-look="instrument"] .colophon-specimen--display{font-weight:600;letter-spacing:-.024em}
+html[data-look="instrument"] .colophon-specimen--body{font-size:20px}
+html[data-look="instrument"] .colophon-more{font-family:var(--font-ui);font-size:15px}
+html[data-look="instrument"] .colophon-swatches{font-size:11.5px;letter-spacing:.04em}
+html[data-look="instrument"] .colophon-chip{border-color:var(--line-strong)}
+/* Everything here keeps its density: one row per page, the group as a mono label on the left. */
+html[data-look="instrument"] .colophon-group h3{font-size:11.5px;font-weight:400;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] .colophon-title{font-size:clamp(18px,15px + .35vw,21px);font-weight:500;letter-spacing:-.012em}
+html[data-look="instrument"] .colophon-label{margin-right:4px;font-size:11px;letter-spacing:.06em;color:var(--faint)}
+html[data-look="instrument"] .colophon-hint{font-size:15px}
+/* The chapter body is narrower than the page, so the index's title and hint share it evenly. */
+@media(min-width:900px){
+  html[data-look="instrument"] .colophon-group{grid-template-columns:minmax(0,2fr) minmax(0,10fr)}
+  html[data-look="instrument"] .colophon-group a{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:899px){
+  html[data-look="instrument"] .colophon-swatches{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* Phones: a row's label goes above its text again (the 3:9 split above would squeeze "The homepage" into 80px). */
+@media(max-width:700px){
+  html[data-look="instrument"] .colophon-rows>div{grid-template-columns:minmax(0,1fr);gap:6px}
 }

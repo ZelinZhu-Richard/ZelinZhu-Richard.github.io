@@ -1,8 +1,14 @@
 // /colophon/ body: how the site is made, what it borrows, and the index of everything on it.
 // site/pages.mjs wraps it in the site frame. Every claim below should stay checkable in the repo (README.md).
+// On the instrument look's markup (site/DESIGN.md "Markup contract"): an opening beside the page's illustration,
+// then seven chapters, each with its giant numeral and pinned heading. site/instrument.mjs writes the shared markup
+// (a leaf module: site/pages.mjs imports this one, so this one imports that, never site/pages.mjs).
 import { siteIndex } from '../palette/index.mjs';
+import { pageScale } from '../../site/ornament.mjs';
+import { chapter, escape, heroScene, opening, two, word } from '../../site/instrument.mjs';
 
-const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The opening's illustration (the asset contract in workspace/scenes).
+export const COLOPHON_HERO = heroScene('colophon');
 const REPO = 'https://github.com/ZelinZhu-Richard/ZelinZhu-Richard.github.io';
 
 export const COLOPHON_DESCRIPTION = 'How Richard Zhu’s site is made: static pages from a build with no npm dependencies, a homepage made with Nuxt and Three.js, what it borrows, and a list of everything on it.';
@@ -15,22 +21,25 @@ const FIGURES = [
   ['deps', 'npm dependencies in the site build'],
 ];
 
-// One row per typeface. face picks the specimen's class in style.css. links: optional [href, label] pairs.
+// One row per typeface. face picks the specimen's class in style.css; a row without a specimen is a note only (the
+// older pages' face is not shown: showing it would download it here). links: optional [href, label] pairs.
 const FACES = [
-  { label: 'Headings', face: 'display', specimen: 'Build. Learn. Repeat.', note: 'TT Neoris, in a trial build. It was kept from an earlier version of the homepage.' },
-  { label: 'Reading text', face: 'body', specimen: 'I will stand in the snow at 3am to see the northern lights.', note: 'Iowan Old Style where the system has it, then Charter, Sitka Text, Cambria or Georgia. Nothing is downloaded.' },
+  { label: 'Headings', face: 'display', specimen: 'Build. Learn. Repeat.', note: 'The system sans, semibold: SF Pro on a Mac, Segoe UI on Windows, Roboto on Android. Nothing is downloaded.' },
+  { label: 'Reading text', face: 'body', specimen: 'I will stand in the snow at 3am to see the northern lights.', note: 'The same system sans, at 18px. Size and weight carry the hierarchy, not a second typeface.' },
   { label: 'Labels and numbers', face: 'mono', specimen: '01 About · Nov 2026–now · 02 / 07', note: 'The system monospace: SF Mono, Menlo or Consolas.' },
   { label: 'The name on the homepage', face: 'name', specimen: 'Richard Zhu', note: 'The homepage’s own serif, in italic: Iowan Old Style where the system has it, then Charter or Georgia. Nothing is downloaded.' },
+  { label: 'Older pages', note: 'A few pages are not on this look yet: the GitHub stars lists, the camera toys and Flash. The stars lists and the camera toys still set headings in TT Neoris, a trial build kept from an earlier version of the homepage, and reading text in Iowan Old Style. Flash sets its controls in Arial and its cards in Instrument Serif, an open-source face it ships with.' },
 ];
 
-// Night-theme values from public/portfolio.css. The test compares them with that file, so they cannot drift.
+// The instrument look's night values from public/portfolio.css (its html[data-look="instrument"] block). The test
+// compares them with that file, so they cannot drift. Each has one job (site/DESIGN.md "Tokens").
 export const SWATCHES = [
-  ['--paper', '#100f15'],
-  ['--card', '#16151c'],
-  ['--line', '#2d2b34'],
-  ['--muted', '#a8a398'],
+  ['--paper', '#0e0d1f'],
+  ['--card', '#14132c'],
+  ['--line', '#29264a'],
+  ['--muted', '#b6b2c8'],
   ['--ink', '#ece9e1'],
-  ['--accent', '#e8743b'],
+  ['--accent', '#39f0a6'],
 ];
 
 // What is not mine. THIRD_PARTY.md and the vendor folders hold the details these sentences summarise.
@@ -42,8 +51,13 @@ const CREDITS = [
     links: [['/colophon/licenses.txt', 'Library licenses'], [`${REPO}/blob/main/THIRD_PARTY.md`, 'Provenance notes']],
   },
   {
+    name: 'Two effects',
+    text: 'Two small effects on the section pages are Canvas UI components by David Haz, vendored as plain JavaScript: Ripple, a ring of light from where a control is pressed, and Glass, a clear lens over the Research page’s publication plate. They draw on a transparent canvas over the page and never change its HTML. Their license lets them ship as part of a website, not on their own.',
+    links: [['https://canvasui.dev/', 'Canvas UI']],
+  },
+  {
     name: 'The sharks',
-    text: 'The ASCII sharks behind most pages are stackedlol/ascii-sharks, vendored and adapted: a pause button, a lower rendering cost and no grid lines.',
+    text: 'The ASCII sharks behind the older pages are stackedlol/ascii-sharks, vendored and adapted: a pause button, a lower rendering cost and no grid lines. The pages on the night look have the night sky instead.',
     links: [['https://github.com/stackedlol/ascii-sharks', 'ascii-sharks']],
   },
   {
@@ -69,15 +83,27 @@ const away = '<span aria-hidden="true">↗</span><span class="visually-hidden"> 
 const textLink = ([href, label]) => `<a href="${escape(href)}"${newTab(href)}>${escape(label)} ${leaves(href) ? away : '<span aria-hidden="true">→</span>'}</a>`;
 const more = (links = []) => links.map(link => `\n<p class="colophon-more">${textLink(link)}</p>`).join('');
 
-const section = (id, title, body) => `<section id="${escape(id)}" class="colophon-section" aria-labelledby="${escape(id)}-title">
-<h2 id="${escape(id)}-title">${escape(title)}</h2>
-${body}
-</section>`;
+// The page's chapters in order: [id, title]. The dial and the giant numeral are the chapter's place ("01" to "07"):
+// the Colophon is not one of the seven sections, so its chapters are read plainly.
+const CHAPTERS = [
+  ['numbers', 'Numbers'],
+  ['build', 'Build'],
+  ['type', 'Type'],
+  ['colour', 'Colour'],
+  ['borrowed', 'Borrowed'],
+  ['limits', 'What it does not do'],
+  ['everything', 'Everything here'],
+];
+const section = (id, body, lead = '') => {
+  const at = CHAPTERS.findIndex(([key]) => key === id);
+  if (at < 0) throw new Error(`Colophon: no chapter called ${id}`);
+  return chapter(two(at + 1), id, escape(CHAPTERS[at][1]), body, { lead });
+};
 
 const figure = ([key, label]) => `<div><dt>${escape(label)}</dt><dd><span data-stat="${escape(key)}">–</span></dd></div>`;
 
-const faceRow = f => `<div><dt>${escape(f.label)}</dt><dd>
-<p class="colophon-specimen colophon-specimen--${escape(f.face)}">${escape(f.specimen)}</p>
+const faceRow = f => `<div><dt>${escape(f.label)}</dt><dd>${f.specimen ? `
+<p class="colophon-specimen colophon-specimen--${escape(f.face)}">${escape(f.specimen)}</p>` : ''}
 <p class="colophon-note">${escape(f.note)}</p>${more(f.links)}
 </dd></div>`;
 
@@ -108,34 +134,38 @@ const groupBlock = (g, i) => `<div class="colophon-group">
 
 /** The page body, for frame() in site/pages.mjs. index: the groups to list; the site's own index unless a test passes one. */
 export function colophonPage({ index = siteIndex() } = {}) {
-  return `<section class="page-intro">
-<p class="eyebrow">Colophon</p>
-<h1>How this site is made</h1>
-<p class="lede">A static site. Its build has no npm dependencies and no framework of its own. One Node script builds it, a test suite checks it, and GitHub Pages serves it. Only the homepage uses a framework: it is a Nuxt app that I build ahead of time and commit.</p>
-</section>
-${section('numbers', 'Numbers', `<dl class="colophon-numbers">
+  const items = index.reduce((n, g) => n + g.items.length, 0);
+  return `${pageScale(CHAPTERS.map(([id, name], i) => ({ id, n: two(i + 1), name })))}
+${opening({
+    id: 'colophon-title',
+    eyebrow: 'How this site is made',
+    title: 'Colophon',
+    lede: 'A static site. Its build has no npm dependencies and no framework of its own. One Node script builds it, a test suite checks it, and GitHub Pages serves it. Only the homepage uses a framework: it is a Nuxt app that I build ahead of time and commit.',
+    art: COLOPHON_HERO,
+  })}
+${section('numbers', `<dl class="colophon-numbers" data-reveal="items">
 ${FIGURES.map(figure).join('\n')}
-</dl>
-<p class="colophon-note">Counted from the built files on every build.</p>`)}
-${section('build', 'Build', `<p>Every page ships as plain HTML, CSS and JavaScript. A build script renders the pages from a few data files and copies each feature from its own folder. The homepage and Contact page are the exception: I build them with Nuxt on my own machine and commit the output, and the site build checks that it still matches its sources before copying it. Then a checker walks the output and fails the build on a broken link, a missing anchor, a JavaScript syntax error or anything that looks like a leaked key.</p>
-<p>A push to main runs the tests, builds the site and deploys it. Nothing is fetched at build time. Of my pages in <a href="#everything">the list below</a>, only Daily calls an outside server: it asks Supabase for my game.</p>
-<div class="actions">${textLink([REPO, 'Source on GitHub'])}</div>`)}
-${section('type', 'Type', `<dl class="colophon-rows">
+</dl>`, 'Counted from the built files on every build.')}
+${section('build', `<p data-reveal="rise">A build script renders the pages from a few data files and copies each feature from its own folder. The homepage and Contact page are the exception: I build them with Nuxt on my own machine and commit the output, and the site build checks that it still matches its sources before copying it. Then a checker walks the output and fails the build on a broken link, a missing anchor, a JavaScript syntax error or anything that looks like a leaked key.</p>
+<p data-reveal="rise">The large picture beside the title on most pages with the night look, and the view from the window in their footers, are objects from the homepage’s room, rendered in Blender ahead of time by scripts in the repository and committed as images. Their models, materials and lighting are made in code; nothing in them is downloaded.</p>
+<p data-reveal="rise">A push to main runs the tests, builds the site and deploys it. Nothing is fetched at build time. Of my pages in <a href="#everything">the list below</a>, only Daily calls an outside server: it asks Supabase for my game.</p>
+<p class="chapter-more" data-reveal="rise">${textLink([REPO, 'Source on GitHub'])}</p>`, 'Every page ships as plain HTML, CSS and JavaScript.')}
+${section('type', `<dl class="colophon-rows" data-reveal="items">
 ${FACES.map(faceRow).join('\n')}
-</dl>`)}
-${section('colour', 'Colour', `<p>Night is the default, so the pages read as a continuation of the homepage. There is one accent, burnt orange, and it is used for one thing per screen.</p>
-<ul class="colophon-swatches">
+</dl>`, 'One plain voice: the system sans for headings and reading text, the system mono for labels and numbers.')}
+${section('colour', `<p data-reveal="rise">The pages on the night look sit under a live night sky, a port of the homepage’s own sky shader; without WebGL 2 they keep a still one drawn in CSS. There is one accent, aurora green, and it has one job: it marks what can be pressed and where you are.</p>
+<ul class="colophon-swatches" data-reveal="items">
 ${SWATCHES.map(swatch).join('\n')}
-</ul>`)}
-${section('borrowed', 'Borrowed', `<dl class="colophon-rows colophon-credits">
+</ul>`, 'Night is the default, so the pages read as a continuation of the homepage.')}
+${section('borrowed', `<dl class="colophon-rows colophon-credits" data-reveal="items">
 ${CREDITS.map(creditRow).join('\n')}
 </dl>`)}
-${section('limits', 'What it does not do', `<dl class="colophon-rows">
+${section('limits', `<dl class="colophon-rows" data-reveal="items">
 ${LIMITS.map(limitRow).join('\n')}
 </dl>`)}
-${section('everything', 'Everything here', `<div class="colophon-index">
+${section('everything', `<div class="colophon-index">
 ${index.map(groupBlock).join('\n')}
-</div>`)}`;
+</div>`, items ? `${word(items)} links, in ${word(index.length).toLowerCase()} groups.` : '')}`;
 }
 
 const PLACEHOLDER = /(<span data-stat="([^"]*)">)[^<]*(<\/span>)/g;

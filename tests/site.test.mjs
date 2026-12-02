@@ -128,9 +128,11 @@ test('Art has Neon Rain and its own copy of the living portrait; About keeps its
   const art = output.get('art/index.html');
   assert.ok(art.includes('href="/video/"'));
   assert.equal(art.match(/data-portrait-figure/g)?.length, 1);
-  assert.match(art, /<section id="portrait"/);
+  assert.match(art, /<section id="portrait" class="chapter"/);
   assert.match(art, /<script type="module" src="\/portrait\/about\.js"><\/script>/);
-  for (const css of ['/work/style.css', '/portrait/portrait.css']) assert.ok(art.includes(`<link rel="stylesheet" href="${css}">`));
+  // Its chapters are the instrument look's own parts; only the portrait needs a stylesheet of its own.
+  assert.ok(art.includes('<link rel="stylesheet" href="/portrait/portrait.css">'));
+  assert.ok(!art.includes('/work/style.css'));
   assert.equal(output.get('about/index.html').match(/data-portrait-figure/g)?.length, 1);
 });
 
@@ -177,9 +179,10 @@ test('Research wears the instrument look: four numbered chapters under a readout
   assert.match(html, /<svg class="orrery"[^>]*aria-hidden="true"/);
   // The scenes are named in the asset contract only (workspace/scenes builds them); every one is in a <picture> with
   // its small file, and nothing else on the page points into /scenes/.
+  // (From 900px the <img srcset> offers both files with their widths, so the browser can take the small one at 1x.)
   const scenes = [...html.matchAll(/(?:src|srcset)="(\/scenes\/[^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(scenes, ['/scenes/research-hero-sm.webp', '/scenes/research-hero.webp', '/scenes/footer-sm.webp', '/scenes/footer.webp']);
-  assert.equal((html.match(/<img src="\/scenes\/[^"]+" alt=""/g) || []).length, 2, 'decorative');
+  assert.deepEqual(scenes, ['/scenes/research-hero-sm.webp', '/scenes/research-hero.webp', '/scenes/research-hero-sm.webp 900w, /scenes/research-hero.webp 1800w', '/scenes/footer-sm.webp', '/scenes/footer.webp', '/scenes/footer-sm.webp 1200w, /scenes/footer.webp 2400w']);
+  assert.equal((html.match(/<img src="\/scenes\/[^"]+" srcset="[^"]+" sizes="[^"]+" alt=""/g) || []).length, 2, 'decorative');
   // The live sky's canvas (workspace/skyfield) with this page's preset, behind everything and hidden from assistive
   // technology; the crank at the top of the window, also hidden. Without JavaScript both stay empty.
   assert.match(html, /<body data-ambient-background="off">\n<canvas class="skyfield" aria-hidden="true" data-preset="research"><\/canvas>\n<div class="sky-sides"/);
@@ -188,8 +191,9 @@ test('Research wears the instrument look: four numbered chapters under a readout
   assert.ok(html.includes('href="/github/stars/research/"'), 'the Research Stack');
   // Research is machine learning on images; the page does not call it neuroscience.
   assert.doesNotMatch(html, /neuroscience/i);
-  // The other pages keep the old look until they move over.
-  for (const [file, page] of pages()) if (file !== 'research/index.html') assert.match(page, /^<!doctype html>\n<html lang="en">\n/, file);
+  // Every other public page wears it too (tests/look.test.mjs checks them page by page); the unlisted /choices/ keeps
+  // the older look, exactly as it was.
+  for (const [file, page] of pages()) assert.match(page, file === 'choices/index.html' ? /^<!doctype html>\n<html lang="en">\n/ : /^<!doctype html>\n<html lang="en" data-look="instrument">\n/, file);
 });
 
 test('experience row layout stays on the rows, never on the tags inside them', async () => {
@@ -229,6 +233,9 @@ test('Al9ha reads as a past project and ZeroMind as the current one', async () =
 test('the pages name the scene images at the sizes workspace/scenes makes them', () => {
   // SCENES (site/pages.mjs) writes the <picture> tags; SCENE_ASSETS (workspace/scenes/build.mjs) is what ships, and its
   // own test reads each file's WebP header. Together: every declared width and height is the file's real size.
+  // Each scene's two files (a page key's hero, Research's, the footer's) must be in SCENE_ASSETS, and nothing else.
   const named = Object.values(SCENES).flatMap(s => [`${s.src} ${s.width}x${s.height}`, `${s.sm} ${s.smWidth}x${s.smHeight}`]);
-  assert.deepEqual(named.sort(), SCENE_ASSETS.map(a => `/scenes/${a.file} ${a.width}x${a.height}`).sort());
+  const made = SCENE_ASSETS.map(a => `/scenes/${a.file} ${a.width}x${a.height}`);
+  assert.deepEqual(named.filter(n => !made.includes(n)), [], 'named by the pages (site/instrument.mjs SCENES) but not in workspace/scenes SCENE_ASSETS');
+  assert.deepEqual(made.filter(m => !named.includes(m)), [], 'made by workspace/scenes but named by no page');
 });

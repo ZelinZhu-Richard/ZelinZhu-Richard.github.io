@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COLOPHON_DESCRIPTION, SWATCHES, colophonPage, fillStats } from '../page.mjs';
+import { COLOPHON_DESCRIPTION, COLOPHON_HERO, SWATCHES, colophonPage, fillStats } from '../page.mjs';
 import { COLOPHON_FILES, buildColophon, countDependencies, finishColophon, siteStats } from '../build.mjs';
 import { siteIndex } from '../../palette/index.mjs';
 import { CLOUD, cloudEnabled } from '../../daily/app/cloud-config.js';
@@ -29,9 +29,9 @@ async function tempDir(t) {
 
 test('the page has one h1, its sections in order, and unique ids', () => {
   assert.equal(count(page, /<h1[\s>]/g), 1);
-  assert.match(page, /<h1>How this site is made<\/h1>/);
+  assert.match(page, /<p class="eyebrow" data-reveal="eyebrow" data-trace="start">How this site is made<\/p>\n<h1 id="colophon-title" data-reveal="lines" data-parallax-top="14">Colophon<\/h1>/);
   const titles = ['Numbers', 'Build', 'Type', 'Colour', 'Borrowed', 'What it does not do', 'Everything here'];
-  const places = titles.map(title => page.indexOf(`>${title}</h2>`));
+  const places = titles.map(title => page.indexOf(`> ${title}</h2>`));
   assert.ok(places.every(at => at > 0), 'every section heading is present');
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
   assert.equal(count(page, /<h2[\s>]/g), titles.length);
@@ -43,6 +43,23 @@ test('the page has one h1, its sections in order, and unique ids', () => {
   for (const [, id] of page.matchAll(/aria-labelledby="([^"]+)"/g)) assert.ok(ids.includes(id), `the label #${id} exists`);
 });
 
+test('the page is on the instrument markup: the opening beside its illustration, seven numbered chapters, the page scale', () => {
+  assert.match(page, /^<nav class="page-scale" aria-label="Page scale">/);
+  assert.ok(page.includes('<section class="opening opening--art" aria-labelledby="colophon-title">'));
+  assert.deepEqual(COLOPHON_HERO, { src: '/scenes/colophon-hero.webp', sm: '/scenes/colophon-hero-sm.webp', width: 1800, height: 1500, smWidth: 900, smHeight: 750 });
+  assert.ok(page.includes('srcset="/scenes/colophon-hero-sm.webp" width="900" height="750">\n<img src="/scenes/colophon-hero.webp" srcset="/scenes/colophon-hero-sm.webp 900w, /scenes/colophon-hero.webp 1800w" sizes="min(55vw, 108vh - 104px)" alt="" width="1800" height="1500" loading="eager" fetchpriority="high"'));
+  const chapters = [...page.matchAll(/<section id="([\w-]+)" class="chapter" aria-labelledby="\1-title" data-trace="stop">\n<span class="rule rule--down" aria-hidden="true" data-reveal="rule"><span><\/span><\/span>\n<header class="chapter-rail"><span class="chapter-numeral" aria-hidden="true" data-drift="44">(\d\d)<\/span><h2 id="\1-title" data-reveal="lines"><span class="dial" data-count>(\d\d)<\/span> ([^<]+)<\/h2><\/header>/g)].map(m => [m[1], m[2], m[3], m[4]]);
+  assert.deepEqual(chapters.map(([id]) => id), ['numbers', 'build', 'type', 'colour', 'borrowed', 'limits', 'everything']);
+  chapters.forEach(([, numeral, dial], i) => assert.equal(numeral, String(i + 1).padStart(2, '0')) || assert.equal(dial, numeral));
+  // The page scale marks every chapter, in order, and links to it.
+  const scale = page.slice(0, page.indexOf('</nav>'));
+  assert.deepEqual([...scale.matchAll(/<a href="#([\w-]+)"><span class="scale-n">(\d\d)<\/span>/g)].map(m => [m[1], m[2]]), chapters.map(([id, n]) => [id, n]));
+  // Leads are plain sentences that fill in as they are read; the index's counts its own rows.
+  const items = siteIndex().reduce((n, g) => n + g.items.length, 0);
+  assert.ok(page.includes(`<p class="chapter-lead" data-reveal="rise" data-fill>${items} links, in seven groups.</p>`) || siteIndex().length !== 7);
+  assert.ok(page.includes('<p class="chapter-lead" data-reveal="rise" data-fill>Every page ships as plain HTML, CSS and JavaScript.</p>'));
+});
+
 // Runs once site/pages.mjs renders the page; until then there is no frame to check against.
 test('inside the site frame the body is unchanged, its ids stay unique and its stylesheet is linked', async t => {
   const { pages } = await import('../../../site/pages.mjs');
@@ -50,6 +67,8 @@ test('inside the site frame the body is unchanged, its ids stay unique and its s
   if (!framed) return t.skip('site/pages.mjs does not render /colophon/ yet');
   assert.ok(framed.includes(page));
   assert.ok(framed.includes('<link rel="stylesheet" href="/colophon/style.css">'));
+  // The swatches, the type notes and the credits describe the instrument look, so the page must wear it.
+  assert.match(framed, /^<!doctype html>\n<html lang="en" data-look="instrument">/, 'the Colophon wears the look it describes');
   assert.ok(framed.includes(`<meta name="description" content="${escape(COLOPHON_DESCRIPTION)}">`));
   assert.ok(framed.includes('<link rel="canonical" href="https://zelinzhu-richard.github.io/colophon/">'));
   assert.ok(!framed.includes('noindex'));
@@ -197,11 +216,17 @@ test('the stylesheet uses its own prefix and tokens only, and nothing moves', as
   for (const [query] of css.matchAll(/@media\((?:max|min)-width:\d+px\)/g)) assert.ok(shared.includes(query), `${query} is a breakpoint the shared stylesheet uses`);
   assert.match(css, /\[data-stat="deps"\]\{color:var\(--accent\)\}/);
   assert.equal(count(rules, /var\(--accent\)/g), 2, 'the zero, and the hovered title');
+  // On phones a row's label goes back above its text on the look too: the look's 3:9 split (more specific than the
+  // phone rule) would squeeze "The homepage" at 21px into an 80px column, over the start of its text.
+  const phones = css.slice(css.lastIndexOf('@media(max-width:700px){'));
+  assert.match(phones, /^@media\(max-width:700px\)\{\s*html\[data-look="instrument"\] \.colophon-rows>div\{grid-template-columns:minmax\(0,1fr\);gap:6px\}/);
+  assert.ok(css.lastIndexOf('@media(max-width:700px){') > css.indexOf('html[data-look="instrument"] .colophon-rows>div{grid-template-columns:minmax(0,3fr) minmax(0,9fr)'), 'after the 3:9 rule, so it wins on phones');
 });
 
-test('the swatches show the real night tokens', async () => {
+test('the swatches show the instrument look’s real night tokens', async () => {
   const css = await read('public/portfolio.css');
-  const start = css.indexOf(':root{');
+  const start = css.indexOf('html[data-look="instrument"]{');
+  assert.ok(start > 0, 'portfolio.css has the instrument block');
   const night = css.slice(start, css.indexOf('}', start));
   assert.deepEqual(SWATCHES.map(([token]) => token), ['--paper', '--card', '--line', '--muted', '--ink', '--accent']);
   for (const [token, hex] of SWATCHES) {
@@ -212,17 +237,47 @@ test('the swatches show the real night tokens', async () => {
 
 test('the type notes match the font stacks and the font files that ship', async () => {
   const css = await read('public/portfolio.css');
-  const stack = name => css.match(new RegExp(`${name}:([^;}\\n]+)`))[1];
-  assert.match(stack('--font-display'), /^Neoris,/);
-  // "TT Neoris, in a trial build. It was kept from an earlier version of the homepage": the file stays at its old address.
+  const start = css.indexOf('html[data-look="instrument"]{');
+  const instrument = css.slice(start, css.indexOf('}', start));
+  const stack = (block, name) => block.match(new RegExp(`${name}:([^;}\\n]+)`))[1];
+  // "The system sans, semibold: SF Pro on a Mac, Segoe UI on Windows, Roboto on Android. Nothing is downloaded."
+  for (const name of ['--font-display', '--font-body']) {
+    const faces = stack(instrument, name);
+    assert.match(faces, /^-apple-system,BlinkMacSystemFont,"SF Pro (?:Display|Text)",/, name);
+    for (const face of ['Segoe UI', 'Roboto']) assert.ok(faces.includes(face), `${name} has ${face}`);
+    assert.doesNotMatch(faces, /Neoris|Iowan|serif"|Georgia/, `${name} is one plain sans`);
+  }
+  assert.match(css, /html\[data-look="instrument"\] :is\(h1,h2,h3\)\{font-family:var\(--font-display\);font-style:normal;font-weight:600/, 'headings are semibold');
+  assert.match(css, /html\[data-look="instrument"\] body\{[^}]*font-size:18px/, 'reading text at 18px');
+  assert.doesNotMatch(css, /fonts\.googleapis|fonts\.gstatic/, 'nothing is downloaded from a font service');
+  for (const face of ['SF Mono', 'Menlo', 'Consolas']) assert.ok(stack(instrument, '--font-mono').includes(face), face);
+  // "A few pages are not on this look yet: the GitHub stars lists, the camera toys and Flash. The stars lists and the
+  // camera toys still set headings in TT Neoris, a trial build kept from an earlier version of the homepage, and reading
+  // text in Iowan Old Style. Flash sets its controls in Arial and its cards in Instrument Serif, an open-source face it
+  // ships with."
+  const legacy = css.slice(css.indexOf(':root{'), css.indexOf('}', css.indexOf(':root{')));
+  assert.match(stack(legacy, '--font-display'), /^Neoris,/);
+  assert.match(stack(legacy, '--font-body'), /^"Iowan Old Style",/);
   const neoris = '/_nuxt/TTNeorisTrialRegular.CykOY4gR.ttf';
   assert.match(css, new RegExp(`font-family:Neoris;\\s*src:url\\('${neoris.replace(/\./g, '\\.')}'\\)`));
   assert.ok(existsSync(repo(`public${neoris}`)), 'the Neoris file still ships');
-  const body = stack('--font-body');
-  const order = ['Iowan Old Style', 'Charter', 'Sitka Text', 'Cambria', 'Georgia'].map(face => body.indexOf(face));
-  assert.ok(order.every(at => at >= 0) && order.join() === [...order].sort((a, b) => a - b).join(), 'the reading faces, in the order the page names them');
-  assert.doesNotMatch(css, /fonts\.googleapis|fonts\.gstatic/, 'nothing is downloaded from a font service');
-  for (const face of ['SF Mono', 'Menlo', 'Consolas']) assert.ok(stack('--font-mono').includes(face), face);
+  const stars = await read('workspace/github-stars/build.mjs');
+  assert.match(stars, /<html lang="en"><head>/, 'the stars page is still on the older look');
+  assert.doesNotMatch(stars, /data-look/, 'the stars page is still on the older look');
+  for (const toy of ['ppiano', 'gym', 'domainexp']) {
+    const html = await read(`workspace/${toy}/index.html`);
+    assert.doesNotMatch(html, /data-look=/, `${toy} is still on the older look`);
+    assert.match(await read(`workspace/${toy}/style.css`), /Neoris|var\(--font-display\)/, `${toy} takes the older look's faces`);
+  }
+  // Flash is built outside the frame: no look, the sharks' background, Arial for its controls.
+  const flash = await read('workspace/flash/index.html');
+  assert.doesNotMatch(flash, /data-look=/, 'Flash is still on the older look');
+  assert.match(await read('workspace/flash/editor.css'), /^:root\{[^}]*font-family:Arial,Helvetica,sans-serif/);
+  assert.ok(page.includes('the GitHub stars lists, the camera toys and Flash.'), 'the Colophon names every page that is not on the look');
+  assert.ok(existsSync(repo('workspace/flash/assets/InstrumentSerif-Regular.ttf')) && existsSync(repo('workspace/flash/assets/OFL.txt')), 'Flash ships Instrument Serif with its licence');
+  assert.match(await read('workspace/flash/card.css'), /font-family:FlashSerif;src:url\('\.\/assets\/InstrumentSerif-Regular\.ttf'\)/);
+  // The Colophon shows no specimen in the older face: on this page it would download the trial font.
+  assert.doesNotMatch(await read('workspace/colophon/style.css'), /Neoris/);
   // The name on the homepage: its own --serif stack in italic, and no font file of its own.
   const home = await read('workspace/home/app/assets/css/home.css');
   const serif = home.match(/--serif:\s*([^;]+);/)[1].trim();
@@ -231,6 +286,40 @@ test('the type notes match the font stacks and the font files that ship', async 
   assert.doesNotMatch(home, /@font-face|url\([^)]*\.(?:woff2?|ttf|otf)/, 'the homepage downloads no font');
   assert.ok((await read('workspace/colophon/style.css')).includes(`.colophon-specimen--name{font-family:${serif.replace(/, /g, ',')};font-style:italic;`), 'the specimen uses the homepage stack');
   assert.ok(page.includes('Iowan Old Style where the system has it, then Charter or Georgia. Nothing is downloaded.'));
+});
+
+test('the pictures are the site’s own renders: every hero and the footer view, with the scripts that made them', async () => {
+  // "The large picture beside the title on most pages with the night look, and the view from the window in their
+  // footers, are objects from the homepage’s room, rendered in Blender ahead of time by scripts in the repository and
+  // committed as images. Their models, materials and lighting are made in code; nothing in them is downloaded."
+  // ("Most": a blog post has no picture of its own, and the pages built outside the frame have neither.)
+  assert.ok(page.includes('The large picture beside the title on most pages with the night look, and the view from the window in their footers,'));
+  const { SCENE_ASSETS } = await import('../../scenes/build.mjs');
+  const { HERO_KEYS } = await import('../../../site/instrument.mjs');
+  const files = SCENE_ASSETS.map(a => a.file);
+  for (const key of ['research', ...HERO_KEYS]) assert.ok(files.includes(`${key}-hero.webp`) && existsSync(repo(`workspace/scenes/art/${key}-hero.webp`)), key);
+  assert.ok(files.includes('footer.webp'));
+  for (const script of ['render_hero.py', 'render_footer.py', 'set-a/render_set_a.py', 'set-b/render_blog.py', 'set-b/render_daily.py', 'set-b/render_skills.py', 'set-b/render_colophon.py', 'set-b/render_lost.py']) assert.ok(existsSync(repo(`workspace/scenes/tools/${script}`)), script);
+  for (const key of ['about', 'projects', 'work', 'art', 'fun']) assert.ok(existsSync(repo(`workspace/scenes/tools/set-a/scene_${key}.py`)), key);
+  assert.match(await read('workspace/scenes/README.md'), /No downloaded images, models, fonts, HDRIs or textures/);
+  assert.ok(page.includes('rendered in Blender ahead of time by scripts in the repository and committed as images'));
+});
+
+test('the colour and credit notes match what the section pages run', async () => {
+  const { LOOKS } = await import('../../../site/pages.mjs');
+  // "The section pages sit under a live night sky, a port of the homepage’s own sky shader; without WebGL 2 they keep a
+  // still one drawn in CSS." and "The section pages have the night sky instead" (of the sharks).
+  assert.equal(LOOKS.instrument.sky, true);
+  assert.equal(LOOKS.instrument.ambient, 'off', 'no sharks on the instrument look');
+  assert.match(await read('workspace/skyfield/README.md'), /port of the approved shader in\s+`workspace\/home\/engine\/sky\/sky\.js`/);
+  assert.match(await read('workspace/skyfield/README.md'), /Without WebGL2 nothing is\s+drawn/);
+  // "Canvas UI components by David Haz ... Ripple ... and Glass, a clear lens over the Research page’s publication plate."
+  for (const file of ['workspace/canvasui/vendor/ripple.js', 'workspace/canvasui/vendor/glass.js']) assert.match(await read(file), /MIT \+ Commons Clause License Condition v1\.0[\s\S]*Copyright \(c\) 2026 David Haz/, file);
+  const adapter = await read('workspace/canvasui/adapter.js');
+  assert.match(adapter, /root\.querySelector\('\.plate'\)/, 'Glass mounts over the publication plate');
+  assert.match(adapter, /\.chapter-more a/, 'Ripple answers the chapters’ links');
+  assert.match(await read('THIRD_PARTY.md'), /## Canvas UI/);
+  assert.ok(page.includes('href="https://canvasui.dev/" target="_blank" rel="noopener noreferrer"'));
 });
 
 // /colophon/licenses.txt: the license texts of what the homepage bundles. It is written once from

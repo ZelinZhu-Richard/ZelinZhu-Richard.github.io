@@ -103,8 +103,11 @@ test('static route includes every repo without JavaScript and excludes authoring
 });
 
 test('star library is linked from About and from the site index on the homepage and Contact page', async () => {
-  // The site menu is the seven stones; Stars sits at the bottom of About.
-  assert.match(pages().get('about/index.html'), /<section class="about-more"[\s\S]*href="\/github\/stars\/"/);
+  // The site menu is the seven stones; Stars sits at the bottom of About, in its last chapter, "More about me".
+  const about = pages().get('about/index.html');
+  const more = about.slice(about.indexOf('<section id="more" class="chapter"'), about.indexOf('</section>', about.indexOf('<section id="more" class="chapter"')));
+  assert.match(more, /<h2 id="more-title"[^>]*>[\s\S]*More about me<\/h2>/);
+  assert.match(more, /<a href="\/github\/stars\/"><span class="index-name">Stars<\/span>/);
   // The homepage's own menu is the seven sections; the build adds the site index (workspace/palette/index.mjs) to both pages.
   const { indexItem, siteIndex } = await import('../workspace/palette/index.mjs');
   assert.equal(indexItem('/github/stars/').title, 'GitHub stars');

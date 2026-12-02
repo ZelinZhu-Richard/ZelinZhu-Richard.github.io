@@ -148,7 +148,7 @@ test('unpublishable posts fail the feed the same way they fail the pages', () =>
 
 test('the pages link to the address the feed is written at, and share its description', () => {
   assert.equal(FEED_PATH, '/blog/feed.xml');
-  assert.ok(blogIndex([]).includes(`<p class="blog-feed"><a href="${FEED_PATH}">RSS feed</a></p>`));
+  assert.ok(blogIndex([]).includes(`<p class="blog-feed" data-reveal="rise"><a href="${FEED_PATH}">RSS feed</a></p>`));
   assert.ok(blogPost(post()).includes(`<a href="${FEED_PATH}">RSS feed</a>`));
   assert.ok(blogIndex([]).includes(FEED_DESCRIPTION));
 });

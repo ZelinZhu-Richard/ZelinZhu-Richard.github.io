@@ -748,7 +748,7 @@ export function mountSkyfield(canvas, options = {}) {
   const autoT = o.tier === undefined || o.tier === 'auto';
   let model = resolvePreset(o.preset, o.seed);
   let tier = autoT ? autoTier(W) : Math.min(2, Math.max(0, Math.round(Number(o.tier)) || 0));
-  const S = { status: 'pending', frames: 0, compileMs: 0, drawMs: 0, interval: 0, scale: 0, governor: 1, steps: 0, paused: false, hidden: false, offscreen: false, lost: false, software: false };
+  const S = { status: 'pending', frames: 0, compileMs: 0, drawMs: 0, interval: 0, scale: 0, governor: 1, steps: 0, paused: false, held: false, hidden: false, offscreen: false, lost: false, software: false };
   const now = () => (W.performance ? W.performance.now() : Date.now());
   const raf = (f) => W.requestAnimationFrame(f);
   const ds = (v) => canvas.dataset && (canvas.dataset.skyfield = v);
@@ -860,7 +860,8 @@ export function mountSkyfield(canvas, options = {}) {
     const dt = last ? Math.min(t - last, 100) : 0;
     if (last) govern(t - last);
     last = t;
-    const moving = !still();
+    // Held (hold(true)): nothing drifts, twinkles or eases, and it redraws only when its zones change, where it was.
+    const moving = !still() && !S.held;
     if (!shown) Object.assign(cur, target);
     let easing = false;
     if (moving) {
@@ -966,11 +967,11 @@ export function mountSkyfield(canvas, options = {}) {
     ready,
     setScroll(p) {
       target.scroll = Math.max(0, unit(p));
-      if (!still()) kick();
+      if (!still() && !S.held) kick();
     },
     setPointer(x, y) {
       [target.px, target.py] = [unit(x), unit(y)];
-      if (!still()) kick();
+      if (!still() && !S.held) kick();
     },
     setQuietZones(list) {
       zones = list ? [...list].filter(Boolean) : null;
@@ -983,6 +984,13 @@ export function mountSkyfield(canvas, options = {}) {
     },
     pause: () => ((S.paused = true), (last = 0)),
     resume: () => ((S.paused = false), kick()),
+    // Hold the sky still where it is (a visitor's pause; the page's own stillness), or let it move again. Unlike pause(),
+    // a held sky still redraws when its quiet zones change, so text keeps the dimmed sky under it.
+    hold(on = true) {
+      S.held = Boolean(on);
+      last = 0;
+      kick();
+    },
     stats: () => ({ ...S, tier, preset: model.name, seed: model.seed, fps: o.fps, reducedMotion: still(), width: canvas.width, height: canvas.height, cssWidth: css.w, cssHeight: css.h, time, measuredFps: S.interval ? 1000 / S.interval : 0 }),
     dispose() {
       if (S.status === 'disposed') return;

@@ -8,7 +8,7 @@ import {
   TIMING, revealLength, odometerLength, batchDelay, arrivalPlan, clamp, lerp, damp, easeOutCubic, scrollProgress, viewProgress,
   parallaxOffset, parallaxTop, revealMode, passedMiddle, groupLines, odometer, countAt, tilt, ORRERY, orreryPose, crankPose, skyOptions,
   quietZones, ROLL, TILT, LATE, boot, jumpedPast, FILL, lineFill, wordFill, wordTokens, TRACE, tracePath, traceLengthAt, tracePointAt,
-  traceTarget, unionRect, skyBoxes,
+  traceTarget, unionRect, skyBoxes, afterJump, SETTLE,
 } from '../motion.js';
 import { SKYFIELD_PRESET_NAMES } from '../../skyfield/skyfield.js';
 import { pages } from '../../../site/pages.mjs';
@@ -187,6 +187,9 @@ test('the quiet boxes for the sky leave the hero illustration and the footer sce
   // The words as two boxes: the eyebrow and the wide title; then the narrower lede and interests, left of the
   // illustration (one box round all four would dim the sky behind its left half).
   assert.deepEqual(rest, [els['.site-header'], { left: 245, top: 150, width: 830, height: 230 }, { left: 249, top: 420, width: 600, height: 422 }, els['.footer-call'], notes[0].rect], 'the header, the words, the invitation (not the whole footer), a shown note');
+  // A part hidden until a script fills it in (404's address line) has no box: it does not stretch the words' box.
+  words.push(['P', { top: 0, left: 0, width: 0, height: 0 }]);
+  assert.deepEqual(skyBoxes(doc, el => el.rect).rest[2], { left: 249, top: 420, width: 600, height: 422 });
   assert.equal(unionRect([]), null);
   // A page without a scene or an opening: the column from <main>'s top, and the whole footer.
   const plain = { querySelector: s => (s === 'main' ? { rect: els.main } : s === '.site-footer' ? { rect: els['.site-footer'] } : null), querySelectorAll: () => [] };
@@ -261,12 +264,35 @@ test('the live sky: options from the page\'s canvas, the sky\'s own tiers, quiet
   assert.equal(quietZones(Array.from({ length: 10 }, (_, i) => ({ x: i * 10, y: 0, width: 5, height: 5 })), 1000, 800).length, 6, 'at most the six the sky draws');
 });
 
-test('the hover selectors name things the Research page has, and the late-marked blocks exist', () => {
-  const classes = new Set([...research.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(/\s+/)));
+test('the hover selectors name things the instrument pages have, and the late-marked blocks exist', () => {
+  // Across every page on the look (Research has the plate, the ledger and the readout; About and the others the rest).
+  const html = [...pages().values()].filter(page => page.includes('data-look="instrument"')).join('\n');
+  const classes = new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(/\s+/)));
   for (const selector of [...ROLL.split(','), ...TILT.split(','), ...LATE.map(([s]) => s)]) {
     if (selector === '.stone-next') continue; // added by the stones build (workspace/stones), after pages.mjs
     for (const name of selector.match(/\.[\w-]+/g)) assert.ok(classes.has(name.slice(1)), `${selector}: .${name.slice(1)}`);
   }
+});
+
+test('after a jump, once the scroll settles, nothing at or above the window\'s foot stays hidden', async () => {
+  const [top, bottom] = [5000, 5600];
+  // Wholly above the window: at once.
+  assert.equal(afterJump(top, bottom, 6000, 900), -1);
+  assert.equal(revealMode(afterJump(top, bottom, 6000, 900), 900), 'instant');
+  // Straddling the top, or in its upper half: at once (revealMode); lower in the window: it plays.
+  assert.equal(revealMode(afterJump(top, bottom, 5200, 900), 900), 'instant');
+  assert.equal(revealMode(afterJump(top, bottom, 4700, 900), 900), 'instant');
+  assert.equal(revealMode(afterJump(top, bottom, 4300, 900), 900), 'animate');
+  // In the strip at the foot the observer does not count (its -8% margin): still shown once the scroll settles.
+  assert.equal(afterJump(top, bottom, 4130, 900), 870);
+  // Still below the window: left for the observer.
+  assert.equal(afterJump(top, bottom, 4100, 900), null);
+  assert.equal(afterJump(top, bottom, 3000, 900), null);
+  // It runs on a timer after the last scroll event, not on a frame (frames wait while a page is hidden), and only once.
+  assert.ok(SETTLE >= 100 && SETTLE <= 300);
+  const source = await readFile(new URL('../motion.js', import.meta.url), 'utf8');
+  assert.match(source, /win\.addEventListener\('scroll', \(\) => \{ win\.clearTimeout\(settling\); settling = win\.setTimeout\(settle, SETTLE\); \}, \{ passive: true \}\);/);
+  assert.match(source, /const at = afterJump\(top, bottom, view\.y, view\.h\);/);
 });
 
 test('the module does nothing on a page without the instrument look, and is small', async () => {
@@ -283,4 +309,32 @@ test('the module does nothing on a page without the instrument look, and is smal
   assert.doesNotMatch(source, /setInterval/);
   assert.match(source, /if \(again\) request\(\); else last = 0;/);
   assert.doesNotMatch(source, /\.innerHTML\s*=|eval\(|new Function/);
+});
+
+test('the module ships without its comments, and is the same module', async () => {
+  const { stripComments, buildMotion } = await import('../build.mjs');
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { pathToFileURL } = await import('node:url');
+  const source = await readFile(new URL('../motion.js', import.meta.url), 'utf8');
+  const out = await mkdtemp(join(tmpdir(), 'motion-build-'));
+  try {
+    assert.deepEqual(await buildMotion(out), ['motion/motion.js']);
+    const shipped = await readFile(join(out, 'motion', 'motion.js'), 'utf8');
+    assert.equal(shipped, stripComments(source));
+    assert.ok(shipped.length < source.length * 0.8, `${shipped.length} of ${source.length} bytes`);
+    assert.doesNotMatch(shipped, /^\s*\/\//m, 'no comment lines');
+    // It loads, and exports exactly what the source does, with the same values.
+    const built = await import(pathToFileURL(join(out, 'motion', 'motion.js')).href);
+    const original = await import('../motion.js');
+    assert.deepEqual(Object.keys(built).sort(), Object.keys(original).sort());
+    assert.deepEqual(built.TIMING, original.TIMING);
+    assert.deepEqual(built.arrivalPlan([['header', 9], ['eyebrow', 1], ['lines', 2]]), original.arrivalPlan([['header', 9], ['eyebrow', 1], ['lines', 2]]));
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+  // Strings, template literals and comments after code are left alone; a template literal's lines are kept verbatim.
+  assert.equal(stripComments("// a\nconst a = '//x'; // b\n/**\n * c\n */\nconst t = `\n// kept\n`;\n\n"), "const a = '//x'; // b\nconst t = `\n// kept\n`;\n");
+  assert.throws(() => stripComments('/* open\nconst a = 1;'), /never closed/);
 });

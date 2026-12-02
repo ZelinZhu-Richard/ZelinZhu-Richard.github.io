@@ -3,8 +3,10 @@
 The image a link to the site shows on LinkedIn, X, iMessage and Slack.
 
 Most pages used to share `/richard.jpg`, a tall portrait (507x800). A link preview is wide, about
-1.91:1, so it showed a strip of the photo. Each page now gets a 1200x630 card set in the site's own
-type: night paper, one panel, one orange hard shadow.
+1.91:1, so it showed a strip of the photo. Each page now gets a 1200x630 card in the site's own look,
+the night instrument (`site/DESIGN.md`): night paper, one plate with registration marks at its corners,
+the eyebrow's aurora dash as the one accent, the plain sans, and a graduated rule above the signature.
+No shadow and no amber.
 
 ## How it works
 
@@ -39,8 +41,9 @@ python3 workspace/og/make_cards.py
 This is local macOS tooling. It needs:
 
 - Python 3 with Pillow.
-- TT Neoris from `public/_nuxt/` (headings).
-- The system fonts Iowan Old Style (reading text; Charter is the fallback) and Menlo (labels).
+- The macOS system fonts Helvetica Neue (Medium for the title and the name, Regular for the text; it
+  stands in the pages' own font stack for the system sans) and Menlo (labels and the address). No font
+  file is read from the repository, so the trial fonts in `public/_nuxt/` are not used.
 
 If a font is missing the script stops and names it. On one machine the same input gives the same
 bytes. A different Pillow or macOS version can shift a few pixels, so commit redrawn PNGs only when
@@ -76,8 +79,9 @@ delete its entry and its PNG. The tests fail if either one is missing the other.
 ## What the tests hold in place
 
 - Each card has a 1200x630 PNG, and each PNG has a card.
-- The colours in `make_cards.py`, and in the PNGs, are the night tokens in `public/portfolio.css`.
-  If a token changes, change the script and redraw.
+- The colours in `make_cards.py`, and in the PNGs, are the instrument look's night tokens in
+  `public/portfolio.css` (`html[data-look="instrument"]`): the paper, the plate, its registration
+  marks and the aurora dash are checked pixel by pixel. If a token changes, change the script and redraw.
 - A card's text still says what its page says. If a page's copy changes, change the card and redraw.
   The pages checked are listed in the test.
 

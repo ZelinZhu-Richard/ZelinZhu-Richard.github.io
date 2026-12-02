@@ -65,20 +65,29 @@ test('every card has a committed 1200x630 PNG under 400 kB, and nothing else sit
   assert.deepEqual((await readdir(images)).filter(file => file.endsWith('.png')).sort(), cards().map(c => `${c.name}.png`).sort(), 'a PNG without a card would never ship; delete it');
 });
 
-test('the cards wear the night theme: the script and the committed PNGs match public/portfolio.css', async () => {
-  const night = (await readFile(repo('public/portfolio.css'), 'utf8')).split('html[data-theme="paper"]')[0];
+test('the cards wear the instrument look: the script and the committed PNGs match public/portfolio.css', async () => {
+  // The night tokens of html[data-look="instrument"] (site/DESIGN.md "Tokens"), before its chart-paper variant.
+  const css = await readFile(repo('public/portfolio.css'), 'utf8');
+  const start = css.indexOf('html[data-look="instrument"]{');
+  const night = css.slice(start, css.indexOf('}', start));
   const token = name => night.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})\\b`, 'i'))?.[1].toLowerCase();
-  const shade = night.match(/--shadow:[^;]*?(#[0-9a-f]{6})\b/i)?.[1].toLowerCase();
   const script = await readFile(new URL('../make_cards.py', import.meta.url), 'utf8');
-  const drawn = Object.fromEntries([...script.matchAll(/^([A-Z]+) = '(#[0-9a-f]{6})'$/gm)].map(m => [m[1], m[2]]));
-  assert.deepEqual(drawn, { PAPER: token('paper'), CARD: token('card'), INK: token('ink'), MUTED: token('muted'), FAINT: token('faint'), LINE: token('line'), ACCENT: token('accent'), SHADE: shade }, 'a token changed: update make_cards.py and redraw the cards');
+  const drawn = Object.fromEntries([...script.matchAll(/^([A-Z_]+) = '(#[0-9a-f]{6})'$/gm)].map(m => [m[1], m[2]]));
+  assert.deepEqual(drawn, { PAPER: token('paper'), CARD: token('card'), INK: token('ink'), MUTED: token('muted'), FAINT: token('faint'), LINE: token('line'), LINE_STRONG: token('line-strong'), ACCENT: token('accent') }, 'a token changed: update make_cards.py and redraw the cards');
+  // One plain sans and the system mono; no trial face and no amber (the look keeps amber for its one sun).
+  assert.doesNotMatch(script, /Neoris|Seasons|_nuxt|Iowan|#ffb469/i);
   for (const { name } of cards()) {
     const at = pixels(await readFile(join(images, `${name}.png`)));
+    // Night paper round a plate (no shadow on any side), the plate's top-left registration mark 6px outside its corner.
     assert.deepEqual(
-      { canvas: at(10, 10), border: at(56, 300), panel: at(80, 300), shadow: at(1138, 300), below: at(600, 572), corner: at(1190, 620) },
-      { canvas: drawn.PAPER, border: drawn.INK, panel: drawn.CARD, shadow: drawn.ACCENT, below: drawn.ACCENT, corner: drawn.PAPER },
-      `${name}.png was drawn with other colours: run python3 workspace/og/make_cards.py`,
+      { canvas: at(10, 10), plate: at(80, 300), right: at(1172, 300), below: at(600, 604), corner: at(1190, 620), mark: at(58, 46), markArm: at(50, 54) },
+      { canvas: drawn.PAPER, plate: drawn.CARD, right: drawn.PAPER, below: drawn.PAPER, corner: drawn.PAPER, mark: drawn.FAINT, markArm: drawn.FAINT },
+      `${name}.png was drawn with other colours or another layout: run python3 workspace/og/make_cards.py`,
     );
+    // The eyebrow's aurora dash, the card's one accent: left of the label, near the top of the plate.
+    let dash = 0;
+    for (let y = 100; y < 140; y += 1) for (let x = 112; x < 140; x += 1) if (at(x, y) === drawn.ACCENT) dash += 1;
+    assert.ok(dash >= 28, `${name}.png has its aurora dash (${dash} px)`);
   }
 });
 

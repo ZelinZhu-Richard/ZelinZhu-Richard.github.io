@@ -26,32 +26,38 @@ The two pages download no fonts: they use the system serif and monospace stacks 
 
 ## Display fonts: an open item
 
-Two display fonts used by the other pages are third-party trial or demo builds. They were kept from an earlier version of the homepage and still ship at their old addresses, which the shared stylesheet `public/portfolio.css` loads:
+Two display fonts are third-party trial or demo builds. They were kept from an earlier version of the homepage and still ship at their old addresses. Since December 2026 the pages on the night instrument look (every public page `site/pages.mjs` frames, About to 404, and Daily) use the system sans and mono and load neither. `public/portfolio.css` still declares both, but only the pages still on the older look set text in them (a browser fetches a face only for text set in it): the GitHub stars lists, the camera toys (Paper Piano, Gym, Domain Expansion; The Seasons on Paper Piano and Gym) and the unlisted `/choices/`. The share cards (`workspace/og/`) no longer draw text in either; they are set in the macOS system fonts Helvetica Neue and Menlo, rasterised into the images, and no font file of theirs ships.
 
 - `public/_nuxt/TTNeorisTrialRegular.CykOY4gR.ttf`: TT Neoris Trial Regular, © 2023 TypeType, the headings face (`--font-display`). The license note inside the font file says the trial is for evaluation only, not for commercial or personal use, and points to https://typetype.org/licensing/.
 - `public/_nuxt/fonnts.com-theseasons-it.CUCq9ttA.otf`: The Seasons Italic by Elena Genova, named “FSP DEMO” in the file, used by a few pages such as Paper Piano and Gym. The file carries no license text.
 
-Neither is licensed for this use as far as this repository shows. Buying licenses or replacing both with faces whose licenses allow web use is still to do.
+Neither is licensed for this use as far as this repository shows. Buying licenses or replacing both with faces whose licenses allow web use (or moving the remaining pages onto the instrument look) is still to do.
+
+Flash sets its cards in Instrument Serif (SIL Open Font License 1.1), which ships with its licence in `workspace/flash/assets/`.
 
 ## Ocean background
 
 The decorative ocean background uses [stackedlol/ascii-sharks](https://github.com/stackedlol/ascii-sharks), pinned to commit `c521e24a787e6d4cc460d4cf2b9815f25e4fe453`. Vendored TypeScript, browser JavaScript, and local adaptations are in `workspace/ascii-sharks/vendor/`; attribution and upstream license status are in `workspace/ascii-sharks/NOTICE.txt`. The site serves this code locally with no runtime dependencies or external requests. Local changes add pause/resume, limit rendering cost, and remove grid lines. The shared build adds this background to every generated HTML page.
 
+## Page illustrations
+
+The large picture beside each inner page's title (`/scenes/<page>-hero.webp`) and the window view in the footer (`/scenes/footer.webp`) are original renders made for this site, in `workspace/scenes/`. Each is an object from the homepage's room, built, lit and rendered headless in Blender by the scripts in `workspace/scenes/tools/` (Research's and the footer's), `tools/set-a/` (About, Projects, Work, Art, Fun) and `tools/set-b/` (Blog, Daily, Skills, Colophon and the 404 page), which import the room's modules read-only. Geometry and shaders are built by script and every texture is painted in code: no downloaded images, models, fonts, HDRIs or textures, and no lettering, logos or marks. `workspace/scenes/README.md` lists what each one shows and how to make them again.
+
 ## Canvas UI
 
-The Research page uses two components from [Canvas UI](https://canvasui.dev/) by David Haz, vendored as plain JavaScript in `workspace/canvasui/vendor/` and served at `/canvasui/`:
+The instrument pages use two components from [Canvas UI](https://canvasui.dev/) by David Haz, vendored as plain JavaScript in `workspace/canvasui/vendor/` and served at `/canvasui/`:
 
 | Component | Used for | Source |
 | --- | --- | --- |
 | Ripple (vanilla, WebGL 2) | a ring of aurora light from the press point when one of the page's controls is pressed | https://canvasui.dev/r/ripple-vanilla.json |
-| Glass (vanilla, WebGL 2) | a small clear lens that follows a mouse over the publication plate | https://canvasui.dev/r/glass-vanilla.json |
+| Glass (vanilla, WebGL 2) | a small clear lens that follows a mouse over the publication plate (on the Research page) | https://canvasui.dev/r/glass-vanilla.json |
 
 - Fetched 2026-12-01 UTC with `curl` from the registry (`https://canvasui.dev/r/registry.json`); the shadcn CLI was not used. The registry has no version: the upstream repository, https://github.com/DavidHDev/canvas-ui, was at commit `51a0c077cff39e0588bc124efe53c02007d5fd3c` (package `canvasui` 0.1.0). `workspace/canvasui/vendor/README.md` has the file hashes.
-- The registry ships TypeScript. The files here are that source with the type annotations removed by Node's own `module.stripTypeScriptTypes`, and one local change: Ripple takes a `tint` for the light on its crests (upstream draws it white).
+- The registry ships TypeScript. The files here are that source with the type annotations removed by Node's own `module.stripTypeScriptTypes`, and two local changes, both in Ripple: a `tint` for the light on its crests (upstream draws it white), and a `maxPixelRatio` that caps its canvas's density (upstream: 2; the site draws it at 1).
 - Licence: MIT + Commons Clause License Condition v1.0, © 2026 David Haz. It grants use, copying, modification and distribution "as part of an application, website, or product", and its restriction reads: “You may use this Software, including for any commercial purpose, so long as you do not sell, sublicense, or redistribute the components themselves - whether alone, in a bundle, or as a ported version.” Here they are part of this website only; they are not offered on their own. The full text is `workspace/canvasui/vendor/LICENSE.md` (it ships at `/canvasui/vendor/LICENSE.md`) and heads each component file, as the licence asks.
 - Both run in overlay mode only: a transparent canvas over the page, which never moves or changes the page's HTML. The `workspace/canvasui/adapter.js` wrapper loads them after the page, skips them under reduced motion, without WebGL 2 or when saving data, and removes them on any failure.
 
-The motion system around them (`workspace/motion/motion.js`: reveals, parallax, the orrery's crank, rolling labels, the aurora ring) is written for this site and uses no third-party code. So is the live sky behind the instrument pages (`workspace/skyfield/skyfield.js`, served at `/skyfield/`): a port of the homepage's own sky shader (`workspace/home/engine/sky/`), with no imports. None of these makes a request to another host; `tools/verify.mjs` checks every script and stylesheet an instrument page loads, and every module they import.
+The motion system around them (`workspace/motion/motion.js`: reveals, parallax, the orrery's crank, rolling labels, the aurora ring) is written for this site and uses no third-party code. So is the live sky behind the instrument pages (`workspace/skyfield/skyfield.js`, served at `/skyfield/`): a port of the homepage's own sky shader (`workspace/home/engine/sky/`), with no imports. None of these makes a request to another host; `tools/verify.mjs` checks every script and stylesheet an instrument page loads, and every module they import. Its one exception is Daily's own app, which reads `/daily/snapshot.json` and its Supabase project on purpose (below): only `daily/app/backend.js` and `daily/app/cloud.js` may make requests, and only the Supabase origin in `daily/app/cloud-config.js` may be named.
 
 ## Supabase
 

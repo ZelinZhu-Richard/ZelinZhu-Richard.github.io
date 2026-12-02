@@ -195,3 +195,45 @@ test('motion boots once per page: not again on a page it has already started (an
   boot({ document: { documentElement }, matchMedia: () => ({ matches: false, addEventListener() {} }) });
   assert.deepEqual(touched, []);
 });
+
+test('a page whose motion is off holds the sky still and feeds it no scroll or pointer; a visitor\'s pause holds it too', async () => {
+  const restore = stubGlobals();
+  try {
+    // The script came after the head's guard (still): the sky is held from the start and only its zones are sent.
+    const p = page();
+    let live = null;
+    const sky = await mountSky(p.win, p.canvas, { ...p.ctx, still: () => true, onLive: s => { live = s; } }, load);
+    assert.equal(sky.stats().held, true, 'held still');
+    const sent = [];
+    for (const name of ['setScroll', 'setPointer', 'setQuietZones']) {
+      const real = sky[name];
+      sky[name] = (...args) => { sent.push(name); return real(...args); };
+    }
+    p.tick();
+    assert.deepEqual(sent, ['setQuietZones'], 'no scroll or pointer');
+    assert.equal(await sky.ready, true);
+    await wait(0);
+    assert.equal(live, sky, 'told when its first frame is up');
+    sky.dispose();
+    // The visitor paused the sky on an earlier page (held): it starts held, and follows the scroll for later.
+    const q = page();
+    const paused = await mountSky(q.win, q.canvas, { ...q.ctx, held: () => true }, load);
+    assert.equal(paused.stats().held, true);
+    paused.dispose();
+  } finally {
+    restore();
+  }
+});
+
+test('the pause button: only where something drifts, pressed state and the bubbles told, the choice kept', async () => {
+  const source = await readFile(new URL('../motion.js', import.meta.url), 'utf8');
+  assert.match(source, /toggle\.setAttribute\('aria-pressed', String\(held\)\)/);
+  assert.match(source, /root\.classList\.toggle\('motion-held', held\)/);
+  assert.match(source, /doc\.dispatchEvent\(new win\.CustomEvent\('motion-held'/);
+  assert.match(source, /win\.localStorage\?\.setItem\(HELD_KEY, held \? '1' : '0'\)/);
+  assert.match(source, /if \(still\(\) \|\| sky\.stats\?\.\(\)\.reducedMotion\) return;/, 'no button for a sky that does not drift');
+  assert.match(source, /const offerPause = \(\) => \{\n    if \(reduce\.matches\) return;/, 'none under reduced motion');
+  const bubbles = await readFile(new URL('../../tag-bubbles/bubbles.js', import.meta.url), 'utf8');
+  assert.match(bubbles, /classList\.contains\('motion-held'\)/);
+  assert.match(bubbles, /addEventListener\('motion-held'/);
+});

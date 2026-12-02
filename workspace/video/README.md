@@ -2,7 +2,7 @@
 
 The `/video/` page presents Richard Zhu’s GPT Image film experiment. Copy lives in `page.mjs`; the site’s shared page frame supplies navigation, metadata, and the footer. `build.mjs` copies the stylesheet and media into the production output.
 
-The supplied film is a silent, 10-second H.264 MP4: 1920 × 1080, 24 fps, 240 frames. `assets/neon-rain.mp4` preserves the original video stream with the MP4 metadata moved to the front for progressive playback. The poster is extracted at four seconds.
+The supplied film is a silent, 10-second H.264 MP4: 1920 × 1080, 24 fps, 240 frames. `assets/neon-rain.mp4` preserves the original video stream with the MP4 metadata moved to the front for progressive playback. The poster is extracted at four seconds. The page's player shows `assets/neon-rain-poster.webp` (1280 × 720, about 150 KB), which `public/portfolio.js` sets from `data-poster` when the player comes near the window, since a poster is never lazy by itself; the full-size JPEG stays as the share image.
 
 Playback uses native browser controls and starts only when the visitor chooses to play. The page provides a visible scene description and a direct download. No external video embed or runtime API is required.
 

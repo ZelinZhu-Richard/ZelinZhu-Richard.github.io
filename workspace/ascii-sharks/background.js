@@ -1,4 +1,6 @@
-import { OceanEngine } from './vendor/index.js';
+// The ocean engine is loaded only where it will run: a page that opts out (body[data-ambient-background="off"], every
+// page on the instrument look) or draws its own sky (the homepage) fetches none of it.
+const loadEngine = () => import('./vendor/index.js').then(module => module.OceanEngine);
 
 const canvas = document.querySelector('#ascii-sharks-background');
 const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -6,6 +8,7 @@ const storageKey = 'portfolio.sharks.paused';
 let engine;
 let paused = false;
 let observer;
+let generation = 0;
 
 try { paused = localStorage.getItem(storageKey) === 'true'; } catch { /* Storage is optional. */ }
 
@@ -42,8 +45,15 @@ function sync() {
 // The homepage and Contact page (html[data-home], workspace/home) have their own sky: no ocean there.
 const ownSky = () => !!document.documentElement?.hasAttribute?.('data-home');
 
-function start() {
-  if (!canvas || engine || ownSky() || document.body.dataset.ambientBackground === 'off') return;
+const optedOut = () => !canvas || ownSky() || document.body.dataset.ambientBackground === 'off';
+
+async function start() {
+  if (engine || optedOut()) return;
+  const run = ++generation;
+  let OceanEngine;
+  try { OceanEngine = await loadEngine(); } catch (error) { console.warn('ASCII shark background unavailable:', error); return; }
+  // A pagehide (or another start) while the engine was loading: this start is stale.
+  if (run !== generation || engine) return;
   try {
     const mobile = window.innerWidth < 700;
     engine = new OceanEngine(canvas, mobile ? [
@@ -67,6 +77,7 @@ function start() {
 }
 
 function stop() {
+  generation++;
   observer?.disconnect();
   engine?.destroy();
   engine = undefined;

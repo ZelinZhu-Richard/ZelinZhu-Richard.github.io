@@ -120,27 +120,47 @@ for (const section of document.querySelectorAll('.experience')) {
     }
     el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); field.mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; });
     el.addEventListener('pointerleave', () => { field.mouse = null; });
+    field.w = el.clientWidth;
+    field.h = el.clientHeight;
     fields.push(field);
   }
 }
 
+// The float runs only while it can be seen: a field on screen, the tab shown, and the visitor has not paused it (the
+// button at the foot of the page, workspace/motion: html.motion-held and a 'motion-held' event). Otherwise the loop
+// stops and asks for no frame. Each field's size is read when it changes (ResizeObserver), not every frame; a field off
+// screen or paused also stops its rims turning (bubbles.css, .is-still).
 if (fields.length && !reduce) {
-  const watch = new IntersectionObserver(entries => {
-    for (const entry of entries) { const f = fields.find(f => f.el === entry.target); if (f) f.visible = entry.isIntersecting; }
-  });
-  for (const f of fields) watch.observe(f.el);
-  let last = performance.now();
-  const frame = now => {
+  const paused = () => document.documentElement.classList.contains('motion-held');
+  let frameId = 0;
+  let last = 0;
+  const running = () => !document.hidden && !paused() && fields.some(f => f.visible);
+  const sync = () => {
+    for (const f of fields) f.el.classList.toggle('is-still', !f.visible || paused());
+    if (running() && !frameId) { last = performance.now(); frameId = requestAnimationFrame(frame); }
+  };
+  function frame(now) {
+    frameId = 0;
+    if (!running()) return;
     const dt = Math.min(3, (now - last) / (1000 / 60));
     last = now;
-    if (!document.hidden) {
-      for (const f of fields) {
-        if (!f.visible) continue;
-        step(f.bubbles, f.el.clientWidth, f.el.clientHeight, dt, now / 1000, f.mouse);
-        for (const b of f.bubbles) if (b.alive) place(b);
-      }
+    for (const f of fields) {
+      if (!f.visible) continue;
+      step(f.bubbles, f.w, f.h, dt, now / 1000, f.mouse);
+      for (const b of f.bubbles) if (b.alive) place(b);
     }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+    frameId = requestAnimationFrame(frame);
+  }
+  const watch = new IntersectionObserver(entries => {
+    for (const entry of entries) { const f = fields.find(f => f.el === entry.target); if (f) f.visible = entry.isIntersecting; }
+    sync();
+  });
+  const sizes = 'ResizeObserver' in window ? new ResizeObserver(entries => {
+    for (const entry of entries) { const f = fields.find(f => f.el === entry.target); if (f) { f.w = f.el.clientWidth; f.h = f.el.clientHeight; } }
+  }) : null;
+  for (const f of fields) { f.visible = false; watch.observe(f.el); sizes?.observe(f.el); }
+  if (!sizes) addEventListener('resize', () => { for (const f of fields) { f.w = f.el.clientWidth; f.h = f.el.clientHeight; } });
+  document.addEventListener('visibilitychange', sync);
+  document.addEventListener('motion-held', sync);
+  sync();
 }

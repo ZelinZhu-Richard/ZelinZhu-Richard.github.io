@@ -80,3 +80,15 @@ test('the page script is decoration only, and sound is off until the visitor tur
   assert.match(source, /prefers-reduced-motion/);
   assert.deepEqual(BUBBLE_FILES.sort(), ['bubbles.css', 'bubbles.js', 'physics.js']);
 });
+
+test('the float runs only while a field is seen and not paused, and never reads layout every frame', async () => {
+  const source = await readFile(new URL('../bubbles.js', import.meta.url), 'utf8');
+  const loop = source.slice(source.indexOf('function frame('), source.indexOf('const watch = new IntersectionObserver'));
+  assert.match(loop, /if \(!running\(\)\) return;/, 'no frame is asked for once nothing can be seen');
+  assert.doesNotMatch(loop, /clientWidth|clientHeight|getBoundingClientRect/, 'sizes are cached, read on resize');
+  assert.match(source, /const running = \(\) => !document\.hidden && !paused\(\) && fields\.some\(f => f\.visible\);/);
+  assert.match(source, /document\.addEventListener\('visibilitychange', sync\);/);
+  assert.match(source, /document\.addEventListener\('motion-held', sync\);/);
+  const css = await readFile(new URL('../bubbles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bubble-field\.is-still \.bubble::before\{animation-play-state:paused\}/, 'the rims stop with it');
+});

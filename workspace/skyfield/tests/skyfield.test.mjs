@@ -152,7 +152,7 @@ function fakeCanvas() {
 test('without WebGL2 it draws nothing, leaves the canvas empty and keeps the API usable', async () => {
   const canvas = fakeCanvas();
   const sky = mountSkyfield(canvas, { preset: 'research' });
-  for (const k of ['setScroll', 'setPointer', 'setQuietZones', 'setPreset', 'pause', 'resume', 'dispose', 'stats']) assert.equal(typeof sky[k], 'function', k);
+  for (const k of ['setScroll', 'setPointer', 'setQuietZones', 'setPreset', 'pause', 'resume', 'hold', 'dispose', 'stats']) assert.equal(typeof sky[k], 'function', k);
   assert.equal(sky.stats().status, 'pending', 'nothing starts before the browser is idle');
   assert.equal(await sky.ready, false);
   assert.equal(sky.stats().status, 'unsupported');
@@ -275,6 +275,37 @@ test('under prefers-reduced-motion it draws one still frame and ignores scroll a
     await wait(150);
     assert.equal(calls.draws, 2, 'a layout change redraws the still frame once');
     assert.equal(sky.stats().reducedMotion, true);
+    sky.dispose();
+  } finally {
+    restore();
+  }
+});
+
+test('held, it stops drifting where it is, ignores scroll and pointer, and still redraws when its zones change', async () => {
+  const { canvas, calls, restore } = stubBrowser();
+  try {
+    const sky = mountSkyfield(canvas, { preset: 'page', tier: 1 });
+    assert.equal(await sky.ready, true);
+    await wait(120);
+    sky.hold(true);
+    assert.equal(sky.stats().held, true);
+    await wait(60);
+    const held = calls.draws;
+    const time = sky.stats().time;
+    await wait(200);
+    assert.equal(calls.draws, held, 'no drift while held');
+    assert.equal(sky.stats().time, time, 'its clock stops where it was (no jump to the still frame)');
+    sky.setScroll(0.9);
+    sky.setPointer(1, 1);
+    await wait(150);
+    assert.equal(calls.draws, held, 'scroll and pointer wait');
+    sky.setQuietZones([{ left: 0, right: 100 }]);
+    await wait(150);
+    assert.equal(calls.draws, held + 1, 'a layout change redraws once, so the text keeps its dimmed sky');
+    sky.hold(false);
+    await wait(200);
+    assert.ok(calls.draws > held + 2, 'it moves again');
+    assert.ok(sky.stats().time > time, 'from where it stopped');
     sky.dispose();
   } finally {
     restore();
