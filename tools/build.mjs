@@ -35,6 +35,7 @@ import { buildCanvasUi } from '../workspace/canvasui/build.mjs';
 import { buildSkyfield } from '../workspace/skyfield/build.mjs';
 import { buildScenes } from '../workspace/scenes/build.mjs';
 import { buildStatic } from '../workspace/static/build.mjs';
+import { buildZoom } from '../workspace/zoom/build.mjs';
 import { siteIndex } from '../workspace/palette/index.mjs';
 await verifyManifest();
 await rm('dist', { recursive: true, force: true });
@@ -84,14 +85,19 @@ await buildSharkBackground('dist');
 // stylesheet and one painting (tools/verify.mjs holds it to that), and before the share cards, which give it its own.
 // Its paintings are made by another step: a missing or wrong one is reported at the very end, after everything else.
 const staticProblems = await buildStatic('dist');
+// "Richard, All the Way Down" (/art/zoom/, workspace/zoom): also after the sharks' pass (its page loads only its own
+// stylesheet, the viewer and the scenes; tools/verify.mjs holds it to that) and before the share cards. Its scenes and
+// scenes.json are made by another step: what is missing or wrong is reported at the very end, like the static page's.
+const zoomProblems = await buildZoom('dist');
 await buildOg('dist');
 await writeFile('dist/.nojekyll', '');
-const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/art/', '/fun/', '/blog/', ...checkPosts(POSTS).map(postPath), '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
+const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/art/', '/art/zoom/', '/fun/', '/blog/', ...checkPosts(POSTS).map(postPath), '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
 await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url => `<url><loc>https://zelinzhu-richard.github.io${url}</loc></url>`).join('')}</urlset>\n`);
 await writeFile('dist/robots.txt', 'User-agent: *\nAllow: /\nSitemap: https://zelinzhu-richard.github.io/sitemap.xml\n');
 // Last write: the Colophon's page, file and size counts are only right once everything else is in place.
 await finishColophon('dist');
 if (staticProblems.length) console.error(`The static page's paintings are not ready (workspace/static/README.md):\n${staticProblems.map(p => `  ${p}`).join('\n')}`);
+if (zoomProblems.length) console.error(`Richard, All the Way Down (/art/zoom/) is not ready (workspace/zoom/README.md):\n${zoomProblems.map(p => `  ${p}`).join('\n')}`);
 const check = spawnSync(process.execPath, ['tools/verify.mjs', 'dist'], { stdio: 'inherit' });
-if (check.status !== 0 || staticProblems.length) process.exit(check.status || 1);
+if (check.status !== 0 || staticProblems.length || zoomProblems.length) process.exit(check.status || 1);
 console.log('Built dist/ for https://zelinzhu-richard.github.io/');

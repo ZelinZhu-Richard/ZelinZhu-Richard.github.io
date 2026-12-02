@@ -251,11 +251,21 @@ test('the type notes match the font stacks and the font files that ship', async 
   assert.match(css, /html\[data-look="instrument"\] body\{[^}]*font-size:18px/, 'reading text at 18px');
   assert.doesNotMatch(css, /fonts\.googleapis|fonts\.gstatic/, 'nothing is downloaded from a font service');
   for (const face of ['SF Mono', 'Menlo', 'Consolas']) assert.ok(stack(instrument, '--font-mono').includes(face), face);
-  // "Every page in the index below, apart from the homepage and the Contact page, is on this look, the GitHub stars
-  // lists, the camera toys and Flash included, so none
-  // of them downloads a font for its own text. The one font any of them downloads is for the cards Flash makes:
-  // Instrument Serif, an open-source face it carries with it." (December 2026: the last pages built outside frame() moved onto the look.)
-  assert.ok(page.includes('Every page in the index below, apart from the homepage and the Contact page, is on this look, the GitHub stars lists, the camera toys and Flash included'));
+  // "Every page in the index below is on this look, the GitHub stars lists, the camera toys and Flash included, apart
+  // from the homepage, the Contact page, the static page and the zooming picture on Art, which keep to plain styles of
+  // their own. None of them downloads a font for its own text. The one font any of them downloads is for the cards
+  // Flash makes: Instrument Serif, an open-source face it carries with it." (December 2026: the last pages built
+  // outside frame() moved onto the look; /static/ and /art/zoom/ are standalone pages with one stylesheet each.)
+  assert.ok(page.includes('Every page in the index below is on this look, the GitHub stars lists, the camera toys and Flash included, apart from the homepage, the Contact page, the static page and the zooming picture on Art, which keep to plain styles of their own. None of them downloads a font for its own text.'));
+  for (const sheet of ['workspace/static/static.css', 'workspace/zoom/zoom.css']) assert.doesNotMatch(await read(sheet), /@font-face|url\(|\.woff|\.ttf|\.otf/, `${sheet} downloads no font`);
+  // The pages in the index that are not on the look are exactly those four.
+  const { pages } = await import('../../../site/pages.mjs');
+  const framed = pages();
+  for (const item of siteIndex().flatMap(g => g.items)) {
+    const href = item.href.split('#')[0];
+    if (!href.startsWith('/') || !href.endsWith('/') || !framed.has(`${href.slice(1)}index.html`)) continue;
+    assert.match(framed.get(`${href.slice(1)}index.html`), /<html lang="en" data-look="instrument">/, `${href} is on the look`);
+  }
   const { renderStars } = await import('../../github-stars/build.mjs');
   const { files } = await renderStars();
   assert.equal(files.size, 22);
@@ -300,6 +310,22 @@ test('the pictures are the site’s own renders: every hero and the footer view,
   for (const key of ['about', 'projects', 'work', 'art', 'fun']) assert.ok(existsSync(repo(`workspace/scenes/tools/set-a/scene_${key}.py`)), key);
   assert.match(await read('workspace/scenes/README.md'), /No downloaded images, models, fonts, HDRIs or textures/);
   assert.ok(page.includes('rendered in Blender ahead of time by scripts in the repository and committed as images'));
+});
+
+test('the zooming picture: its credit says the scenes came from an image model, and the page says the same', async () => {
+  const { ZOOM_CREDIT, ZOOM_PATH } = await import('../../zoom/page.mjs');
+  const row = page.match(/<dt>The zooming picture<\/dt>[\s\S]*?<\/dd>/)?.[0] || '';
+  assert.match(row, /were generated with an image model from my own design and references\./);
+  assert.ok(row.includes(`<a href="${ZOOM_PATH}">`), 'it links the piece');
+  assert.equal(ZOOM_CREDIT, 'Scenes generated with an image model from my own design and references; assembled and animated by hand in code.');
+  // "the static page and the zooming picture do not load [the sharks' files] at all": both are written after the
+  // sharks' pass, and tools/verify.mjs fails either if it loads them.
+  const build = await read('tools/build.mjs');
+  for (const step of ["await buildStatic('dist')", "await buildZoom('dist')"]) assert.ok(build.indexOf("await buildSharkBackground('dist');") < build.indexOf(step), step);
+  assert.match(await read('tools/verify.mjs'), /file === STATIC_PAGE \|\| file === ZOOM_PAGE\) \{ if \(\/ascii-sharks\/\.test\(text\)\)/);
+  // "Without it the zooming picture shows its eight scenes one under the other."
+  assert.match(page, /Without it the zooming picture shows its eight scenes one under the other/);
+  assert.match(await read('workspace/zoom/page.mjs'), /<noscript>\n<section class="zoom-gallery"/);
 });
 
 test('the colour and credit notes match what the section pages run', async () => {

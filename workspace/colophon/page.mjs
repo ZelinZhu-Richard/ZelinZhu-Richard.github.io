@@ -28,7 +28,7 @@ const FACES = [
   { label: 'Reading text', face: 'body', specimen: 'I will stand in the snow at 3am to see the northern lights.', note: 'The same system sans, at 18px. Size and weight carry the hierarchy, not a second typeface.' },
   { label: 'Labels and numbers', face: 'mono', specimen: '01 About · Nov 2026–now · 02 / 07', note: 'The system monospace: SF Mono, Menlo or Consolas.' },
   { label: 'The name on the homepage', face: 'name', specimen: 'Richard Zhu', note: 'The homepage’s own serif, in italic: Iowan Old Style where the system has it, then Charter or Georgia. Nothing is downloaded.' },
-  { label: 'The other pages', note: 'Every page in the index below, apart from the homepage and the Contact page, is on this look, the GitHub stars lists, the camera toys and Flash included, so none of them downloads a font for its own text. The one font any of them downloads is for the cards Flash makes: Instrument Serif, an open-source face it carries with it.' },
+  { label: 'The other pages', note: 'Every page in the index below is on this look, the GitHub stars lists, the camera toys and Flash included, apart from the homepage, the Contact page, the static page and the zooming picture on Art, which keep to plain styles of their own. None of them downloads a font for its own text. The one font any of them downloads is for the cards Flash makes: Instrument Serif, an open-source face it carries with it.' },
 ];
 
 // The instrument look's night values from public/portfolio.css (its html[data-look="instrument"] block). The test
@@ -57,8 +57,13 @@ const CREDITS = [
   },
   {
     name: 'The sharks',
-    text: 'The ASCII sharks that swam behind the older pages are stackedlol/ascii-sharks, vendored and adapted: a pause button, a lower rendering cost and no grid lines. Every page in the index has the night sky instead, and the sharks’ files, which still ship with the site, are switched off there.',
+    text: 'The ASCII sharks that swam behind the older pages are stackedlol/ascii-sharks, vendored and adapted: a pause button, a lower rendering cost and no grid lines. The pages on the night look have the night sky instead, and the sharks’ files, which still ship with the site, are switched off there. The static page and the zooming picture do not load them at all.',
     links: [['https://github.com/stackedlol/ascii-sharks', 'ascii-sharks']],
+  },
+  {
+    name: 'The zooming picture',
+    text: 'The eight scenes of Richard, All the Way Down, the picture on Art that zooms in for ever, were generated with an image model from my own design and references. Joining them into one loop, the zoom through each door and the hidden polar bears are code I wrote for this site.',
+    links: [['/art/zoom/', 'Richard, All the Way Down']],
   },
   {
     name: 'Hand and pose tracking',
@@ -77,7 +82,7 @@ const CREDITS = [
 const LIMITS = [
   ['Analytics', 'No analytics and no tracking scripts. GitHub Pages, which serves the site, logs IP addresses for security. Spotify’s player, once you load it, is Spotify’s page, under Spotify’s privacy policy.'],
   ['Cookies', 'The site sets no cookies. Some pages keep settings or progress in your browser’s local storage. Spotify’s player, once you load it, may set its own.'],
-  ['JavaScript', 'The pages you read are static HTML and work without JavaScript, the homepage and Contact included. The 3D scene and its sound and music need it, and so do the camera toys, Flash, Daily and the Spotify player; without it, a plain link opens the playlist on Spotify.'],
+  ['JavaScript', 'The pages you read are static HTML and work without JavaScript, the homepage and Contact included. The 3D scene and its sound and music need it, and so do the camera toys, Flash, Daily, the zoom of the zooming picture and the Spotify player. Without it the zooming picture shows its eight scenes one under the other, and a plain link opens the playlist on Spotify.'],
 ];
 
 // Same marks as the rest of the site: ↗ leaves it and opens a new tab (also said in words), → stays.

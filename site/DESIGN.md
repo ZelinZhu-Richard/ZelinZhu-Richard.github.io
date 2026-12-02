@@ -249,6 +249,93 @@ corner of the window: "Switch to static page" (`STATIC_SWITCH` in `site/pages.mj
 - It is never on an unlisted page (`/choices/`, `/duke/`, `/hq/`, `/repolarisdm/`) or on `/static/` itself.
   `tools/verify.mjs` and `tests/static.test.mjs` check every built page for exactly one.
 
+## The zooming picture: one page off the look
+
+`/art/zoom/` ("Richard, All the Way Down", `workspace/zoom/`) is a full-window picture that zooms in for ever: eight
+scenes in a loop, each seen through a door painted into the one before it (a goggle lens, a dragon's pearl, a laptop
+screen, a globe, a phone, a small screen, a wall display, a snow globe), the eighth opening back into the first. The
+scenes were generated with an image model from Richard's design and references; the doors, the bears and the alt text
+are in `workspace/zoom/scenes.json` (that folder's `README.md`). The page is not on the instrument look: the picture is
+its own sky, so it has no live sky, no motion system, no sharks, no drawn line and no footer. It keeps the look's
+tokens and voice in its own stylesheet (`zoom.css`; `tests/zoom.test.mjs` compares the tokens with `portfolio.css`).
+
+- **Chrome.** A bar across the top, solid night (the 84 percent veil, so its 13px labels keep 4.5:1 over the brightest
+  scene) fading out below; it lets the pointer through to the picture wherever it has no link. In it: "Richard Zhu"
+  home, "Back to Art", "About this piece" (a `<details>`: the title, one line, how to drive it, a switch for the
+  single-key shortcuts, the eight scenes in words, and the credit "Scenes generated with an image model from my own
+  design and references; assembled and animated by hand in code.") and, at the right, "Switch to static page" in the
+  corner links' plain style (13px sans, `--muted`, a `--line-strong` hairline on `--paper`). The bear counter sits
+  under it at the right, in the same hairline box and the mono, with Reset once a bear is found (then Undo for six
+  seconds). At the foot: the place stamps at the left (eight square slots, dashed until visited; a visited one shows
+  its place in a thin outline, 芬兰 to 交易大厅, and its English name on hover) and the controls in the middle (Pause or
+  Play, "Back out" or "Dive in", a Speed group of − / Slow, Normal, Fast / +, Fullscreen where the browser has it;
+  Previous and Next scene under reduced motion), one row of plain buttons under one hairline. With a fine pointer the
+  controls dim to .72 after three seconds without it moving (still readable, since they still work) and come back with
+  it, on hover, and whenever anything in them has focus; on a touch screen they never dim. The title and its line sit
+  over the picture's upper left on a patch of night that is solid under the text and feathered outside it. No glow,
+  no pill, no shadow; aurora only for focus, an open About and the bear rings.
+- **The zoom.** `geometry.js` (pure, tested): scene i+1's frame maps onto B_i, the smallest 3:2 box around scene i's
+  door; the camera zooms at a constant rate towards the fixed point of that map and lands exactly on scene i+1's frame.
+  The drift is paced by zoom, not by scene: about 14 seconds per 4x (one loop is about two minutes), so a small door
+  takes longer than a big one. Over the last doubling before each hand-over the door's opening widens to the whole of
+  B_i with a soft edge (five nested openings, the widest faintest), so the outer scene has left the window, and the
+  crop already sits where the next scene wants it, when the next scene takes over: no jump at any hand-over. The
+  window is filled "cover"; on a tall phone the crop slides sideways to keep the door the zoom is heading for in view.
+  The visitor can look round what the crop cuts off (a sideways drag, the left and right arrows, Shift with up and
+  down): the pan is in window pixels, which the crop's limits treat alike either side of a hand-over, so it never
+  breaks one, and it eases back to the centred crop by e for each doubling of the zoom.
+- **Drawing.** One canvas, scaled by the device pixel ratio up to 2, smoothing "high". The scene the zoom is in fills
+  the window; the next is drawn clipped to its door; then the next inside that, until a door is under 2px (at most eight
+  deep, which on a 4K screen is never reached). While a door widens, its nested openings with the same widening are
+  drawn once (`softLayers()`), and through each faint one the next scene and the scenes inside it are painted once per
+  pixel (a level is left out under the door the next one fills), so a deeper door never shows as a faint dark patch.
+  The traced
+  outline in `scenes.json` lies 1 to 2px inside the painted dark opening, so the clip widens it by 0.9px (`GROW`):
+  it then reaches the rim without crossing it, and no ring of the door's dark paint shows round the next scene.
+  Each scene has a close-up (`detail` in `scenes.json`: an exact crop round its door, repainted three times as
+  sharp). It is drawn over its rectangle only, edges faded over 24px, only while its scene is the outermost one, and
+  fades in early in the zoom into that scene, from 10 to 42 percent more magnification than at the hand-over (its
+  tone differs a little, so a sudden swap would show). Its painted opening is a few pixels off the scene's, so each
+  door has two outlines and each picture is drawn with its own (`workspace/zoom/README.md`); while the close-up fades,
+  the next scene is drawn through the scene's outline, the close-up at the fade's opacity outside its own, and the
+  next scene again at that opacity through the close-up's, so neither picture shows a ring of dark paint or has its rim
+  covered. The fade is over before the opening widens. A close-up that loads late waits for its scene's next turn.
+- **Loading.** The first scene and the next are fetched first; then two ahead of the zoom, the one behind, and the rest;
+  each scene's close-up straight after the scene. A scene that has not loaded is never drawn: its painted door stays
+  dark, and the zoom waits just before that door's opening would widen (a long step, from a slow frame in a fast trip, stops at the first such door
+  on its way), with "Loading" in small mono capitals at the foot. A waiting zoom can still be turned back. A picture
+  that fails is tried again after 1.5, 3 and 6 seconds; after the fourth failure the foot says "Could not load the
+  next scene" with Try again, and it tries again by itself when the browser comes back online.
+- **Driving it.** Scroll or a trackpad moves the zoom at once (down is in) and pushes the drift that way for a moment
+  before it eases back; a drag up or down does the same, a drag sideways looks round, a pinch zooms. A ctrl-wheel off
+  the picture is left to the browser, so the page itself can still be enlarged. Space or K pauses, the up and down
+  arrows and + and − nudge, Home goes back to scene 1, 1 to 8 travel to a scene (a trip lands exactly on the scene's
+  start). The single-character keys act only while the picture (it takes focus) or the page has the focus, and About
+  can turn them off. A click that is not a drag and not on a bear pauses or plays. The tab hidden, it stops.
+  `/art/zoom/#3` starts at scene 3, and the address follows the scenes (`replaceState`). The canvas's label names the
+  scene on screen at once; a jump the visitor asked for is said in a polite status line.
+- **The bears.** One hidden polar bear per scene (where a scene has more than one painted, as Finland's two cubs and the
+  bear behind, any of them counts: `bear.also`). While its scene is the outermost one, its circle is in the window
+  and at least 20px in radius (and the widening opening has not reached it), a click or tap on it, or Enter on an
+  invisible button over it ("Polar bear in Finland", first in the tab order after the bar; its ring two-tone, night
+  inside the accent, and visible only on focus; the drift holds while it has focus, and the focus moves to Pause if
+  the bear leaves the window), finds it: a ring pulses once and the counter reads "Bears 3 / 8"; all eight, "All 8
+  bears found" with a small waving bear drawn in one line. On a phone or an ultrawide screen most bears sit in what
+  the crop cuts off: looking round reaches every one of them (`tests/zoom.test.mjs` checks each window shape). Found
+  bears are kept in local storage (Reset clears them, Undo brings them back); stamps for the visit in session
+  storage. Every storage access may fail and is guarded.
+- **Reduced motion.** Nothing drifts until Play is pressed. The piece shows its first (or linked) scene still;
+  Previous and Next scene, and 1 to 8, cross-fade between scenes instead of zooming; a stray click does not start it.
+  No pulse, no wave, no fades of the chrome.
+- **Without JavaScript.** The bar, the title and its line, About (a `<details>` works without script), and the eight
+  scenes one under the other with their alt text and names (`<noscript>`, so a visitor with JavaScript never fetches
+  them twice). The live view is switched on only where modules run; if the viewer fails to load or stops on an error,
+  the same gallery is put in from the `<noscript>` (the head's one inline script, and the viewer itself).
+- **Light on purpose.** One HTML file, `zoom.css`, `viewer.js` and `geometry.js`, the scenes (about 5.6 MB for all
+  eight and their eight close-ups, fetched as the zoom needs them) and nothing from another host. `tools/build.mjs` writes
+  it after the sharks' pass; `tools/verify.mjs` holds it to all of this and to exactly one "Switch to static page".
+  The Art page's first chapter shows scene 1 and links to it; the palette, the sitemap and its share card list it.
+
 ## Layout
 
 - Left-aligned on a 12-column feel: a 4-column label rail (giant numeral, dial, heading) and an 8-column body that opens with the chapter's lead. Under 900px the rail sits above the body.

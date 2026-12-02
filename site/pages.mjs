@@ -22,6 +22,7 @@ import { COLOPHON_DESCRIPTION, colophonPage } from '../workspace/colophon/page.m
 import { FEED_PATH, FEED_TITLE } from '../workspace/blog/feed.mjs';
 import { citeBlock } from '../workspace/cite/bibtex.mjs';
 import { spotifyCard, SPOTIFY_ASSETS } from '../workspace/spotify/card.mjs';
+import { ZOOM_PATH, ZOOM_TITLE, ZOOM_CREDIT, ZOOM_STILL } from '../workspace/zoom/page.mjs';
 
 export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, readout, shot, artifact, TRACE_SVG };
 
@@ -286,24 +287,40 @@ const portraitFigure = ({ lazy = false } = {}) => `<div class="portrait-plate" d
 </figure>
 </div>`;
 
-// /art/ (04): Neon Rain, then a second copy of the About page's living portrait.
+// /art/ (04): Richard, All the Way Down (a full-window piece on its own page, /art/zoom/, workspace/zoom), Neon Rain,
+// then a second copy of the About page's living portrait, under a readout of the three. The still links to the piece
+// for a pointer only: "Open the piece" below is the one link a keyboard or a screen reader meets.
+const zoomBody = () => `<figure class="shot" data-reveal="rise">
+<span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+<a href="${ZOOM_PATH}" tabindex="-1" aria-hidden="true"><img src="${escape(ZOOM_STILL.src)}" alt="${escape(ZOOM_STILL.alt)}" width="${ZOOM_STILL.width}" height="${ZOOM_STILL.height}" loading="lazy" decoding="async"></a>
+</figure>
+<p data-reveal="lines">Every scene has a door painted into it: a goggle lens, a dragon’s pearl, a laptop screen. Zoom into the door and the next scene fills the window; the eighth opens back into the first. A polar bear hides in each one.</p>
+<p data-reveal="lines">${escape(ZOOM_CREDIT)}</p>
+<p class="chapter-more" data-reveal="rise">${link(ZOOM_PATH, 'Open the piece')}</p>`;
 function artPage() {
   const rain = projectById('neon-rain');
   const dial = n => dialOf('art', n);
-  return `${pageScale([{ id: rain.id, n: dial(1), name: rain.name }, { id: 'portrait', n: dial(2), name: 'Living portrait' }])}
+  const entries = [
+    { id: 'zoom', dial: dial(1), name: ZOOM_TITLE, value: 'Eight scenes in a loop', note: '2026 · Image model, canvas' },
+    projectEntry(dial(2), rain),
+    { id: 'portrait', dial: dial(3), name: 'Living portrait', value: 'Six styles, drawn in code', note: '2026 · JavaScript' },
+  ];
+  return `${pageScale(entries.map(e => ({ id: e.id, n: e.dial, name: e.name })))}
 ${opening({
     id: 'art-title',
     eyebrow: place('art'),
     title: 'Art',
-    lede: 'Things I make to look at: a ten-second noir film, and a portrait of me drawn in code.',
+    lede: 'Things I make to look at: a picture that zooms in for ever, a ten-second noir film, and a portrait of me drawn in code.',
     art: SCENES.art,
   })}
-${projectChapter(dial(1), rain)}
-${instrumentChapter(dial(2), 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
+${readout(entries, { variant: PARTS.findIndex(p => p.id === 'art') })}
+${instrumentChapter(dial(1), 'zoom', escape(ZOOM_TITLE), zoomBody(), { kicker: 'Image model and code, 2026', lead: 'Eight scenes in a loop, each one opening into the next.' })}
+${projectChapter(dial(2), rain)}
+${instrumentChapter(dial(3), 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
 <p data-reveal="lines">Between styles every stroke bursts outward as blue, purple and pink ink, then re-forms as the next one. The styles alternate between two selfies, and the second loop swaps them, so each style shows both poses. It is one small JavaScript module with no dependencies, and it loads only when you click.</p>
 <p data-reveal="rise">The same portrait lives on my <a href="/about/">About</a> page.</p>
 ${portraitFigure({ lazy: true })}`, { kicker: 'Code, 2026', lead: 'Click the photo and it turns into me drawn in code.' })}
-${related('More', `${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
+${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
 }
 
 // /about/ (01): who I am (with the portrait and the two quotes I keep), Experience (its tags float as bubbles), the
@@ -564,7 +581,7 @@ export function pages() {
   return new Map([
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses, with links to their source. His own skills will be added here.',skillsPage,{ stylesheet: '/skills/style.css', ...instrument('page') })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
-    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Neon Rain, a ten-second AI-made noir film, and a living portrait of him drawn in code.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/portrait/portrait.css', script: '/portrait/about.js', ...instrument('art') })],
+    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Neon Rain, a ten-second AI-made noir film; and a living portrait of him drawn in code.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/portrait/portrait.css', script: '/portrait/about.js', ...instrument('art') })],
     ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css', ...instrument('blog') })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css', type: 'article', ...instrument('blog') })]),
     ['colophon/index.html',frame('/colophon/','Colophon',COLOPHON_DESCRIPTION,colophonPage(),{ stylesheet: '/colophon/style.css', ...instrument('page') })],

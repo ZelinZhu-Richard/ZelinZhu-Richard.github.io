@@ -71,6 +71,9 @@ Add an entry to `cards.json`:
 - `label` is drawn in capitals above the title.
 - `text` repeats what the page says about itself. Do not write a new claim for the card.
 - `photo: true` puts the portrait on the right and leaves less room for the title and text.
+- `picture` (a path from the repository root) puts that picture on the right instead, cropped to 3:2 on its
+  own plate: the zoom piece's card shows its first scene (`workspace/zoom/scenes/scene-1.webp`). A card has a
+  picture or the photo, not both; the script stops if the file is missing.
 - The address in the bottom row is the first of `paths`, or the `prefix` when there are no paths.
 
 Then run the script, look at the PNG, and commit `cards.json` and the PNG together. To remove a card,

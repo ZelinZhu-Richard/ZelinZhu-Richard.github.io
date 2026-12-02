@@ -41,6 +41,8 @@ function publicIndex() {
         ...experiments.map(p => ({ title: p.name, hint: p.oneLiner, href: p.live, keywords: [p.stack, ...p.tags].join(' ') })),
         { title: 'Flash', hint: 'Design a holographic foil card and download it.', href: '/flash/', keywords: 'card maker holographic foil' },
         { title: 'Living portrait', hint: 'A photo of me that redraws itself in six code styles.', href: '/art/#portrait', keywords: 'ascii pixel halftone selfie' },
+        // workspace/zoom: the Art page's first chapter links it too.
+        { title: 'Richard, All the Way Down', hint: 'A picture that zooms in for ever: eight scenes, each opening into the next.', href: '/art/zoom/', keywords: 'infinite zoom loop scenes polar bear art' },
       ],
     },
     {

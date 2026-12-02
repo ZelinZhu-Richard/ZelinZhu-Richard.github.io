@@ -96,6 +96,15 @@
     "photo": false
   },
   {
+    "name": "zoom",
+    "match": { "paths": ["/art/zoom/"] },
+    "label": "04 / Art",
+    "title": "Richard, All the Way Down",
+    "text": "Eight scenes in a loop. Each one opens into the next. Find the polar bear hidden in each.",
+    "photo": false,
+    "picture": "workspace/zoom/scenes/scene-1.webp"
+  },
+  {
     "name": "static",
     "match": { "paths": ["/static/"] },
     "label": "Static page",

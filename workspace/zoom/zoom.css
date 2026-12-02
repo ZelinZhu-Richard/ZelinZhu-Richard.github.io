@@ -1,0 +1,179 @@
+/* /art/zoom/ ("Richard, All the Way Down", workspace/zoom). The page loads no other stylesheet, so everything it needs
+   is here: the instrument look's night tokens and its system sans and mono (copied from public/portfolio.css's
+   html[data-look="instrument"]; tests/zoom.test.mjs compares them), and the corner link's plain style. Chrome stays
+   small and quiet: hairlines on solid night, one accent (aurora) for focus and what is on, no glow, no pill, no shadow.
+
+   Without JavaScript the page is a plain document: the bar, the title and the line, About, and the eight scenes one
+   under the other. With it (html.js, set in the head before this file), the canvas fills the window and the rest
+   floats over it. */
+:root{
+  color-scheme:dark;
+  --night:#0c0b19;
+  --paper:#0e0d1f;
+  --card:#14132c;
+  --ink:#ece9e1;
+  --muted:#b6b2c8;
+  --faint:#938fad;
+  --line:#29264a;
+  --line-strong:#46426e;
+  --accent:#39f0a6;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  /* Night behind words that sit over a picture: strong enough for --ink at 7:1 over pure white. */
+  --veil:rgb(12 11 25 / .84);
+  --gutter:max(16px,env(safe-area-inset-left));
+  --gutter-r:max(16px,env(safe-area-inset-right));
+  --target:36px
+}
+@media(pointer:coarse){:root{--target:44px}}
+@media(min-width:900px){:root{--gutter:max(24px,env(safe-area-inset-left));--gutter-r:max(24px,env(safe-area-inset-right))}}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--night);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:400 16px/1.55 var(--sans)}
+a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+
+/* ---- The bar: the name home, Back to Art, About this piece, and the corner link ---- */
+.zoom-bar{position:relative;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:8px var(--gutter-r) 8px var(--gutter)}
+.zoom-nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}
+.zoom-nav a,.zoom-about summary{display:inline-flex;align-items:center;min-height:var(--target);font-size:13px;color:var(--muted);text-decoration:none;cursor:pointer}
+.zoom-nav .zoom-home{font-size:15px;font-weight:600;letter-spacing:-.005em;color:var(--ink)}
+.zoom-about summary{list-style:none;-webkit-user-select:none;user-select:none}
+.zoom-about summary::-webkit-details-marker{display:none}
+.zoom-about[open] summary{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
+@media(hover:hover){.zoom-nav a:hover,.zoom-about summary:hover,.corner-link:hover{color:var(--ink)}}
+/* The way to the static page, in the corner links' plain style (site/DESIGN.md "The corner"). */
+.corner-link{display:inline-flex;align-items:center;min-height:var(--target);margin-left:auto;padding:6px 14px;border:1px solid var(--line-strong);background:var(--paper);font-size:13px;line-height:1.3;color:var(--muted);text-decoration:none}
+.zoom-about-panel{margin:6px 0 10px;max-width:30rem;font-size:14px;line-height:1.55;color:var(--muted)}
+.zoom-about-panel h2{margin:0 0 6px;font-size:18px;font-weight:600;line-height:1.3;color:var(--ink)}
+.zoom-about-panel h3{margin:14px 0 4px;font:500 11px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.zoom-about-panel p{margin:0 0 8px}
+.zoom-about-panel ul{margin:0;padding-left:18px}
+.zoom-about-panel li{margin:0 0 4px}
+.zoom-credit{margin-top:12px!important;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
+.zoom-about-panel ol{margin:0;padding-left:20px}
+.zoom-about-panel strong{font-weight:600;color:var(--ink)}
+.zoom-keys{margin:10px 0 0!important}
+.zoom-keys label{display:inline-flex;align-items:center;gap:8px;min-height:var(--target);cursor:pointer}
+.zoom-keys input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+/* The scenes in words are for the live view; without JavaScript the gallery shows them. */
+html:not(.js) .zoom-about-scenes{display:none}
+
+/* ---- Without JavaScript: a plain page ---- */
+.zoom-main{display:block}
+.zoom-intro{padding:16px var(--gutter-r) 8px var(--gutter)}
+.zoom-intro h1{margin:0 0 6px;font-size:clamp(26px,4vw,40px);font-weight:600;line-height:1.15;letter-spacing:-.015em}
+.zoom-intro p{margin:0;max-width:34rem;color:var(--muted)}
+.zoom-gallery{display:grid;gap:28px;max-width:1100px;margin:0 auto;padding:20px var(--gutter-r) 48px var(--gutter)}
+.zoom-scene{margin:0}
+.zoom-scene img{display:block;width:100%;height:auto;background:var(--card)}
+.zoom-scene figcaption{margin-top:8px;font:12px/1.4 var(--mono);color:var(--muted)}
+
+/* ---- With JavaScript: the canvas fills the window, the rest floats over it ---- */
+.js,.js body{height:100%;overflow:hidden;overscroll-behavior:none}
+/* Over the picture the bar is solid night (the veil), so its labels keep their contrast over the brightest scene, and
+   fades out below; it lets the pointer through to the picture wherever it has no link. */
+.js .zoom-bar{position:fixed;top:0;left:0;right:0;padding-top:max(8px,env(safe-area-inset-top));background:var(--veil);pointer-events:none}
+.js .zoom-bar::after{content:"";position:absolute;left:0;right:0;top:100%;height:24px;background:linear-gradient(var(--veil),rgb(12 11 25 / 0));pointer-events:none}
+.js .zoom-bar a,.js .zoom-about summary,.js .zoom-about-panel{pointer-events:auto}
+/* The panel hangs from the bar (its containing block), at the left gutter, whatever row About wrapped to. */
+.js .zoom-about{position:static}
+.js .zoom-about-panel{position:absolute;z-index:1;top:100%;left:var(--gutter);width:min(26rem,calc(100vw - 32px));max-height:max(10rem,calc(100vh - var(--bar,56px) - var(--dock,96px) - 16px));max-height:max(10rem,calc(100dvh - var(--bar,56px) - var(--dock,96px) - 16px));overflow:auto;overscroll-behavior:contain;margin:4px 0 0;padding:16px 18px 18px;border:1px solid var(--line-strong);background:var(--paper)}
+.js .zoom-stage{position:fixed;inset:0;z-index:0}
+.zoom-canvas{display:block;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* The picture takes the keyboard's focus (for the keys): its ring is drawn just inside the window. */
+.zoom-canvas:focus-visible{outline-offset:-4px}
+/* Said to a screen reader, not shown: where a jump went, and a bear in view while the piece is still. */
+.zoom-status{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* The title and its line, once, over the picture's upper left; they fade after the first movement and stay in the
+   document (About has them too). Behind them a patch of night, solid under the whole text and feathered outside it
+   (a vertical gradient, and a mask for the sides), so every word keeps its contrast whatever scene is behind. */
+.js .zoom-intro{position:fixed;z-index:3;top:calc(var(--bar,56px) + 20px);left:var(--gutter);max-width:min(30rem,calc(100vw - 32px));padding:0;pointer-events:none;transition:opacity .9s ease}
+.js .zoom-intro::before{content:"";position:absolute;z-index:-1;inset:-24px -40px;background:linear-gradient(rgb(12 11 25 / 0),var(--veil) 24px,var(--veil) calc(100% - 24px),rgb(12 11 25 / 0));-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+.js .zoom-intro p{color:var(--ink)}
+.js .zoom-intro.is-gone{opacity:0}
+
+/* The bear counter, top right under the bar. */
+.zoom-count{position:fixed;z-index:3;top:calc(var(--bar,56px) + 8px);right:var(--gutter-r);display:flex;align-items:center;gap:8px;margin:0;padding:4px 10px;min-height:32px;border:1px solid var(--line-strong);background:var(--paper);font:12px/1.3 var(--mono);color:var(--muted)}
+.zoom-wave{display:block;width:30px;height:24px;color:var(--accent)}
+.zoom-wave .zoom-wave-arm{transform-box:view-box;transform-origin:25.6px 18.5px;animation:zoom-wave .7s ease-in-out 2}
+@keyframes zoom-wave{50%{transform:rotate(-20deg)}}
+.zoom-reset{display:inline-flex;align-items:center;justify-content:center;min-width:var(--target);min-height:var(--target);margin:-6px -6px -6px 0;padding:0 6px;border:0;background:none;font:inherit;color:var(--faint);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;cursor:pointer}
+@media(hover:hover){.zoom-reset:hover{color:var(--ink)}}
+
+/* The bear's button: invisible over the bear while it can be found, for the keyboard (a mouse or a finger is
+   hit-tested on the canvas itself, so the button takes no pointer); its ring shows only on focus, two-tone (night
+   inside, the accent outside) so it reads over snow and over sky alike. */
+.zoom-bear{position:fixed;z-index:2;left:0;top:0;width:40px;height:40px;margin:0;padding:0;border:2px solid transparent;border-radius:50%;background:none;pointer-events:none}
+.zoom-bear:focus-visible{border-color:var(--night);outline:2px solid var(--accent);outline-offset:0}
+.zoom-pulse{position:fixed;z-index:2;border:1.5px solid var(--accent);border-radius:50%;pointer-events:none;animation:zoom-pulse .9s ease-out 1 forwards}
+@keyframes zoom-pulse{from{transform:scale(.7);opacity:1}to{transform:scale(1.6);opacity:0}}
+
+/* The dock at the window's foot: "Loading" when the zoom waits for a picture, the place stamps (left) and the
+   controls (centre). */
+.zoom-dock{position:fixed;z-index:3;left:var(--gutter);right:var(--gutter-r);bottom:max(14px,env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:"loading loading loading" "stamps controls .";align-items:end;gap:10px 16px;pointer-events:none}
+.zoom-dock>*{pointer-events:auto}
+.zoom-loading{grid-area:loading;justify-self:center;display:flex;align-items:center;gap:10px;margin:0;padding:3px 10px;background:var(--paper);border:1px solid var(--line);font:11px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.zoom-loading button{min-height:var(--target);padding:0 4px;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;cursor:pointer}
+
+/* The place stamps: eight square slots; a scene's stamp fills its slot once the zoom has entered it. */
+.zoom-stamps{grid-area:stamps;display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.zoom-stamp{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:2px;border:1px dashed var(--faint);background:rgb(12 11 25 / .72);font-size:10px;line-height:1.15;text-align:center;overflow-wrap:anywhere;color:transparent}
+.zoom-stamp.is-visited{border:1px solid var(--muted);color:var(--ink)}
+/* A visited stamp's English name, on hover (a screen reader has it from the label); the last three open leftwards so
+   the name stays in the window. */
+.zoom-stamp.is-visited:hover::after{content:attr(data-title);position:absolute;left:0;bottom:calc(100% + 6px);padding:3px 8px;border:1px solid var(--line-strong);background:var(--paper);font:12px/1.3 var(--sans);white-space:nowrap;color:var(--ink)}
+.zoom-stamps li:nth-last-child(-n+3) .zoom-stamp::after{left:auto;right:0}
+/* Forced colours paint every text CanvasText: keep an unvisited stamp's name hidden there too. */
+@media(forced-colors:active){.zoom-stamp:not(.is-visited)>span{visibility:hidden}}
+
+/* The controls: one row of plain buttons under one hairline, like the corner's group. They dim a little after three
+   seconds without the pointer moving (still readable, since they still work), and come back with it, on hover, or
+   while anything in them has focus. On a touch screen there is no pointer to bring them back: they never dim. */
+.zoom-controls{grid-area:controls;display:flex;flex-wrap:wrap;justify-content:center;border:1px solid var(--line-strong);background:var(--paper);transition:opacity .6s ease}
+.zoom-controls.is-quiet:not(:focus-within):not(:hover){opacity:.72}
+@media(pointer:coarse){.zoom-controls.is-quiet:not(:focus-within):not(:hover){opacity:1}}
+.zoom-controls button{display:inline-flex;align-items:center;justify-content:center;min-height:var(--target);margin:0;padding:0 13px;border:0;background:none;font-size:13px;line-height:1.2;color:var(--muted);cursor:pointer}
+/* A hairline between neighbours that are shown (Previous and Next come and go with reduced motion). */
+.zoom-controls>:not([hidden])~:not([hidden]){border-left:1px solid var(--line)}
+.zoom-controls button[aria-disabled="true"]{color:var(--faint);cursor:default}
+@media(hover:hover){.zoom-controls button:not([aria-disabled="true"]):hover{color:var(--ink)}}
+.zoom-speed{display:inline-flex;align-items:center}
+.zoom-speed button{min-width:var(--target);padding:0 8px}
+.zoom-speed-value{min-width:4.2em;font-size:13px;text-align:center;color:var(--ink)}
+
+/* Phones: the bar wraps; the stamps sit over the controls, both centred; the title moves below the counter. */
+@media(max-width:719px){
+  .zoom-bar{gap:0 14px}
+  .zoom-nav{gap:0 14px}
+  .js .zoom-intro{top:calc(var(--bar,88px) + 52px)}
+  .js .zoom-intro h1{font-size:24px}
+  .js .zoom-intro p{font-size:15px}
+  .zoom-dock{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .zoom-stamps{justify-content:center}
+  .zoom-stamp{width:36px;height:36px;font-size:9.5px}
+  .zoom-controls button{padding:0 10px}
+}
+/* The narrowest phones: the controls fit one row with Fullscreen too. */
+@media(max-width:400px){
+  .zoom-controls button{padding:0 8px}
+  .zoom-speed button{padding:0 4px}
+  .zoom-speed-value{min-width:3.6em}
+}
+/* A short window (a phone on its side, or a page zoomed to 400 percent): the title stays in the document but not over
+   the picture, where it would sit on the stamps and the controls. */
+@media(max-height:480px){.js .zoom-intro{opacity:0}}
+
+@media(prefers-reduced-motion:reduce){
+  .js .zoom-intro,.zoom-controls{transition:none}
+  .zoom-pulse{display:none}
+  .zoom-wave .zoom-wave-arm{animation:none}
+}
+
+@media print{
+  .zoom-stage,.corner-link,.zoom-about summary{display:none!important}
+  html,body{background:#fff;color:#000}
+}

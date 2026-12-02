@@ -15,9 +15,12 @@ const seen = new Map();
 const documents = new Map();
 // Richard requested these direct-link story pages remain unlisted (2026-11-16).
 const unlistedDukePages = new Set(['duke/index.html', 'duke/becoming-blue/index.html', 'duke/the-night-duke-lost-its-blue/index.html']);
-// The static page (workspace/static) loads nothing but its own stylesheet and one painting: no sharks (tools/build.mjs
-// writes it after their pass), no module, no canvas, no other host. Its own checks are below.
+// The static page (workspace/static) loads nothing but its own stylesheet, one painting and life.js with that
+// painting's life files: no sharks (tools/build.mjs writes it after their pass), no other host. Its own checks are below.
 const STATIC_PAGE = 'static/index.html';
+// "Richard, All the Way Down" (workspace/zoom) likewise: its page loads its own stylesheet, its viewer (which imports
+// geometry.js) and its scenes, and nothing else. Its own checks are below.
+const ZOOM_PAGE = 'art/zoom/index.html';
 for (const { file } of files) {
   const folded = file.toLowerCase();
   if (seen.has(folded)) errors.push(`Case-sensitive filename collision: ${file}`);
@@ -88,7 +91,7 @@ for (const [file, text] of documents) {
   // The captured agency homepage is retired: nothing built may name it (THIRD_PARTY.md and asset-manifest.json do not ship).
   if (/noomo/i.test(text) || /\/cases\/|videos\/cases/.test(text)) errors.push(`Obsolete agency content in ${file}`);
   if (file.endsWith('.html')) {
-    if (file === STATIC_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`The static page must not load the shark background: ${file}`); }
+    if (file === STATIC_PAGE || file === ZOOM_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`${file === ZOOM_PAGE ? 'The zoom piece' : 'The static page'} must not load the shark background: ${file}`); }
     else if (!text.includes('id="ascii-sharks-background"') || !text.includes('href="/ascii-sharks/background.css"') || !text.includes('src="/ascii-sharks/background.js"')) errors.push(`Shared shark background missing: ${file}`);
     // The owner requested Choices remain unlisted, alongside the existing private HQ shell.
     if (file === 'hq/index.html' || file === 'choices/index.html') { if (!/<meta name="robots" content="noindex, nofollow">/.test(text)) errors.push(`Unlisted page must be noindex: ${file}`); }
@@ -174,7 +177,7 @@ for (const [file, text] of documents) {
   for (const [tag] of text.matchAll(/<(?:img|source)\b[^>]*>/g)) {
     const attr = name => new RegExp(`\\s${name}=["']([^"']*)["']`).exec(tag)?.[1];
     const candidates = (attr('srcset') || '').split(',').map(c => c.trim().split(/\s+/)).filter(([url]) => url).map(([url, d]) => [url, /^\d+w$/.test(d || '') ? parseInt(d, 10) : null]);
-    for (const [ref, w] of [[attr('src'), null], ...candidates].filter(([ref]) => /^\/(?:scenes|static\/art)\//.test(ref || ''))) {
+    for (const [ref, w] of [[attr('src'), null], ...candidates].filter(([ref]) => /^\/(?:scenes|static\/art|art\/zoom\/scenes)\//.test(ref || ''))) {
       const path = ref.slice(1);
       if (!names.has(path)) { errors.push(`Missing ${ref.startsWith('/static/') ? 'painting' : 'scene image'} ${ref} in ${file}`); continue; }
       const size = webpSize(await readFile(`${root}/${path}`));
@@ -279,20 +282,28 @@ for (const file of instrumentRuntime) {
   if (REQUESTS.test(text.replace(SITE_REQUEST, '')) && !allowed) errors.push(`Network request in code an instrument page runs: ${file}`);
 }
 for (const file of instrumentStyles) if (/@import|url\(\s*["']?(?!data:)(?:[a-z][\w+.-]*:|\/\/)/i.test(documents.get(file) || '')) errors.push(`External request from a stylesheet an instrument page loads: ${file}`);
-// The static page (workspace/static/README.md): one HTML file, one stylesheet, the inline switch and one painting of
-// four. No module, no script file, no canvas, no sky, no font, no shark, nothing from another host; small; whole
-// without JavaScript (the HTML names Shanghai); and the way back to the full site. Its paintings are checked above.
-for (const file of [STATIC_PAGE, 'static/static.css', ...['shanghai', 'aurora'].flatMap(key => [`static/art/${key}-desktop.webp`, `static/art/${key}-phone.webp`]), 'og/static.png']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+// The static page (workspace/static/README.md): one HTML file, one stylesheet, the inline switch, one painting of
+// four, and life.js (one module, its drawing and life on a canvas over the painting) with that painting's life files.
+// No other script, no sky, no font, no shark, nothing from another host; small; whole without JavaScript (the HTML
+// names Shanghai); and the way back to the full site. Its paintings are checked above; its life files by the build.
+for (const file of [STATIC_PAGE, 'static/static.css', 'static/life.js', ...['shanghai', 'aurora'].flatMap(key => [`static/art/${key}-desktop.webp`, `static/art/${key}-phone.webp`, `static/art/${key}.json`, `static/art/${key}-sprites.webp`, ...['desktop', 'phone'].flatMap(form => [`static/art/${key}-${form}-sketch.webp`, `static/art/${key}-${form}-stages.webp`])]), 'og/static.png']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 {
   const text = documents.get(STATIC_PAGE) || '';
   const head = text.slice(0, text.indexOf('</head>'));
-  if (Buffer.byteLength(text) >= 12 * 1024) errors.push(`The static page is ${Buffer.byteLength(text)} bytes; it must stay under 12 KB`);
-  if (/<script\b[^>]*\ssrc=|type=["']module["']|<canvas|<iframe|<video|<audio|@font-face|\.woff2?\b|data-look=/i.test(text)) errors.push(`The static page loads more than its stylesheet and painting: ${STATIC_PAGE}`);
+  if (Buffer.byteLength(text) >= 14 * 1024) errors.push(`The static page is ${Buffer.byteLength(text)} bytes; it must stay under 14 KB`);
+  if (/<iframe|<video|<audio|@font-face|\.woff2?\b|data-look=/i.test(text)) errors.push(`The static page loads more than its stylesheet, painting and life.js: ${STATIC_PAGE}`);
+  const scripts = [...text.matchAll(/<script\b[^>]*>/g)].map(m => m[0]);
+  if (scripts.join() !== '<script>,<script type="module" src="/static/life.js">' || !head.includes('<script type="module" src="/static/life.js"></script>')) errors.push('The static page has two scripts, both in the head: the inline painting switch, then life.js');
+  if ((text.match(/<canvas\b[^>]*>/g) || []).some(tag => tag !== '<canvas aria-hidden="true">')) errors.push('The static page\'s canvases are life.js\'s, hidden from assistive technology');
   const sheets = [...text.matchAll(/<link\b[^>]*\srel=["']stylesheet["'][^>]*\shref=["']([^"']+)["']/g)].map(m => m[1]);
   if (sheets.join() !== '/static/static.css') errors.push(`The static page must load exactly one stylesheet, /static/static.css, not: ${sheets.join(', ') || 'none'}`);
-  const inline = [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  const inline = [...text.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   if (inline.length !== 1 || !head.includes('<script>')) errors.push('The static page has one inline script, in the head (the painting switch)');
   for (const script of inline) if (REMOTE.test(code(script)) || REQUESTS.test(code(script))) errors.push(`The static page's script requests something: ${STATIC_PAGE}`);
+  // life.js names no other host, and its one request is for its scene's JSON beside the paintings (fetch(ART + ...),
+  // ART being /static/art/); it loads its pictures from there too.
+  const life = code(documents.get('static/life.js') || '');
+  if (REMOTE.test(life) || !life.includes("const ART = '/static/art/';") || REQUESTS.test(life.replace(/\bfetch\(ART \+ /g, ''))) errors.push('static/life.js may request only its own art, under /static/art/');
   for (const m of text.matchAll(/<(?:script|img|source|link)\b[^>]*\s(?:src|srcset)=["']([^"']+)["']|<link\b[^>]*\srel=["'](?:stylesheet|preload|modulepreload|prefetch|preconnect|dns-prefetch|icon|manifest)["'][^>]*\shref=["']([^"']+)["']/g)) {
     if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(m[1] || m[2])) errors.push(`External request from the static page: ${m[1] || m[2]}`);
   }
@@ -300,6 +311,56 @@ for (const file of [STATIC_PAGE, 'static/static.css', ...['shanghai', 'aurora'].
   if (!/<html lang="en" data-scene="shanghai">/.test(text)) errors.push('The static page must ship with the Shanghai painting named (it shows without JavaScript)');
   if (!text.includes('<a href="/">Switch to full site</a>')) errors.push('The static page must link back: Switch to full site');
   if (text.includes('Switch to static page')) errors.push('The static page must not link to itself');
+}
+// "Richard, All the Way Down" (/art/zoom/, workspace/zoom/build.mjs): the page, its stylesheet, the viewer and its maths,
+// eight scenes at 1536 x 1024, and its share card; in the sitemap. The page loads exactly its stylesheet and one module
+// (the viewer, which imports only ./geometry.js), and its inline scripts are the class switch and the scene data; no
+// font, no frame, no media, no shark, nothing from another host, and no request of its own in any code it runs (the
+// pictures it draws are this site's, named in its data). It keeps the site's way out: the name home, Back to Art, and
+// exactly one "Switch to static page".
+{
+  const zoomScenes = Array.from({ length: 8 }, (_, i) => `art/zoom/scenes/scene-${i + 1}.webp`);
+  for (const file of [ZOOM_PAGE, 'art/zoom/zoom.css', 'art/zoom/viewer.js', 'art/zoom/geometry.js', ...zoomScenes, 'og/zoom.png']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+  for (const file of zoomScenes) {
+    if (!names.has(file)) continue;
+    const size = webpSize(await readFile(`${root}/${file}`));
+    if (!size || size.width !== 1536 || size.height !== 1024) errors.push(`The zoom piece's scene ${file} must be a 1536 x 1024 WebP (is ${size ? `${size.width} x ${size.height}` : 'not a WebP'})`);
+  }
+  if (!/<loc>https:\/\/zelinzhu-richard\.github\.io\/art\/zoom\/<\/loc>/.test(documents.get('sitemap.xml') || '')) errors.push('The zoom piece is not in the sitemap: /art/zoom/');
+  const text = documents.get(ZOOM_PAGE);
+  if (text) {
+    const sheets = [...text.matchAll(/<link\b[^>]*\srel=["']stylesheet["'][^>]*\shref=["']([^"']+)["']/g)].map(m => m[1]);
+    if (sheets.join() !== '/art/zoom/zoom.css') errors.push(`The zoom piece must load exactly one stylesheet, /art/zoom/zoom.css, not: ${sheets.join(', ') || 'none'}`);
+    const scripts = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([, attrs, body]) => ({ attrs, body }));
+    const files = scripts.filter(s => /\ssrc=/.test(s.attrs));
+    if (files.length !== 1 || !/^\s+type="module" src="\/art\/zoom\/viewer\.js"$/.test(files[0].attrs)) errors.push('The zoom piece must load exactly one script: <script type="module" src="/art/zoom/viewer.js">');
+    for (const { attrs, body } of scripts.filter(s => !/\ssrc=/.test(s.attrs))) {
+      if (/type="application\/json"/.test(attrs)) { try { JSON.parse(body); } catch { errors.push('The zoom piece\'s scene data does not parse'); } continue; }
+      if (REMOTE.test(code(body)) || REQUESTS.test(code(body)) || /\bimport\b/.test(body)) errors.push(`An inline script of the zoom piece requests something: ${ZOOM_PAGE}`);
+    }
+    if (/<iframe|<video|<audio|<embed|<object|@font-face|\.woff2?\b|data-look=/i.test(text)) errors.push(`The zoom piece loads more than its stylesheet, viewer and scenes: ${ZOOM_PAGE}`);
+    for (const m of text.matchAll(/<(?:script|img|source|link|iframe|audio|video)\b[^>]*\s(?:src|srcset)=["']([^"']+)["']|<link\b[^>]*\srel=["'](?:stylesheet|preload|modulepreload|prefetch|preconnect|dns-prefetch|icon|manifest)["'][^>]*\shref=["']([^"']+)["']/g)) {
+      if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(m[1] || m[2])) errors.push(`External request from the zoom piece: ${m[1] || m[2]}`);
+    }
+    // The scene data names only this site's pictures.
+    let data = null;
+    try { data = JSON.parse(/<script type="application\/json" id="zoom-data">([\s\S]*?)<\/script>/.exec(text)?.[1] || ''); } catch { /* reported above */ }
+    if (!data || !Array.isArray(data.scenes) || data.scenes.length !== 8) errors.push('The zoom piece must carry its eight scenes as data (#zoom-data)');
+    else for (const s of data.scenes) for (const src of [s.src, s.detail?.src].filter(Boolean)) {
+      if (!/^\/art\/zoom\/scenes\/[\w-]+\.webp$/.test(src) || !names.has(src.slice(1))) errors.push(`The zoom piece's data names a picture that does not ship: ${src}`);
+    }
+    for (const [href, label] of [['/', 'Richard Zhu'], ['/art/', 'Back to Art']]) if (!new RegExp(`<a\\b[^>]*\\shref="${href.replace(/\//g, '\\/')}"[^>]*>${label}</a>`).test(text)) errors.push(`The zoom piece's bar needs its "${label}" link to ${href}`);
+    if ((text.match(/<a class="corner-link" href="\/static\/">Switch to static page<\/a>/g) || []).length !== 1 || (text.match(/Switch to static page/g) || []).length !== 1) errors.push('The zoom piece needs exactly one "Switch to static page" link');
+    if (!/<noscript>[\s\S]*<img\b[\s\S]*<\/noscript>/.test(text)) errors.push('The zoom piece must show its scenes without JavaScript (<noscript>)');
+  }
+  for (const file of ['art/zoom/viewer.js', 'art/zoom/geometry.js']) {
+    const source = code(documents.get(file) || '');
+    if (REMOTE.test(source)) errors.push(`Another host named in code the zoom piece runs: ${file}`);
+    if (REQUESTS.test(source) || /\bimport\s*\(/.test(source)) errors.push(`Network request or dynamic import in code the zoom piece runs: ${file}`);
+    const imports = [...source.matchAll(/\bfrom\s*["']([^"']+)["']/g)].map(m => m[1]);
+    if (imports.some(path => path !== './geometry.js')) errors.push(`${file} may import only ./geometry.js (found: ${imports.join(', ')})`);
+  }
+  if (/@import|url\(/i.test(documents.get('art/zoom/zoom.css') || '')) errors.push('art/zoom/zoom.css must fetch nothing (no @import, no url())');
 }
 // The way to the static page: one corner link on every page of the instrument look (frame()'s STATIC_SWITCH), and none
 // on the unlisted pages, which never point at the public site's extras.

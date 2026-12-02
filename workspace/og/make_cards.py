@@ -51,6 +51,9 @@ PHOTO = (248, 310)
 # A centred crop leaves no room above the hair, so the crop sits a quarter of the way down instead.
 PHOTO_CENTRE = (0.5, 0.25)
 PHOTO_GAP = 56
+# A card may show a picture of its page instead (cards.json "picture": a repo path, such as the zoom piece's first
+# scene): 3:2, on its own plate at the top right, where the photo goes.
+PICTURE = (366, 244)
 
 LABEL_SIZE, LABEL_SPACING = 22, 3.0
 # The eyebrow's aurora dash before the label (portfolio.css .opening .eyebrow::before, 28px), and the gap after it.
@@ -173,6 +176,14 @@ def portrait():
     return ImageOps.fit(photo, PHOTO, Image.LANCZOS, centering=PHOTO_CENTRE)
 
 
+def picture(card):
+    """The card's picture (a repo path in cards.json), cropped to PICTURE from its centre."""
+    path = REPO / card['picture']
+    if not path.is_file():
+        sys.exit(f'make_cards: the card {card["name"]!r} shows {card["picture"]}, which does not exist')
+    return ImageOps.fit(Image.open(path).convert('RGB'), PICTURE, Image.LANCZOS)
+
+
 def copy(card, field):
     """One piece of a card's copy with stray whitespace removed. A card without it stops the script."""
     value = ' '.join(str(card.get(field) or '').split())
@@ -232,7 +243,12 @@ def draw_card(card):
     marks(draw, x0, y0, x1, y1)
 
     width = RIGHT - LEFT
-    if card.get('photo'):
+    if card.get('picture'):
+        px, py = RIGHT - PICTURE[0], TOP
+        image.paste(picture(card), (px, py))
+        marks(draw, px, py, RIGHT, py + PICTURE[1])
+        width -= PICTURE[0] + PHOTO_GAP
+    elif card.get('photo'):
         # The portrait on its own plate inside the card, as on the About page: the photo, its marks round it.
         px, py = RIGHT - PHOTO[0], TOP
         image.paste(portrait(), (px, py))

@@ -11,6 +11,7 @@ import { buildOg, pagePath, withCard } from '../build.mjs';
 import { pages } from '../../../site/pages.mjs';
 import { PARTS } from '../../stones/parts.mjs';
 import { staticPage } from '../../static/page.mjs';
+import { ZOOM_LINE, ZOOM_TITLE } from '../../zoom/page.mjs';
 
 const images = fileURLToPath(new URL('../cards/', import.meta.url));
 const repo = file => fileURLToPath(new URL(`../../../${file}`, import.meta.url));
@@ -92,6 +93,17 @@ test('the cards wear the instrument look: the script and the committed PNGs matc
   }
 });
 
+test('a card that shows a picture names a file in the repository, and the script draws it on its own plate', async () => {
+  const script = await readFile(new URL('../make_cards.py', import.meta.url), 'utf8');
+  assert.match(script, /^PICTURE = \(366, 244\)$/m, 'a 3:2 plate');
+  const shown = cards().filter(c => c.picture);
+  assert.deepEqual(shown.map(c => [c.name, c.picture]), [['zoom', 'workspace/zoom/scenes/scene-1.webp']]);
+  for (const card of shown) {
+    assert.ok(!card.photo, `${card.name}: a picture or the photo, not both`);
+    await readFile(repo(card.picture)).then(buf => assert.equal(buf.toString('ascii', 8, 12), 'WEBP', card.picture), () => assert.fail(`${card.name} shows ${card.picture}, which is not there yet`));
+  }
+});
+
 test('cards.json gives every card its copy and a rule for where it applies', () => {
   const names = cards().map(c => c.name);
   assert.equal(new Set(names).size, names.length, 'names are unique');
@@ -127,6 +139,8 @@ test('a card says what its page says', async () => {
     ['colophon', colophonPage(), ['no npm dependencies and no framework of its own. One Node script builds it']],
     // The static page's first paragraph links a phrase in the middle, so its tags are taken out first.
     ['static', staticPage().replace(/<[^>]+>/g, ''), ['I’m a high school senior. I work on computer science and economics, and do machine learning research at UNC PRIMES']],
+    // The zoom piece's page is written from scenes.json, so its card is held to the line the page shows (ZOOM_LINE).
+    ['zoom', ZOOM_LINE, [ZOOM_LINE]],
   ];
   for (const [name, html, phrases] of said) {
     const card = cards().find(c => c.name === name);
@@ -149,6 +163,8 @@ test('a page gets the card for its own path, then its folder, then its section, 
   assert.equal(cardFor('/daily/eggs/').name, 'daily');
   assert.equal(cardFor('/colophon/').name, 'colophon');
   assert.equal(cardFor('/static/').name, 'static', 'the static page has its own card');
+  assert.equal(cardFor('/art/zoom/').name, 'zoom', 'the zoom piece has its own card, not the site card');
+  assert.equal(cards().find(c => c.name === 'zoom').title, ZOOM_TITLE);
   assert.equal(cardFor('/contacts/').name, 'site', 'the About card is for the About page only');
   assert.equal(cardFor('/nowhere/').name, 'site');
   assert.equal(cardFor('/404.html').name, 'site');

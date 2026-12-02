@@ -673,7 +673,8 @@ test('room: a quarter of a window between chapters on wide screens, and the phon
 const REBUILT = {
   'about/index.html': { hero: 'about', readout: 4, chapters: ['me', 'experience', 'tools', 'more'], section: '01' },
   'projects/index.html': { hero: 'projects', readout: 3, chapters: ['nexus-tensor-alpha', 'equalvoice', 'apex-analysis'], section: '02' },
-  'art/index.html': { hero: 'art', readout: 0, chapters: ['neon-rain', 'portrait'], section: '04' },
+  // Art: Richard, All the Way Down (workspace/zoom) first, so three ways in and a readout of them.
+  'art/index.html': { hero: 'art', readout: 3, chapters: ['zoom', 'neon-rain', 'portrait'], section: '04' },
   // Fun's readout keeps its four ways in; Favourite songs (workspace/spotify) is its fifth chapter.
   'fun/index.html': { hero: 'fun', readout: 4, chapters: ['paper-piano', 'gym', 'domain-expansion', 'flash', 'songs'], section: '05' },
   'video/index.html': { hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },
