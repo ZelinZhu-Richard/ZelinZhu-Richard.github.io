@@ -35,6 +35,10 @@ WALKERS = {
                  child=dict(H=13.5, coat='#e6b83e', legs='#3a3a4c', skin='#ecbc9c', hair='#5a3424',
                             hood='#e6b83e', balloon='#d8343c'),
                  stride=7.4, bob=0.45, arm=0.4, lean=0.03, build=0.95),
+    # a young man in a short burgundy jacket, out with a small tan dog (a corgi's colours: tan, a white chest)
+    'corgi': dict(H=21.0, coat='#7a2e3e', coat_hem=0.44, legs='#363846', skin='#d8a888', hair='#241c1e',
+                  dog=dict(body='#c08848', ear='#a06a34', chest='#ece2d2', short=True), stride=7.6, bob=0.48, arm=0.4,
+                  lean=0.03, build=1.0),
 }
 WALK_FPS = 4.5
 # the yaw of a walker going up the promenade (it runs away from the camera and a little right: 51 degrees up the
@@ -300,11 +304,14 @@ def draw_umbrella(fr, pose, sp, H, hand, tilt=0.0):
     fr.line([(c[0], c[1] - 0.1 * R), hand], 0.45, hexc('#2a2430'), alpha=0.9)
 
 
-def draw_dog(fr, pose, H, p, origin, mode='trot'):
-    """A small white dog with a brown ear and a wagging tail, trotting (diagonal pairs together) or sitting."""
+def draw_dog(fr, pose, H, p, origin, mode='trot', look=None):
+    """A small white dog with a brown ear and a wagging tail, trotting (diagonal pairs together) or sitting. look
+    (a dict of body, ear and chest colours, and short for short legs) gives another dog."""
     k = H / 19.0
     of, ou, orr = origin
     white, brown = hexc('#e4dcd4'), hexc('#8a5a3c')
+    if look:
+        white, brown = hexc(look['body']), hexc(look['ear'])
 
     def S3(f, u, r):
         return pose.s(f + of, u + ou, r + orr)[0]
@@ -396,14 +403,15 @@ def person_frames(name, yaw, mode, n, fps=WALK_FPS):
                 chands = draw_child()
             # the held hands
             fr.line([mh['R'][0], chands['L'][0]], 0.7, hexc(sp['skin']) * 0.7, alpha=0.9)
-        elif name == 'dogwalk':
+        elif name == 'dogwalk' or sp.get('dog'):
             dog_r = 0.55 * H
             dog_first = Pose(yaw).s(0, 0, dog_r)[1] < Pose(yaw).s(0, 0, 0)[1]
             dmode = 'sit' if mode == 'look' else 'trot'
+            look = sp.get('dog') if isinstance(sp.get('dog'), dict) else None
 
             def draw_d():
                 return draw_dog(fr, pose, H, p, origin=(0.30 * H if mode == 'walk' else 0.2 * H, 0.0, dog_r),
-                                mode=dmode)
+                                mode=dmode, look=look)
             collar = draw_d() if dog_first else None
             hands, _ = draw_person(fr, pose, sp, H, p, pm, hand_out=('R', 0.25, 0.5))
             if not dog_first:
@@ -448,8 +456,18 @@ def _tail(fr, S3, base, angles, seg, r0, r1, col, ring=None):
     return pts
 
 
-def draw_cat(fr, pose, P):
-    """One cat pose. P: dict with 'kind' ('stand' or 'sit'), joint values and the tail's angles."""
+def draw_cat(fr, pose, P, pal=None):
+    """One cat pose. P: dict with 'kind' ('stand' or 'sit'), joint values and the tail's angles. pal (body, dark,
+    bib colours) gives another cat."""
+    global GINGER, GINGER_D, CREAM
+    if pal is not None:
+        keep = (GINGER, GINGER_D, CREAM)
+        GINGER, GINGER_D, CREAM = pal
+        try:
+            return draw_cat(fr, pose, P)
+        finally:
+            GINGER, GINGER_D, CREAM = keep
+
     def S3(f, u, r=0.0):
         return pose.s(f, u, r)[0]
     near = 1.0 if pose.Rt[2] >= 0 else -1.0     # which side of the cat faces the viewer
@@ -560,9 +578,12 @@ def draw_cat(fr, pose, P):
         f_()
 
 
+_CUR_PAL = None      # the palette cat_frames() is drawing in (None: the grey tabby)
+
+
 def _cat_frame(P, yaw=0.0):
     fr = Frame(34, 28, 13, 24, light=CAT_LIGHT)
-    draw_cat(fr, Pose(yaw), P)
+    draw_cat(fr, Pose(yaw), P, pal=_CUR_PAL)
     rgb, a = fr.done()
     return (rgb, a, 13, 24)
 
@@ -573,6 +594,16 @@ def sit_tail(k):
     k = float(np.clip(k, -1, 1))
     return [(-4.6, 1.5, -0.2), (-6.3, 2.6, -0.3), (-7.1 + 0.3 * k, 4.6, -0.3), (-6.8 + 0.9 * k, 7.0, -0.3),
             (-5.9 + 1.9 * k, 9.1, -0.2), (-4.8 + 3.0 * k, 10.6, -0.2), (-3.7 + 3.6 * k, 11.1 - 0.4 * abs(k), -0.1)]
+
+
+def cat_frames_pal(pal):
+    """The tabby's cycles drawn in another cat's colours (body, dark, bib)."""
+    global _CUR_PAL
+    _CUR_PAL = pal
+    try:
+        return cat_frames()
+    finally:
+        _CUR_PAL = None
 
 
 def cat_frames():

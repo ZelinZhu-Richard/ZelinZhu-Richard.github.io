@@ -29,6 +29,8 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from scipy.spatial import ConvexHull
 
+import props
+
 SKY, WATER, FAR, PUDONG, TOWER, BUND, GROUND, PUXI, BOAT = range(9)
 
 # ------------------------------------------------------------------------------------------------
@@ -293,6 +295,14 @@ def sky_fn(L, rng):
         lit = 0.45 + 0.55 * smooth(0.2, 0.7, t)
         c = c + (dens * lit)[..., None] * (P['cloud'] - c) * 0.75
         return c
+
+    def dens_fn(yy, xx):
+        # the cloud banks' density alone (0..1), for the page's occluder mask: where a cloud covers what flies behind
+        t = np.clip(yy / yh, 0, 1.0)
+        band = smooth(0.10, 0.24, t) * (1 - smooth(0.62, 0.86, t))
+        side = 0.15 + 0.85 * smooth(tx * W * 0.85, tx * W * 1.3, xx)
+        return np.clip((cl(yy, xx) - 0.35) * 1.4, 0, 1) * band * side
+    f.dens = dens_fn
     return f
 
 
@@ -716,7 +726,7 @@ def shanghai_tower(cv, cam, x, Z, rng, tex):
     return F
 
 
-def generic_tower(cv, cam, x, Z, height, hw, rng, tex, style=0, det=0.55, dark=None):
+def generic_tower(cv, cam, x, Z, height, hw, rng, tex, style=0, det=0.55, dark=None, screen=None):
     F = Flat(cam, x, Z)
     body = hazed(dark if dark is not None else P['tower_mid'], Z, k=0.25) * rng.uniform(0.85, 1.12)
     bodyd = body * 0.66
@@ -737,6 +747,8 @@ def generic_tower(cv, cam, x, Z, height, hw, rng, tex, style=0, det=0.55, dark=N
     cv.poly(F.pts([(-hw, 0)] + top + [(hw, 0)]),
             body_shade(F, body * 1.15, bodyd, -hw, hw, 0, height, edge=0.1, tex=tex, k_tex=0.06), lab=TOWER,
             det=det, ang=np.pi / 2, angw=0.3)
+    n0 = len(cv.dabs)
+    quad = props.screen(cv, F, *screen) if screen is not None else None
     if not cam.refl:
         # each tower its own lights: warm offices, pale flats, a cool or teal outline here and there
         r = rng.random()
@@ -762,6 +774,18 @@ def generic_tower(cv, cam, x, Z, height, hw, rng, tex, style=0, det=0.55, dark=N
                 q = F.p(hw * 0.96, vv)
                 light_dab(cv, rng, q[0], q[1] - 6 * F.s, 12 * F.s, max(1.0, 0.8 * F.s), np.pi / 2, cols[0], 0.3, Z,
                           role='tower_line')
+        # a few more people working late (their own random draws: the rest of the picture keeps its choices)
+        xr = getattr(cv, 'xr', None)
+        if xr is not None and height * F.s > 40:
+            for vv in np.arange(8 + xr.uniform(0, 3), height * 0.84 - 3, max(4.0, 3.4 / F.s)):
+                if xr.random() < 0.10:
+                    u = xr.uniform(-hw + 1, hw - 4)
+                    u1 = min(hw - 1.2, u + xr.choice([1.6, 3.2, 3.2, 6.4]))
+                    p0, p1 = F.p(u, vv), F.p(u1, vv)
+                    light_dab(cv, xr, (p0[0] + p1[0]) / 2, p0[1], p1[0] - p0[0] + 0.8, max(1.1, 1.3 * F.s), 0,
+                              cols[int(xr.integers(len(cols)))], xr.uniform(0.3, 0.7), Z, role='window')
+        if quad is not None:
+            props.clear_dabs(cv, quad, n0)
     return F
 
 
@@ -982,6 +1006,22 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
             u0, u1 = s0 + bw * 0.42, s0 + bw * 0.86
             lit = rng.random() < (0.075 if not shade else 0.05)
             col = (P['win_warm'] * 0.9 if rng.random() < 0.65 else P['win_pale'] * 0.85) if lit else rec
+            # more variety (the new details' own draws): a television's blue, a drawn orange curtain, a green
+            # lampshade; a few more windows lit; dark panes catching a little of the city's light
+            xr = cv.xr
+            q = xr.random()
+            extra = False
+            if lit:
+                col = (P['win_cool'] * 0.78 if q < 0.12 else C('#ff9a5a') * 0.85 if q < 0.22 else
+                       C('#c8e0a0') * 0.78 if q < 0.28 else col)
+            elif q < (0.035 if not shade else 0.11 if bay_px > 5 else 0.02):
+                # (on the faces towards us of the nearer buildings, more of them: warm rooms and a few cool ones)
+                extra = True
+                q2 = xr.random()
+                col = (P['win_warm'] * 0.85 if q2 < 0.5 else C('#ffb070') * 0.85 if q2 < 0.72 else
+                       P['win_cool'] * 0.8 if q2 < 0.9 else C('#c8e0a0') * 0.75)
+            elif q < 0.2:
+                col = rec * 0.8 + hazed(C('#6a6a9a'), Zm, k=0.3, far=2600) * 0.2
             pts = F.quad(u0, u1, v0, v1)
             arched = k == floors - 1 or spec.get('arched', False)
             if arched and bay_px > 4:
@@ -991,11 +1031,11 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
             cv.poly(pts, col, lab=BUND, det=det, a=0.85)
             if bay_px > 5:
                 cv.line([F.p((u0 + u1) / 2, v0), F.p((u0 + u1) / 2, v1)], 0.5, kind='tick')
-            if lit:
-                xm = sum(q[0] for q in pts) / len(pts)
-                ym = sum(q[1] for q in pts) / len(pts)
-                light_dab(cv, rng, xm, ym, max(1.3, (v1 - v0) * vpx * 0.7), max(1.1, 0.35 * bay_px), np.pi / 2,
-                          col, 0.55, Zm, role='window')
+            if lit or extra:
+                xm = sum(q_[0] for q_ in pts) / len(pts)
+                ym = sum(q_[1] for q_ in pts) / len(pts)
+                light_dab(cv, rng if lit else xr, xm, ym, max(1.3, (v1 - v0) * vpx * 0.7), max(1.1, 0.35 * bay_px),
+                          np.pi / 2, col, 0.55, Zm, role='window')
             # a sill: a short lit ledge under the window
             if bay_px > 5:
                 cv.poly(F.quad(u0 - bw * 0.03, u1 + bw * 0.03, v0 - 0.35, v0), hi * 0.8, lab=BUND, det=det, a=0.7)
@@ -1008,6 +1048,30 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
             pts = [F.p(u0, 0.4), F.p(u1, 0.4)] + arc
             door = rng.random() < 0.35
             cv.poly(pts, P['win_warm'] * 0.7 if door else rec, lab=BUND, det=det, a=0.8)
+            if bay_px > 6 and cv.xr.random() < (0.3 if not shade else 0.55):
+                awning(cv, F, u0 - bw * 0.05, u1 + bw * 0.05, top + r * 0.9 + 0.5, Zm, cv.xr, warm=shade)
+    # on the faces towards us of the nearer buildings: a thin string course at every floor (the fronts' rhythm)
+    if shade and bay_px > 5:
+        for k in range(1, floors):
+            band(base_h + k * fh - 0.3, base_h + k * fh + 0.15, hi * 0.9, a=0.75)
+    # engaged columns on the middle bays of the grander fronts, two floors tall, with capitals (and on the nearer
+    # buildings' faces towards us, in shade)
+    if (((not shade and spec.get('kind') in ('asia', 'club', 'three', 'twin', 'boc', 'attic') and bay_px > 5) or
+         (shade and bay_px > 6.5)) and floors >= 3 and cv.xr.random() < 0.85):
+        for j in range(nb):
+            if not 0.28 < (j + 0.5) / nb < 0.72 or j % 2:
+                continue
+            s0 = j * bw
+            cw = bw * 0.30
+            v0c, v1c = base_h + 0.8, base_h + 2 * fh - 0.4
+            # (in shade the street's lamps still catch their round shafts from below)
+            kc = 1.3 if shade else 1.0
+            for a_, b_, cc in ((0.0, 0.38, hi * 0.98 * kc), (0.38, 0.72, hi * 0.74 * kc),
+                               (0.72, 1.0, dark * 1.3 + hi * 0.15)):
+                cv.poly(F.quad(s0 + cw * a_, s0 + cw * b_, v0c, v1c), cc, lab=BUND, det=det, ang=np.pi / 2, angw=0.5)
+            cv.poly(F.quad(s0 - bw * 0.05, s0 + cw + bw * 0.05, v1c - 0.2, v1c + 0.7), hi, lab=BUND, det=det)
+            cv.poly(F.quad(s0 - bw * 0.04, s0 + cw + bw * 0.04, v0c - 0.4, v0c + 0.3), hi * 0.85, lab=BUND, det=det)
+            cv.line([F.p(s0, v0c), F.p(s0, v1c)], 0.45, kind='tick')
     # the cornice: a lit lip and its shadow under it; then the attic's balustrade
     band(h - 1.6, h - 0.7, dark, a=0.8)
     band(h - 0.7, h + 0.2, hi)
@@ -1020,6 +1084,62 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
             for j in range(nb):
                 cv.poly(F.quad(j * bw + bw * 0.45, j * bw + bw * 0.8, h + 0.8, h + att - 0.8), rec, lab=BUND,
                         det=det, a=0.7)
+
+
+def awning(cv, F, s0, s1, v, Zm, rng, warm=False):
+    """A canvas awning over a ground-floor opening: it slopes out from the wall towards the river (or, warm, towards
+    us: a shop's canopy in warm colours, the light of its window under it), lit from below at its lip."""
+    cam = F.cam
+    nx, nz = F.uz, -F.ux                       # out of the face, towards the camera's side (the river)
+    if warm:
+        col = [C('#9a3a2a'), C('#a86a2a'), C('#8a2a3a'), C('#b08a4a')][int(rng.integers(4))]
+    else:
+        col = [C('#2e5a44'), C('#6a2a30'), C('#2a3458'), C('#7a5a2a')][int(rng.integers(4))]
+    col = hazed(col, Zm, k=0.25, far=2600)
+
+    def w(s, vv, out):
+        return cam.p(F.a[0] + F.ux * s + nx * out, vv, F.a[1] + F.uz * s + nz * out)
+    top = [w(s0, v + 0.3, 0.0), w(s1, v + 0.3, 0.0)]
+    lip = [w(s1, v - 1.1, 1.5), w(s0, v - 1.1, 1.5)]
+    cv.poly(top + lip, col, lab=BUND, det=1.0)
+    cv.poly([w(s0, v - 1.1, 1.5), w(s1, v - 1.1, 1.5), w(s1, v - 1.6, 1.5), w(s0, v - 1.6, 1.5)], col * 1.35 + 0.04,
+            lab=BUND, det=1.0)
+    cv.line(top + lip + [top[0]], 0.45, kind='tick')
+    if warm and not cam.refl:
+        # the shop's light under the canopy, warm on the pavement in front of it
+        a_, b_ = w(s0, v - 2.6, 0.8), w(s1, v - 2.6, 0.8)
+        cv.dab((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2, max(1.4, np.hypot(b_[0] - a_[0], b_[1] - a_[1]) * 0.9),
+               max(1.1, 0.9 * cam.scale(Zm)), np.arctan2(b_[1] - a_[1], b_[0] - a_[0]), C('#ffc078'),
+               rng.uniform(0.35, 0.5), Z=Zm, kind='light')
+
+
+def flag(cv, cam, bank, tm, off, v0, Zm, rng):
+    """A flag on a pole on the roof's river edge, stirring in the wind off the river."""
+    X, Z = bank.w(tm, off)
+    hgt = 7.5
+    p0, p1 = cam.p(X, v0, Z), cam.p(X, v0 + hgt, Z)
+    s = cam.scale(Z)
+    pole = hazed(C('#b8b0c0'), Zm, k=0.25, far=2600)
+    cv.poly([(p0[0] - 0.35, p0[1]), (p0[0] + 0.35, p0[1]), (p1[0] + 0.3, p1[1]), (p1[0] - 0.3, p1[1])], pole, lab=BUND,
+            det=1.0)
+    cv.line([p0, p1], 0.45, kind='tick')
+    red = hazed(C('#c0302c'), Zm, k=0.2, far=2600)
+    L_, D = 3.4, 2.2
+    ph = rng.uniform(0, 2 * np.pi)
+    top, bot = [], []
+    for k in range(7):
+        u = k / 6
+        wav = 0.35 * np.sin(ph + u * 4.0) * u
+        a = cam.p(X + L_ * u, v0 + hgt - 0.1 + wav, Z - 0.6 * L_ * u)
+        b = cam.p(X + L_ * u, v0 + hgt - D + wav - 0.25 * u, Z - 0.6 * L_ * u)
+        top.append(a)
+        bot.append(b)
+
+    def shade_fn(yy, xx):
+        q = np.clip((xx - p1[0]) / max(1.0, L_ * s), 0, 1)
+        return red * (0.85 + 0.35 * (0.5 + 0.5 * np.sin(ph + q * 4.0 + 1.2)))[..., None]
+    cv.poly(top + bot[::-1], shade_fn, lab=BUND, det=1.0)
+    cv.line(top + bot[::-1] + [top[0]], 0.45, kind='tick')
 
 
 def side_face(cv, cam, F, h, stone, Zm, rng, tex):
@@ -1095,6 +1215,12 @@ def bund_building(cv, cam, bank, spec, rng, tex):
         cv.poly([cam.p(q[0], h + 0.2, q[1]) for q in quad], roof, lab=BUND, det=0.9)
         cv.line([cam.p(q[0], h + 0.2, q[1]) for q in quad], 0.7, closed=True)
     roofline(cv, cam, bank, sp, stone, rng, tex)
+    xr = getattr(cv, 'xr', None)
+    if not cam.refl and xr is not None and not spec.get('far'):
+        q = xr.random()
+        if q < 0.45 and cam.scale(Zm) > 1.6 and kind not in ('customs', 'peace'):
+            att = sp.get('attic_h', 0.0)
+            flag(cv, cam, bank, t0 + wid * xr.uniform(0.3, 0.7), FACADE + 1.2, h + att, Zm, xr)
 
 
 def prism(cv, cam, bank, tm, offm, base, top, size, stone, Zm, rng, tex, depth=None, lit=True):
@@ -1452,9 +1578,12 @@ def bund_ground(cv, cam, L, bank, rng, tex):
         if Z > 120 and rng.random() < 0.5:
             p = cam.p(X, 0.3, Z)
             s = cam.scale(Z)
+            n0 = len(cv.dabs)
             light_dab(cv, rng, p[0], p[1], max(1.5, 3.5 * s), max(1.1, 0.8 * s),
                       _bank_angle(cam, bank), P['win_warm'] if rng.random() < 0.6 else P['lamp_pale'], 0.35, Z,
                       role='road')
+            if props.in_plaza(L, t, 2.0):
+                del cv.dabs[n0:]          # the road's edge gives way to the plaza (its random draws are kept)
         t += rng.uniform(8, 30)
     # the promenade's lamps
     t = ta + 6
@@ -1480,6 +1609,8 @@ def bund_ground(cv, cam, L, bank, rng, tex):
                 sz = max(1.4, 1.3 * s) * rng.uniform(0.8, 1.25)
                 cv.dab(p1[0], p1[1], sz, sz, rng.uniform(0, np.pi), col, a, Z=Z, kind='lamp', role='plamp')
         t += rng.uniform(22, 44)
+    # the plaza off the promenade, where the bull stands (drawn without the scene's random draws)
+    props.plaza(cv, cam, L, bank, tex)
     # the row of trees between the promenade and the road
     t = ta + 12
     while t < tb:
@@ -1488,8 +1619,9 @@ def bund_ground(cv, cam, L, bank, rng, tex):
             s = cam.scale(Z)
             r = rng.uniform(3.2, 4.6) * s
             p = cam.p(X, 5.0, Z)
-            cv.ellipse(p[0], p[1] - r * 0.5, r * rng.uniform(1.0, 1.4), r * 0.85,
-                       hazed(P['tree'] * rng.uniform(0.9, 1.5), Z, k=0.2, far=2600), n=16, lab=GROUND, det=0.5)
+            rx, col = r * rng.uniform(1.0, 1.4), hazed(P['tree'] * rng.uniform(0.9, 1.5), Z, k=0.2, far=2600)
+            if not props.in_plaza(L, t, 9.0):
+                cv.ellipse(p[0], p[1] - r * 0.5, rx, r * 0.85, col, n=16, lab=GROUND, det=0.5)
         t += rng.uniform(9, 16)
 
 
@@ -1527,6 +1659,7 @@ def land_box(cv, cam, X, Z, w, d, h, lab, det, rng, col=None, lit=0.08, cols=Non
 def draw(cv, cam, L, rng_seed, sky, tex):
     """Everything above the water, drawn far to near. Called once for the picture and once mirrored."""
     rng = np.random.default_rng(rng_seed)
+    cv.xr = np.random.default_rng(rng_seed + 777)     # the new details' own draws (the scene's stay as they were)
     W, H, yh = L['W'], L['H'], L['yh']
     bank = Bank(L)
     tx, ty = L['text']
@@ -1612,14 +1745,18 @@ def draw(cv, cam, L, rng_seed, sky, tex):
         items.append((Z, lambda x=x, Z=Z, h=h, hw=hw, style=style: generic_tower(cv, cam, x, Z, h, hw, rng, tex,
                                                                                  style=style)))
     # nearer mid-rise towers on the far bank, kept dark and low in contrast
-    for x_frac, zf, h, hw in ((0.965, 0.95, 140, 22), (1.03, 0.90, 180, 26), (0.905, 0.99, 105, 18)):
+    # (two carry a media facade, dark in the plate: the page draws a candlestick chart on the one and a ticker band
+    # round the other)
+    # (the chart's tower is wide, so its chart has room for candles that read: about 90 x 80 px on a laptop's picture)
+    screens = {0.965: ('chart', -26.0, 26.0, 66.0, 112.0), 0.905: ('ticker', -17.0, 17.0, 74.0, 80.5)}
+    for x_frac, zf, h, hw in ((0.965, 0.95, 140, 30), (1.03, 0.90, 180, 26), (0.905, 0.99, 105, 18)):
         x = x_frac * W
         Z = rZ + (tip_Z - rZ) * (1 - zf) + 260
         X = cam.unx(x, Z)
         if X < pud_wl(Z) + 40:
             continue
-        items.append((Z, lambda x=x, Z=Z, h=h, hw=hw: generic_tower(cv, cam, x, Z, h, hw, rng, tex, style=2,
-                                                                    det=0.5, dark=C('#161532'))))
+        items.append((Z, lambda x=x, Z=Z, h=h, hw=hw, sc_=screens.get(x_frac): generic_tower(
+            cv, cam, x, Z, h, hw, rng, tex, style=2, det=0.5, dark=C('#161532'), screen=sc_)))
     # low blocks along the far bank
     for _ in range(46):
         Z = rng.uniform(rZ + 100, tip_Z + 500)
@@ -1630,7 +1767,7 @@ def draw(cv, cam, L, rng_seed, sky, tex):
         w = rng.uniform(22, 60)
         h = rng.uniform(14, 44)
         items.append((np.hypot(X, Z), lambda X=X, Z=Z, w=w, h=h: land_box(cv, cam, X, Z, w, w, h, PUDONG, 0.4,
-                                                                          rng, col=C('#141026'), lit=0.03, tex=tex)))
+                                                                          rng, col=C('#141026'), lit=0.07, tex=tex)))
 
     items.append((L['shanghai'][1], lambda: shanghai_tower(cv, cam, L['shanghai'][0] * W, L['shanghai'][1], rng, tex)))
     items.append((L['swfc'][1], lambda: swfc(cv, cam, L['swfc'][0] * W, L['swfc'][1], sky, rng, tex)))
@@ -1659,6 +1796,12 @@ def draw(cv, cam, L, rng_seed, sky, tex):
     for _, fn in sorted(items, key=lambda it: -it[0]):
         cv.begin()
         fn()
+
+    # on the promenade, nearer than anything that could cover them: the red lanterns, the bull, the skewer stall
+    if not cam.refl:
+        props.lantern_strings(cv, cam, L, bank, np.random.default_rng(rng_seed + 901))
+        props.bull(cv, cam, L, bank)
+        props.stall(cv, cam, L, bank)
 
     # the far bank's waterfront: trees, lamps and its pale embankment
     cv.begin()
@@ -1750,6 +1893,7 @@ def build(name, ss=2, actors=True):
     cv.begin()
     cv.poly([(0, 0), (W, 0), (W, yh + 2), (0, yh + 2)], sky, lab=SKY, det=0.0)
     cv.line([(-20, yh), (W + 20, yh)], 0.5, kind='construct', oid=False)
+    props.moon(cv, L)
     lnoise = Field(np.random.default_rng(seed + 4), W, H, 24, 60, 3)
 
     def landfill(yy, xx):
@@ -1795,6 +1939,7 @@ def build(name, ss=2, actors=True):
         boat(rc, rcam, L, np.random.default_rng(seed + 20))
 
     out = finish(cv, rc, L, seed)
+    out['cloud'] = sky.dens
     stars(out, L, np.random.default_rng(seed + 30))
     out['dabs'] = reflect_dabs(out, L, np.random.default_rng(seed + 40))
     return out

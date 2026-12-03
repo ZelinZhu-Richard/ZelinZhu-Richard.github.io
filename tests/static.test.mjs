@@ -18,11 +18,13 @@ import {
   CONTACT_LINKS, FULL_SITE, artFiles, lifeMode, LIFE_SCRIPT, LIFE_STORE, LIFE_WAIT, LIFE_BUTTONS,
 } from '../workspace/static/page.mjs';
 import {
-  buildStatic, checkArt, checkLife, sceneProblems, STATIC_ART, LIFE_ART, LIFE_BUDGET, LIFE_LIMIT, FORMS, ENTRY_MARGIN, ART_DIR, webpSize, webpInfo,
+  buildStatic, checkArt, checkLife, sceneProblems, contractFiles, namedFiles, sheetList, STATIC_ART, LIFE_ART, LIFE_BUDGET, LIFE_LIMIT, FORMS,
+  ENTRY_MARGIN, ART_DIR, webpSize, webpInfo,
 } from '../workspace/static/build.mjs';
 import {
-  cover, toWindow, toPicture, rng, hash, makeActor, stepActor, poseOf, stillPoses, stageAreas, sketchDabs, makeLight, lightLevel, TIMING,
-  OPENING, stageWindow, boot, SWEEPS, UNDER,
+  cover, toPicture, rng, hash, makeActor, stepActor, poseOf, stillPoses, stageAreas, sketchDabs, makeLight, lightLevel, TIMING,
+  OPENING, stageWindow, boot, SWEEPS, UNDER, sheetsOf, crPath, pathAt, makeTrail, trailPush, trailAt, follow, chainPlace, makeChart, chartAt,
+  makeShow, showStep, sparks, SPARKS, printStep, PRINTS, makeMorph, morphLevel,
 } from '../workspace/static/life.js';
 import { pages, STATIC_SWITCH, STATIC_LINK_LABEL } from '../site/pages.mjs';
 import { ABOUT, EXPERIENCE, LINKS } from '../site/content.mjs';
@@ -46,6 +48,7 @@ const head = html.slice(0, html.indexOf('</head>'));
 const textOf = fragment => fragment.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 const plain = parts => parts.map(part => (typeof part === 'string' ? part : part.text)).join('');
 const SITE = 'https://zelinzhu-richard.github.io';
+const toWindow = (m, x, y) => [m.ox + x * m.s, m.oy + y * m.s];
 
 // ---- Which painting ----
 
@@ -196,7 +199,7 @@ test('the page is light: one small HTML file, one stylesheet, the inline switch 
   // life.js: one small file, no import, no other host, and the only requests it makes are for this scene's own art
   // (its JSON by fetch, its pictures as images), all under /static/art/.
   assert.ok(Buffer.byteLength(life) < LIFE_LIMIT, `life.js is ${Buffer.byteLength(life)} bytes`);
-  assert.equal(LIFE_LIMIT, 32 * 1024);
+  assert.equal(LIFE_LIMIT, 44 * 1024);
   const code = life.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(code, /^\s*import\b|\bimport\(|https?:|["'`]\/\/|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|Worker\(/m);
   assert.ok(code.includes("const ART = '/static/art/';"));
@@ -247,8 +250,9 @@ test('two paintings, one fetched: the default live and lazy, the other in a temp
   assert.deepEqual([...live.matchAll(figure)].map(m => m[1]), [DEFAULT_SCENE]);
   assert.deepEqual([...body.matchAll(/<template id="scene-(\w+)"><figure class="scene scene--(\w+)">/g)].map(m => [m[1], m[2]]), [['aurora', 'aurora']]);
   assert.equal((html.match(/<img\b/g) || []).length, 2);
-  assert.match(STATIC_SCENES[0].alt, /Shanghai.*Huangpu.*Oriental Pearl Tower.*Lujiazui.*Bund.*clock tower.*domed bank.*water.*boats.*promenade.*cat/);
-  assert.match(STATIC_SCENES[1].alt, /northern lights.*sea ice.*polar bear and her two cubs.*open water.*seal/);
+  assert.match(STATIC_SCENES[0].alt, /Shanghai.*Huangpu.*Oriental Pearl Tower.*Lujiazui.*chart.*Bund.*clock tower.*domed bank.*water.*boats.*porpoises.*dragon.*fireworks.*promenade.*bull.*lanterns.*cat/);
+  assert.match(STATIC_SCENES[1].alt, /northern lights.*sea ice.*polar bear and her two cubs.*open water.*footprints.*seal.*fox.*owl.*reindeer.*whale.*cabin.*dragon/);
+  assert.doesNotMatch(STATIC_SCENES.map(x => x.alt).join(' '), /[$¥€£]|dollar|money|profit/i, 'finance, tastefully: no currency');
   // After the column in the markup (read after the words), behind it on screen, covering the window from its bottom
   // right. life.js maps the picture onto its canvas the same way (cover() below), under the same wash (the canvas
   // comes before .scene::after).
@@ -462,26 +466,31 @@ test('the plates: four WebPs at the contract sizes, within budget', async () => 
     assert.deepEqual(webpSize(await readFile(path)), { width: asset.width, height: asset.height }, asset.file);
   }
   // Nothing in art/ but the contract's files (a file not in the contract would never ship).
-  const shipped = [...STATIC_ART, ...LIFE_ART].map(a => a.file);
+  const shipped = (await contractFiles()).map(a => a.file);
   for (const file of readdirSync(ART_DIR).filter(f => /\.(?:webp|json)$/.test(f))) assert.ok(shipped.includes(file), `workspace/static/art/${file} is not in the contract`);
   assert.deepEqual(await checkArt(), []);
 });
 
 test('the life files: each scene\'s JSON, sprite sheet, sketches and stage maps, as the contract says', async () => {
   assert.deepEqual(LIFE_ART.map(a => [a.file, a.width ?? null, a.height ?? null, a.budget]), SCENE_KEYS.flatMap(key => [
-    [`${key}.json`, null, null, 100_000], [`${key}-sprites.webp`, null, null, 180_000],
+    [`${key}.json`, null, null, 150_000], [`${key}-sprites.webp`, null, null, 200_000],
     [`${key}-desktop-sketch.webp`, 1200, 750, 60_000], [`${key}-desktop-stages.webp`, 600, 375, 40_000],
     [`${key}-phone-sketch.webp`, 540, 960, 60_000], [`${key}-phone-stages.webp`, 270, 480, 40_000],
   ]));
-  assert.deepEqual([LIFE_BUDGET.desktop, LIFE_BUDGET.phone], [450_000, 300_000]);
+  assert.deepEqual([LIFE_BUDGET.desktop, LIFE_BUDGET.phone, LIFE_BUDGET.sheets, LIFE_BUDGET.occ], [700_000, 480_000, 2, 80_000]);
   assert.deepEqual(await checkLife(), [], 'the scene workers deliver workspace/static/art/<scene>.json and the files it names');
-  // And every actor's script, run for an hour, stays in its picture and out of the words' part of it (a laptop's upper
-  // left, x < 55% and y < 60% together; a phone's top 55%), where the engine would only fade it out.
+  // And every actor's script (a chain's every segment), run for an hour, stays in its picture and out of the words' part
+  // of it (a laptop's upper left, x < 55% and y < 60% together; a phone's top 55%), where the engine would only fade it
+  // out; so do the fireworks, the morphs, the charts and the tickers.
   for (const key of SCENE_KEYS) {
-    const scene = JSON.parse(await readFile(join(ART_DIR, `${key}.json`), 'utf8'));
+    const scene = JSON.parse(await readFile(join(ART_DIR, `${key}.json`), 'utf8')), { frames } = sheetsOf(scene);
     for (const [form, f] of Object.entries(scene.forms)) {
       const [W, H] = FORMS[form], words = form === 'desktop' ? [0, 0, 0.55 * W, 0.6 * H] : [0, 0, W, 0.55 * H];
-      for (const def of f.actors || []) hour(def, scene.cycles, scene.sprites.frames, FORMS[form], `${key} ${form} ${def.id}`, words);
+      for (const def of f.actors || []) hour(def, scene.cycles, frames, FORMS[form], `${key} ${form} ${def.id}`, words, true);
+      const clear = (box, what) => assert.ok(!(box[0] < words[2] && words[0] < box[2] && box[1] < words[3] && words[1] < box[3]), `${key} ${form}: ${what} reaches into the words`);
+      for (const w of f.fireworks || []) clear([w.area[0], w.area[1], w.area[0] + w.area[2], w.area[1] + w.area[3]], 'a firework area');
+      for (const m of f.morphs || []) clear([m.rect[0], m.rect[1], m.rect[0] + m.rect[2], m.rect[1] + m.rect[3]], 'a morph');
+      for (const q of [...(f.charts || []), ...(f.tickers || [])].map(p => p.quad)) clear([Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))], 'a chart or ticker');
     }
   }
 });
@@ -519,23 +528,72 @@ function tinyScene(key) {
   const frames = { walk0: [0, 0, 40, 30, 20, 29], walk1: [40, 0, 40, 30, 20, 29], walk2: [80, 0, 40, 30, 20, 29], walk3: [120, 0, 40, 30, 20, 29], look0: [0, 30, 40, 30, 20, 29], look1: [40, 30, 40, 30, 20, 29] };
   return { key, snow: true, forms, sprites: { src: `${key}-sprites.webp`, frames }, cycles: { walk: { frames: ['walk0', 'walk1', 'walk2', 'walk3'], fps: 6, stride: 8 }, look: { frames: ['look0', 'look1'], fps: 2 } } };
 }
+// The same with everything this pass added: two sheets, a chain (a dragon) on paths with fades and a depth, occluders
+// and their mask, a chart, a ticker, fireworks, footprints and a morph, away from the words (a laptop's upper left).
+function richScene(key) {
+  const scene = tinyScene(key);
+  scene.sprites = [scene.sprites, { src: `${key}-sprites2.webp`, frames: { head0: [0, 0, 40, 30, 20, 15], head1: [40, 0, 40, 30, 20, 15], body0: [0, 30, 30, 24, 15, 12], body1: [30, 30, 30, 24, 15, 12], tail0: [60, 30, 30, 20, 15, 10], print: [90, 30, 8, 5, 4, 2], cloud: [100, 0, 60, 40, 30, 20] } }];
+  for (const [form, f] of Object.entries(scene.forms)) {
+    const [W, H] = FORMS[form], q = (x, y, w, h) => [[x * W, y * H], [(x + w) * W, y * H], [(x + w) * W, (y + h) * H], [x * W, (y + h) * H]];
+    f.actors.push({ id: 'dragon', kind: 'chain', segments: 12, spacing: 22, frames: { head: ['head0', 'head1'], body: ['body0', 'body1'], tail: ['tail0'] }, wave: { amp: 6, length: 200, speed: 80 }, layer: 'back', depth: 1, script: [
+      { do: 'hide', seconds: [2, 4] }, { do: 'teleport', to: [1.1 * W, 0.2 * H], alpha: 0 },
+      { do: 'path', via: [[0.9 * W, 0.25 * H], [0.78 * W, 0.15 * H], [0.68 * W, 0.3 * H]], speed: 90, alpha: 1 },
+      { do: 'path', via: [[0.8 * W, 0.4 * H], [0.95 * W, 0.3 * H], [1.15 * W, 0.2 * H]], speed: 90 },
+      { do: 'fade', alpha: 0, seconds: [0.5, 0.5] }] });
+    f.occluders = [{ rect: [Math.round(0.7 * W), 0, Math.round(0.3 * W), Math.round(0.5 * H)], depth: 2 }];
+    f.mask = `${key}-${form}-occ.webp`;
+    f.charts = [{ quad: [[0.85 * W, 0.6 * H], [0.9 * W, 0.61 * H], [0.9 * W, 0.69 * H], [0.85 * W, 0.7 * H]], candles: 12, period: 20, up: '#c4525c', down: '#4c9c7a', glow: 0.5 }];
+    f.tickers = [{ quad: q(0.8, 0.72, 0.1, 0.01), speed: 8, up: '#c4525c', down: '#4c9c7a' }];
+    f.fireworks = [{ area: [0.6 * W, 0.05 * H, 0.35 * W, 0.25 * H], every: [20, 30], blooms: [3, 5], colors: ['#c98a9a', '#d8c08a'], reflect: 0.75 * H }];
+    f.trails = [{ actor: 'walker', stamp: 'print', every: 20, fade: 8 }];
+    f.morphs = [{ rect: [0.6 * W, 0.02 * H, 0.3 * W, 0.15 * H], sprite: 'cloud', every: [30, 40], hold: 3 }];
+  }
+  return scene;
+}
 // Runs an actor's script for an hour of simulated time at uneven frame times: never NaN, never outside its picture
 // (and the entry margin), every step reached, always a frame the sheet has; with `words`, its drawn frame never
 // reaches into that rectangle of the picture.
-function hour(def, cycles, frames, [W, H], label, words = null) {
-  const a = makeActor(def, cycles, hash(label)), r = rng(5), seen = new Set();
+// A chain records its head's trail as the engine does, and each of its segments is checked (its frame's reach around its
+// joint, at any turn), wherever it is drawn at all; with `smooth` (the real scenes), where two neighbours show they keep
+// about their spacing and turn gently from one to the next (no fold), and no segment turns right way up and back again
+// within 0.4 s (a wiggle in its path, which the page's plain Catmull-Rom makes of unevenly spaced places).
+function hour(def, cycles, frames, [W, H], label, words = null, smooth = false) {
+  const a = makeActor(def, cycles, hash(label)), r = rng(5), seen = new Set(), chain = def.kind === 'chain', tr = makeTrail(), ups = [], flipped = [];
+  const reach = chain && Math.max(...['head', 'body', 'tail'].flatMap(k => def.frames[k]).map(n => { const [, , w, h, ax, ay] = frames[n]; return Math.hypot(Math.max(ax, w - ax), Math.max(ay, h - ay)); }));
   for (let t = 0; t < 3600;) {
     const dt = 1 / 60 + r() * (0.1 - 1 / 60), from = a.i;
     stepActor(a, dt);
     t += dt;
     // Every step passed through since the last frame (steps that take no time are passed inside one).
     for (let k = from; k !== a.i;) { k = (k + 1) % def.script.length; seen.add(k); }
-    assert.ok(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.sc) && a.sc > 0, `${label}: ${a.x}, ${a.y}, ${a.sc} at ${t}s`);
+    assert.ok(Number.isFinite(a.x) && Number.isFinite(a.y) && Number.isFinite(a.sc) && a.sc > 0 && a.al >= 0 && a.al <= 1, `${label}: ${a.x}, ${a.y}, ${a.sc}, ${a.al} at ${t}s`);
     assert.ok(a.x >= -ENTRY_MARGIN * W && a.x <= (1 + ENTRY_MARGIN) * W && a.y >= -ENTRY_MARGIN * H && a.y <= (1 + ENTRY_MARGIN) * H, `${label} left the picture: ${a.x}, ${a.y}`);
+    if (chain) {
+      const k = a.sc / (def.scale || 1);
+      follow(tr, a, def.spacing * k);
+      for (const s of a.hidden ? [] : chainPlace(def, tr, t, k)) {
+        assert.ok([s.x, s.y, s.ang, s.al].every(Number.isFinite), `${label}: segment ${s.i} at ${t}s`);
+        const e = reach * a.sc;
+        if (words && Math.min(s.al, a.al) > 0.004) assert.ok(!(s.x - e < words[2] && words[0] < s.x + e && s.y - e < words[3] && words[1] < s.y + e), `${label}: segment ${s.i} reaches into the words at ${t.toFixed(1)}s: ${s.x}, ${s.y}`);
+      }
+      const segs = !smooth || a.hidden ? [] : chainPlace(def, tr, t, k);
+      for (const s of segs) {
+        const shows = Math.min(s.al, a.al) > 0.2;
+        if (ups[s.i] !== undefined && ups[s.i] !== s.up) { assert.ok(!shows || t - (flipped[s.i] ?? -9) > 0.4, `${label}: segment ${s.i} flips back at ${t.toFixed(1)}s`); flipped[s.i] = t; }
+        ups[s.i] = s.up;
+      }
+      for (let i = 1; i < segs.length; i += 1) {
+        const p = segs[i - 1], q = segs[i];
+        if (Math.min(p.al, q.al, a.al) < 0.3) continue;
+        const gap = Math.hypot(q.x - p.x, q.y - p.y) / (def.spacing * k), turn = Math.abs(Math.atan2(Math.sin(q.ang - p.ang), Math.cos(q.ang - p.ang)));
+        assert.ok(gap > 0.6 && gap < 1.5 && turn < 0.9, `${label}: segments ${i - 1} and ${i} at ${t.toFixed(1)}s: ${gap.toFixed(2)} of the spacing apart, turning ${(turn * 57.3).toFixed(0)} degrees`);
+      }
+      continue;
+    }
     assert.ok(frames[a.frame], `${label}: frame ${a.frame}`);
     const p = poseOf(a, frames);
     if (p) for (const v of [p.x, p.y, p.sc, ...p.f]) assert.ok(Number.isFinite(v));
-    if (p && words) {
+    if (p && words && a.al > 0.004) {
       const [, , w, h, ax, ay] = p.f, l = p.x - (p.flip ? w - ax : ax) * p.sc, top = p.y - ay * p.sc;
       assert.ok(!(l < words[2] && words[0] < l + w * p.sc && top < words[3] && words[1] < top + h * p.sc), `${label} reaches into the words at ${t.toFixed(1)}s: ${p.x}, ${p.y}`);
     }
@@ -587,48 +645,102 @@ test('buildStatic writes the page, life.js and whatever art there is, and report
   assert.equal(await readFile(join(out, 'static/life.js'), 'utf8'), life);
   assert.equal(problems.length, STATIC_ART.length + LIFE_ART.length);
   assert.ok(problems.every(p => p.startsWith('missing: workspace/static/art/')));
-  // Everything, one plate the wrong size and one too heavy; a stage map that is lossy, a sheet without alpha, a sketch
-  // the wrong size, and a form's life files over their budget together.
+  // Everything (Shanghai with all of this pass's files: a second sheet and two masks), one plate the wrong size and one
+  // too heavy; a stage map that is lossy, a sheet without alpha, a sketch the wrong size, a mask missing and one the
+  // wrong size, and a form's life files over their budget together.
+  const scenes = { shanghai: richScene('shanghai'), aurora: tinyScene('aurora') };
   for (const { file, width, height } of STATIC_ART) await writeFile(join(art, file), fakeWebp(width, height));
   for (const key of SCENE_KEYS) {
-    await writeFile(join(art, `${key}.json`), JSON.stringify(tinyScene(key)));
-    await writeFile(join(art, `${key}-sprites.webp`), fakeWebp(160, 60, 20_000, { lossless: true, alpha: true }));
+    await writeFile(join(art, `${key}.json`), JSON.stringify(scenes[key]));
+    for (const sheet of sheetList(scenes[key])) await writeFile(join(art, sheet.src), fakeWebp(200, 80, 20_000, { lossless: true, alpha: true }));
     for (const [form, [W, H]] of Object.entries(FORMS)) {
       await writeFile(join(art, `${key}-${form}-sketch.webp`), fakeWebp(W / 2, H / 2, 20_000));
       await writeFile(join(art, `${key}-${form}-stages.webp`), fakeWebp(W / 4, H / 4, 5_000, { lossless: true }));
+      if (scenes[key].forms[form].mask) await writeFile(join(art, scenes[key].forms[form].mask), fakeWebp(W / 2, H / 2, 6_000, { lossless: true }));
     }
   }
+  assert.deepEqual(namedFiles('shanghai', scenes.shanghai).map(a => [a.file, a.kind, a.width ?? null, a.height ?? null, a.budget]), [
+    ['shanghai-sprites2.webp', 'sprites', null, null, 200_000], ['shanghai-desktop-occ.webp', 'occ', 1200, 750, 80_000], ['shanghai-phone-occ.webp', 'occ', 540, 960, 80_000],
+  ]);
   assert.deepEqual(await buildStatic(out, { art }), []);
   await writeFile(join(art, 'aurora-desktop.webp'), fakeWebp(1920, 1200));
   await writeFile(join(art, 'aurora-phone.webp'), fakeWebp(1080, 1920, 300_000));
   await writeFile(join(art, 'aurora-phone-stages.webp'), fakeWebp(270, 480, 5_000));
-  await writeFile(join(art, 'shanghai-sprites.webp'), fakeWebp(160, 60, 179_000, { lossless: true }));
+  await writeFile(join(art, 'shanghai-sprites.webp'), fakeWebp(200, 80, 199_000, { lossless: true }));
+  await writeFile(join(art, 'shanghai-sprites2.webp'), fakeWebp(200, 80, 199_000, { lossless: true, alpha: true }));
   await writeFile(join(art, 'shanghai-desktop-sketch.webp'), fakeWebp(1000, 750, 59_000));
   await writeFile(join(art, 'shanghai-desktop-stages.webp'), fakeWebp(600, 375, 39_000, { lossless: true }));
   await writeFile(join(art, 'shanghai-phone-sketch.webp'), fakeWebp(540, 960, 59_000));
   await writeFile(join(art, 'shanghai-phone-stages.webp'), fakeWebp(270, 480, 39_000, { lossless: true }));
-  const padded = `${JSON.stringify(tinyScene('shanghai'))}${' '.repeat(40_000)}`;
+  await writeFile(join(art, 'shanghai-phone-occ.webp'), fakeWebp(540, 900, 6_000, { lossless: true }));
+  await rm(join(art, 'shanghai-desktop-occ.webp'));
+  const padded = `${JSON.stringify(scenes.shanghai)}${' '.repeat(10_000)}`;
   await writeFile(join(art, 'shanghai.json'), padded);
+  await rm(join(out, 'static'), { recursive: true });
   problems = await buildStatic(out, { art });
   assert.deepEqual(problems, [
     'wrong size: workspace/static/art/aurora-desktop.webp is 1920x1200, the page declares 2400x1500',
     'over budget: workspace/static/art/aurora-phone.webp is 300000 bytes, at most 260000',
     'no alpha: workspace/static/art/shanghai-sprites.webp',
     'wrong size: workspace/static/art/shanghai-desktop-sketch.webp is 1000x750, the contract says 1200x750',
-    `over budget: the shanghai life files for phone come to ${Buffer.byteLength(padded) + 179_000 + 59_000 + 39_000} bytes, at most 300000`,
+    'missing: workspace/static/art/shanghai-desktop-occ.webp (the scene contract, workspace/static/README.md)',
+    'wrong size: workspace/static/art/shanghai-phone-occ.webp is 540x900, the contract says 540x960',
+    `over budget: the shanghai life files for phone come to ${Buffer.byteLength(padded) + 2 * 199_000 + 59_000 + 39_000 + 6_000} bytes, at most 480000`,
     'not lossless: workspace/static/art/aurora-phone-stages.webp (a stage map\'s values must survive)',
   ]);
   const copied = (await readdir(join(out, 'static/art'))).sort();
-  assert.deepEqual(copied, [...STATIC_ART, ...LIFE_ART].map(a => a.file).sort(), 'every file there is is copied');
-  // A frame outside the sheet, and life.js over its limit, are reported too.
+  assert.deepEqual(copied, (await contractFiles(art)).map(a => a.file).filter(f => existsSync(join(art, f))).sort(), 'every file there is is copied');
+  assert.ok(copied.includes('shanghai-sprites2.webp') && copied.includes('shanghai-phone-occ.webp'));
+  // A frame outside its sheet, and life.js over its limit, are reported too.
   const scene = tinyScene('aurora');
-  scene.sprites.frames.walk3 = [150, 0, 40, 30, 20, 29];
+  scene.sprites.frames.walk3 = [190, 0, 40, 30, 20, 29];
   await writeFile(join(art, 'aurora.json'), JSON.stringify(scene));
   const big = join(art, 'life.js');
   await writeFile(big, 'x'.repeat(LIFE_LIMIT + 1));
   problems = await checkLife(art, big);
   assert.ok(problems.includes(`over budget: workspace/static/life.js is ${LIFE_LIMIT + 1} bytes, at most ${LIFE_LIMIT}`));
-  assert.ok(problems.includes('workspace/static/art/aurora.json: frame walk3 reaches outside the sprite sheet (160x60)'));
+  assert.ok(problems.includes('workspace/static/art/aurora.json: frame walk3 reaches outside the sprite sheet (200x80)'));
+});
+
+test('the scene contract, this pass: two sheets, chains, paths and fades, depths, occluders, charts, tickers, fireworks, footprints, morphs', () => {
+  for (const key of SCENE_KEYS) assert.deepEqual(sceneProblems(key, richScene(key)), [], key);
+  const broken = richScene('shanghai'), d = broken.forms.desktop, p = broken.forms.phone, dragon = d.actors.find(a => a.id === 'dragon');
+  broken.sprites[1].frames.walk0 = [0, 0, 4, 4, 2, 2];
+  broken.sprites.push({ src: 'shanghai-sprites3.webp', frames: {} });
+  dragon.segments = 2; dragon.frames.body = ['nope']; dragon.wave.length = 0;
+  dragon.script[2] = { do: 'path', via: [[9000, 0]], speed: 0, alpha: 2 };
+  dragon.script[4] = { do: 'fade', seconds: [1, 1] };
+  d.occluders[0].depth = 'far';
+  d.mask = 'mask.webp';
+  d.charts[0].candles = 2; d.charts[0].up = 'red';
+  p.tickers[0].quad = [[0, 0], [1, 1]];
+  d.tickers[0].quad = d.tickers[0].quad.map(() => [10, 10]);
+  d.fireworks[0].blooms = [0, 2]; d.fireworks[0].colors = [];
+  d.trails[0].actor = 'dragon';
+  p.morphs[0].sprite = 'none';
+  p.lights[0].depth = 'x';
+  assert.deepEqual(sceneProblems('shanghai', broken).map(q => q.replace('workspace/static/art/shanghai.json: ', '')), [
+    'sprites must be one sheet or a list of 1 to 2',
+    'frame walk0 is in two sheets',
+    'forms.desktop.actors[2] (dragon): segments must be a whole number from 3 to 80',
+    'forms.desktop.actors[2] (dragon): frames.body must list frames the sheets have',
+    'forms.desktop.actors[2] (dragon): wave must be { amp >= 0, length > 0, speed }',
+    'forms.desktop.actors[2] (dragon) step 3: "via" must be places in the picture (or within 25% beyond its edge)',
+    'forms.desktop.actors[2] (dragon) step 3: speed must be > 0',
+    'forms.desktop.actors[2] (dragon) step 3: alpha must be 0 to 1',
+    'forms.desktop.actors[2] (dragon) step 5: a fade needs an alpha',
+    'forms.desktop.occluders[0]: depth must be a number',
+    'forms.desktop.mask must be "shanghai-desktop-occ.webp" (the occluders\' mask)',
+    'forms.desktop.charts[0]: up and down must be #rrggbb',
+    'forms.desktop.charts[0]: candles must be a whole number from 3 to 80',
+    'forms.desktop.tickers[0]: quad must be four [x, y] in the picture (top left, top right, bottom right, bottom left), its sides at least 4 px, at most 60 times as wide as tall',
+    'forms.desktop.fireworks[0]: blooms must be [min, max], at least 1',
+    'forms.desktop.fireworks[0]: colors must be a list of #rrggbb',
+    'forms.desktop.trails[0]: actor must be the id of one of this form\'s actors (not a chain)',
+    'forms.phone.lights[0]: depth must be a number',
+    'forms.phone.tickers[0]: quad must be four [x, y] in the picture (top left, top right, bottom right, bottom left), its sides at least 4 px, at most 60 times as wide as tall',
+    'forms.phone.morphs[0]: no frame "none"',
+  ]);
 });
 
 // ---- The drawing and the life: life.js's pure parts ----
@@ -758,6 +870,206 @@ test('lights: between their min and max; windows switch rarely and softly; a pul
   }
 });
 
+test('sprite sheets: one or a list; every frame found, and its sheet', () => {
+  assert.deepEqual(sheetsOf({ sprites: { src: 'a.webp', frames: { x: [0, 0, 1, 1, 0, 0] } } }), { srcs: ['a.webp'], frames: { x: [0, 0, 1, 1, 0, 0] }, of: { x: 0 } });
+  const two = sheetsOf(richScene('aurora'));
+  assert.deepEqual(two.srcs, ['aurora-sprites.webp', 'aurora-sprites2.webp']);
+  assert.equal(two.of.walk0, 0);
+  assert.equal(two.of.head1, 1);
+  assert.deepEqual(two.frames.cloud, [100, 0, 60, 40, 30, 20]);
+});
+
+test('paths: Catmull-Rom through every place, without a jump, as long as its turns; an actor leaves one path the way the last went', () => {
+  const via = [[0, 0], [100, 0], [200, 80], [260, 200], [180, 260]], P = crPath(via);
+  for (const [k, [x, y]] of via.entries()) {
+    const i = k * 16;
+    assert.ok(Math.hypot(P.xy[2 * i] - x, P.xy[2 * i + 1] - y) < 1e-9, `through place ${k}`);
+  }
+  let chords = 0;
+  for (let k = 1; k < via.length; k += 1) chords += Math.hypot(via[k][0] - via[k - 1][0], via[k][1] - via[k - 1][1]);
+  assert.ok(P.total >= chords - 1e-9 && P.total < chords * 1.3, `${P.total} against ${chords}`);
+  // Continuous: no sample far from the last; the way changes little from one to the next (smooth through each place).
+  let prev = pathAt(P, 0);
+  for (let d = 0.5; d <= P.total; d += 0.5) {
+    const q = pathAt(P, d);
+    assert.ok(Math.hypot(q[0] - prev[0], q[1] - prev[1]) <= 0.5 + 1e-6, `no jump at ${d}`);
+    assert.ok(Math.abs(Math.hypot(q[2], q[3]) - 1) < 1e-9 && q[2] * prev[2] + q[3] * prev[3] > 0.95, `smooth at ${d}`);
+    prev = q;
+  }
+  assert.deepEqual(pathAt(P, P.total + 50).slice(0, 2), via.at(-1), 'it ends at its last place');
+  assert.deepEqual(pathAt(crPath([[5, 6]]), 3).slice(0, 2), [5, 6], 'one place: it stays');
+  // An actor: two path steps in a row meet without a corner; it faces the way it goes; alpha eases over a step, a fade
+  // changes it where it stands, a depth is taken at once.
+  const def = { id: 'p', depth: 1, script: [
+    { do: 'teleport', to: [0, 100], alpha: 0 }, { do: 'path', via: [[200, 40], [400, 100]], speed: 100, alpha: 1 },
+    { do: 'path', via: [[300, 250], [100, 200]], speed: 100, depth: 4 }, { do: 'fade', alpha: 0.2, seconds: [2, 2] }] };
+  const a = makeActor(def, {}, 1), ways = [];
+  assert.deepEqual([a.al, a.z], [0.2, 4], 'it starts as its loop ends');
+  for (let t = 0; t < 12; t += 0.05) { stepActor(a, 0.05); if (a.st.do === 'path') ways.push([a.hx, a.hy, a.i]); if (t < 0.06) assert.ok(a.al < 0.05); }
+  const at = ways.findIndex(w => w[2] === 2), [ux, uy] = ways[at - 1], [vx, vy] = ways[at];
+  assert.ok(ux * vx + uy * vy > 0.97, 'the second path leaves along the first one\'s way');
+  assert.equal(a.st.do, 'path');
+  const b = makeActor(def, {}, 1);
+  stepActor(b, 0.01);
+  assert.ok(b.al < 0.01 && b.z === 4);
+  stepActor(b, crPath([[0, 100], [200, 40], [400, 100]]).total / 100);
+  assert.ok(Math.abs(b.al - 1) < 1e-9 && b.dir === 1, 'faded in over the path, facing right');
+  stepActor(b, 0.1);
+  assert.ok(b.z === 4 && b.dir === 1, 'the new depth at once; still going right');
+  stepActor(b, 3);
+  assert.equal(b.dir, -1, 'facing left on the way back');
+});
+
+test('a chain: segments spaced along the head\'s trail, each facing the head and right way up, a wave travelling to the tail', () => {
+  const d = { segments: 10, spacing: 20, wave: { amp: 0 } }, tr = makeTrail();
+  assert.deepEqual(chainPlace(d, tr, 0), [], 'no trail, no body');
+  for (let x = 0; x <= 400; x += 3) trailPush(tr, x, 50, x > 300 ? 0.5 : 1);
+  const segs = chainPlace(d, tr, 0);
+  assert.equal(segs.length, 10);
+  segs.forEach((s, i) => {
+    assert.ok(Math.abs(s.x - (399 - 20 * i)) < 1e-9 && s.y === 50 && Math.abs(s.ang) < 1e-9 && s.up === 1, `segment ${i}: ${s.x}`);
+    assert.equal(s.al, 399 - 20 * i > 300 ? 0.5 : 1, 'the alpha the head had there');
+  });
+  // Bodies longer than the trail stop where it does; a jump (a teleport) begins a new trail.
+  assert.equal(chainPlace({ ...d, segments: 30 }, tr, 0).length, 20);
+  assert.equal(trailAt(tr, 500), null);
+  const a = { x: 399, y: 50, al: 1, hidden: false };
+  follow(tr, a, 20);
+  a.x = 1000;
+  follow(tr, a, 20);
+  assert.deepEqual([tr.len.length, tr.total], [1, 0]);
+  // Going left: turned to the way it goes and right way up (flipped, not upside down); points closer than 2 px are not kept.
+  const back = makeTrail();
+  for (let x = 400; x >= 0; x -= 1) trailPush(back, x, 80);
+  assert.equal(back.len.length, 201);
+  const left = chainPlace(d, back, 0);
+  assert.ok(left.every(s => s.up === -1 && Math.abs(Math.abs(s.ang) - Math.PI) < 1e-9 && s.x > left[0].x - 1e-9));
+  // Round a turn the body bends with the trail: each segment faces along it.
+  const turn = makeTrail(), P = crPath([[0, 0], [200, 0], [300, 100], [300, 300]]);
+  for (let u = 0; u <= P.total; u += 4) { const [x, y] = pathAt(P, u); trailPush(turn, x, y); }
+  for (const s of chainPlace({ ...d, segments: 15 }, turn, 0)) {
+    const [, , tx, ty] = trailAt(turn, s.i * 20);
+    assert.ok(Math.abs(s.ang - Math.atan2(ty, tx)) < 1e-9);
+  }
+  // The wave: across the way, within its amplitude, none at the head, and its crests travel to the tail.
+  const line = makeTrail();
+  for (let x = 0; x <= 400; x += 3) trailPush(line, x, 50);
+  const w = { segments: 20, spacing: 10, wave: { amp: 8, length: 100, speed: 50 } }, off = t => chainPlace(w, line, t).map(s => s.y - 50);
+  assert.ok(off(0).every(o => Math.abs(o) <= 8 + 1e-9) && off(0)[0] === 0 && Math.max(...off(0).map(Math.abs)) > 6);
+  const crest = t => { const o = off(t); return o.indexOf(Math.max(...o.slice(3, 15))); };
+  assert.ok(crest(0.2) > crest(0), `${crest(0)} then ${crest(0.2)}`);
+  // An hour of the rich scene's dragon: always finite, never outside its picture's margin.
+  hour(richScene('aurora').forms.desktop.actors.find(x => x.id === 'dragon'), {}, sheetsOf(richScene('aurora')).frames, FORMS.desktop, 'dragon');
+});
+
+test('a chart: seeded, a candle at a time over its period and then scrolling; mostly rising with pullbacks; every candle inside its range', () => {
+  const def = { candles: 16, period: 40 }, one = makeChart(def, 3), two = makeChart(def, 3);
+  for (const [t, n] of [[0, 1], [2.4, 1], [2.6, 2], [20, 9], [39.9, 16], [80, 16]]) assert.equal(chartAt(one, t).list.length, n, `${n} at ${t}s`);
+  for (let t = 0; t < 600; t += 0.5) chartAt(two, t);
+  assert.deepEqual(chartAt(makeChart(def, 3), 600).list, chartAt(two, 600).list, 'the same, however often it is looked at');
+  assert.notDeepEqual(chartAt(makeChart(def, 4), 600).list, chartAt(two, 600).list);
+  const all = [], long = makeChart({ candles: 80, period: 80 }, 9);
+  for (let t = 0; t < 4000; t += 1) {
+    const { list, lo, hi } = chartAt(long, t);
+    assert.ok(lo < hi && list.every(q => [q.o, q.c, q.h, q.l].every(Number.isFinite) && q.l <= Math.min(q.o, q.c) && q.h >= Math.max(q.o, q.c) && q.l > lo && q.h < hi));
+    if (t % 80 === 0) all.push(...list);
+  }
+  const ups = all.filter(q => q.c >= q.o).length, rise = all.reduce((s, q) => s + q.c - q.o, 0);
+  assert.ok(ups / all.length > 0.55 && ups / all.length < 0.85 && rise > 0, `${ups} of ${all.length} rise`);
+  let runs = 0;
+  for (let i = 2; i < all.length; i += 1) if (all[i].c < all[i].o && all[i - 1].c < all[i - 1].o && !(all[i - 2].c < all[i - 2].o)) runs += 1;
+  assert.ok(runs > 10, `${runs} pullbacks of two or more candles`);
+  // and a whole chart's worth (10 candles, as the laptop's panel shows) falls only now and then, the first minutes of
+  // each real chart included; within one there are pullbacks (a third of the candles fall), and it rises about half its
+  // height
+  const seeds = [hash('shanghaidesktop') * 13, hash('shanghaiphone') * 13, ...Array.from({ length: 30 }, (_, i) => 101 + i * 977)];
+  let windows = 0, falls = 0, downs = 0, n = 0;
+  for (const seed of seeds) {
+    const w = chartAt(makeChart({ candles: 200, period: 200 }, seed), 199.5).list;
+    for (let i = 0; i + 10 <= w.length; i += 1) { windows += 1; if (w[i + 9].c < w[i].o) falls += 1; }
+    for (const q of w) { n += 1; if (q.c < q.o) downs += 1; }
+  }
+  assert.ok(falls / windows < 0.1, `${falls} of ${windows} windows of 10 candles fall`);
+  assert.ok(downs / n > 0.25 && downs / n < 0.45, `${downs} of ${n} candles fall`);
+  // A chart's first candles keep a whole chart's height: they do not shoot up the panel.
+  const early = chartAt(makeChart({ candles: 10, period: 40 }, 3), 4);
+  assert.ok(early.list.length === 2 && early.hi - early.lo >= 9, `${early.hi - early.lo}`);
+});
+
+test('footprints: one every `every` px walked, left and right in turn, each gone after `fade` s; none standing, none across a jump, at most PRINTS', () => {
+  const d = { every: 20, fade: 10 }, pr = {};
+  for (let x = 0; x <= 400; x += 2) printStep(pr, x, 100, true, x / 100, d, 3);
+  assert.equal(pr.list.length, 20);
+  assert.ok(pr.list.every((s, i) => s.y === 100 + (i % 2 ? 3 : -3) && !s.flip), 'left and right of the way, in turn');
+  printStep(pr, 400, 100, true, 5, d, 3);
+  assert.equal(pr.list.length, 20, 'standing still stamps nothing');
+  printStep(pr, 900, 100, true, 5.1, d, 3);
+  assert.equal(pr.list.length, 20, 'a jump stamps nothing');
+  printStep(pr, 880, 100, false, 5.2, d, 3);
+  for (let x = 880; x > 800; x -= 2) printStep(pr, x, 100, false, 5.3, d, 3);
+  assert.equal(pr.list.length, 20, 'hidden or still: nothing');
+  const old = pr.list.filter(s => 10.5 - s.t >= 10).length;
+  printStep(pr, 880, 100, true, 10.5, d, 3);
+  assert.ok(old === 2 && pr.list.length === 18, 'the oldest faded');
+  printStep(pr, 880, 100, true, 30, d, 3);
+  assert.equal(pr.list.length, 0, 'all faded');
+  const many = {};
+  for (let x = 0; x < 5000; x += 2) printStep(many, x, 0, true, x / 1e4, { every: 5, fade: 100 });
+  assert.equal(many.list.length, PRINTS);
+  for (let x = 4998; x > 4000; x -= 2) printStep(many, x, 0, true, 1, { every: 5, fade: 100 });
+  assert.ok(many.list.at(-1).flip, 'walking left, the print faces left');
+});
+
+test('fireworks: a few blooms now and then, never more than SPARKS sparks; each bloom\'s sparks stay in its box and fade', () => {
+  const def = { area: [1000, 200, 800, 300], every: [180, 300], blooms: [3, 5], colors: ['#c98a9a', '#d8c08a'] }, w = makeShow(def, 7);
+  const shows = [];
+  let most = 0;
+  for (let t = 0; t < 3600; t += 1 / 30) {
+    const before = w.bl.length;
+    showStep(w, t);
+    if (w.bl.length > before && (!shows.length || t - shows.at(-1).t > 10)) shows.push({ t, n: 0 });
+    if (w.bl.length > before) shows.at(-1).n += w.bl.length - before;
+    most = Math.max(most, w.bl.reduce((s, b) => s + b.n, 0));
+    for (const b of w.bl) {
+      if (b.t > t) continue;
+      const [x0, y0, x1, y1] = b.box;
+      assert.ok(x0 >= 1000 - 1e-9 && x1 <= 1800 + 1e-9 && y0 >= 200 - 1e-9 && y1 <= 500 + 1e-9, 'a bloom inside its area');
+      for (const [x, y, a] of sparks(b, t)) assert.ok(x - b.r >= x0 && x + b.r <= x1 && y - b.r >= y0 && y + b.r <= y1 && a >= 0 && a <= 0.8, `a spark in its bloom's box at ${t - b.t}s`);
+    }
+  }
+  assert.ok(most <= SPARKS && most > 60, `${most} sparks at most`);
+  assert.ok(shows.length >= 11 && shows.length <= 21, `${shows.length} shows in an hour`);
+  assert.ok(shows[0].t >= 15 && shows[0].t <= 180, 'the first within a few minutes');
+  for (let i = 1; i < shows.length; i += 1) assert.ok(shows[i].t - shows[i - 1].t >= 180 - 1e-6 && shows[i].t - shows[i - 1].t <= 300 + 1, 'every 3 to 5 minutes');
+  assert.ok(shows.every(s => s.n >= 3 && s.n <= 5), '3 to 5 blooms each');
+  const b = { x: 0, y: 0, R: 50, r: 3, t: 0, s: 1, n: 28 };
+  assert.ok(sparks(b, 0).every(([, , a]) => a === 0), 'from nothing, so nothing flashes');
+  assert.ok(sparks(b, 2.81).every(([, , a]) => a === 0) && sparks(b, 0.6).some(([, , a]) => a > 0.3));
+  // each spark a streak along its way, which shortens as it slows; sparks at many speeds, so a bloom fills a disc
+  const at = u => sparks(b, u), dist = u => at(u).map(([x, y]) => Math.hypot(x, y));
+  assert.ok(at(0.2).every(([x, y, , an, l]) => l > 2 && Math.abs(Math.atan2(Math.sin(an - Math.atan2(y, x)), Math.cos(an - Math.atan2(y, x)))) < 0.6), 'streaks point outwards early');
+  assert.ok(Math.max(...at(1.6).map(s => s[4])) < Math.min(...at(0.2).map(s => s[4])), 'and shorten as they slow');
+  assert.ok(Math.min(...dist(1)) < 0.6 * Math.max(...dist(1)), 'a filled disc, not a ring');
+});
+
+test('a morph: now and then it comes over 2.5 s, holds, and goes over 2.5 s', () => {
+  const m = makeMorph({ every: [240, 360], hold: 3 }, 5), seen = [];
+  let on = false;
+  for (let t = 0; t < 3600; t += 0.1) {
+    const v = morphLevel(m, t);
+    assert.ok(v >= 0 && v <= 1);
+    if (v > 0 && !on) seen.push(t);
+    on = v > 0;
+  }
+  assert.ok(seen[0] >= 30 && seen[0] <= 144, `first at ${seen[0]}`);
+  for (let i = 1; i < seen.length; i += 1) assert.ok(seen[i] - seen[i - 1] >= 245 - 0.2 && seen[i] - seen[i - 1] <= 368.2, `${seen[i] - seen[i - 1]}`);
+  const t0 = seen[0], fresh = makeMorph({ every: [240, 360], hold: 3 }, 5);
+  for (const [dt, lo, hi] of [[-0.2, 0, 0], [1.25, 0.3, 0.7], [4, 1, 1], [6.75, 0.3, 0.7], [8.05, 0, 0]]) {
+    const v = morphLevel(fresh, t0 + dt);
+    assert.ok(v >= lo - 0.05 && v <= hi + 0.05, `${v} at ${dt}s`);
+  }
+});
+
 // ---- The drawing and the life: the engine on a page, with a recording canvas ----
 
 // A fake page for life.js: the figure and its canvas, the column, the buttons, storage, matchMedia, a frame clock and
@@ -770,8 +1082,8 @@ function fakePage({ mode = 'opening', scene = tinyScene('aurora'), phone = false
     let last = null, alpha = 1;
     const ctx = { canvas, calls: [], globalCompositeOperation: 'source-over', fillStyle: '#000' };
     Object.defineProperty(ctx, 'globalAlpha', { get: () => alpha, set: v => { finite('globalAlpha', v); alpha = v; } });
-    for (const name of ['setTransform', 'translate', 'scale', 'rotate', 'save', 'restore', 'beginPath', 'rect', 'clip', 'clearRect', 'fillRect']) ctx[name] = (...args) => { args.forEach(a => finite(name, a)); ctx.calls.push([name, ...args]); };
-    ctx.drawImage = (img, ...args) => { args.forEach(a => finite('drawImage', a)); if (!img || !(img.width > 0)) throw new Error('drawImage of nothing'); const call = ['drawImage', img, ...args]; call.alpha = alpha; call.on = canvas; ctx.calls.push(call); drawn.push(call); last = img; };
+    for (const name of ['setTransform', 'translate', 'scale', 'rotate', 'save', 'restore', 'beginPath', 'rect', 'clip', 'clearRect', 'fillRect']) ctx[name] = (...args) => { args.forEach(a => finite(name, a)); const call = [name, ...args]; call.style = ctx.fillStyle; call.op = ctx.globalCompositeOperation; ctx.calls.push(call); };
+    ctx.drawImage = (img, ...args) => { args.forEach(a => finite('drawImage', a)); if (!img || !(img.width > 0)) throw new Error('drawImage of nothing'); const call = ['drawImage', img, ...args]; call.alpha = alpha; call.on = canvas; call.op = ctx.globalCompositeOperation; ctx.calls.push(call); drawn.push(call); last = img; };
     ctx.createImageData = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
     ctx.putImageData = () => {};
     ctx.getImageData = (x, y, w, h) => ({ data: last?.pixels?.length === w * h * 4 ? last.pixels : new Uint8ClampedArray(w * h * 4) });
@@ -793,8 +1105,10 @@ function fakePage({ mode = 'opening', scene = tinyScene('aurora'), phone = false
   const sizes = { ...Object.fromEntries(Object.entries(scene.forms).flatMap(([form, f]) => {
     const [W, H] = f.size, q = [W / 4, H / 4], pixels = new Uint8ClampedArray(q[0] * q[1] * 4);
     for (let i = 0; i < q[0] * q[1]; i += 1) { const y = Math.floor(i / q[0]) / q[1], v = y < 0.5 ? 40 : y < 0.6 ? 80 : y < 0.8 ? 120 : 160; pixels.fill(i % 997 === 0 ? 200 : v, i * 4, i * 4 + 3); pixels[i * 4 + 3] = 255; }
-    return [[f.plate, { width: W, height: H }], [f.sketch, { width: W / 2, height: H / 2 }], [f.stages, { width: q[0], height: q[1], pixels }]];
-  })), [scene.sprites.src]: { width: 160, height: 60 }, ...files };
+    const mask = new Uint8ClampedArray((W / 2) * (H / 2) * 4), [ox, oy, ow, oh] = (f.occluders || [])[0]?.rect || [0, 0, 0, 0];
+    for (let y = oy / 2; y < (oy + oh) / 2; y += 1) mask.fill(255, (y * (W / 2) + ox / 2) * 4, (y * (W / 2) + (ox + ow) / 2) * 4);
+    return [[f.plate, { width: W, height: H }], [f.sketch, { width: W / 2, height: H / 2 }], [f.stages, { width: q[0], height: q[1], pixels }], ...(f.mask ? [[f.mask, { width: W / 2, height: H / 2, pixels: mask }]] : [])];
+  })), ...Object.fromEntries([].concat(scene.sprites).map((s, k) => [s.src, k ? { width: 200, height: 80 } : { width: 160, height: 60 }])), ...files };
   class Image { set src(url) { requested.push(url); this.url = url; const name = url.replace('/static/art/', ''), later = f => (slow[name] ? setTimeout(f, slow[name]) : queueMicrotask(f)); later(() => { if (!sizes[name] || missing.includes(name)) this.onerror?.(new Error(name)); else { Object.assign(this, sizes[name]); this.onload?.(); } }); } }
   let now = 0, id = 0;
   const frames = new Map();
@@ -861,6 +1175,103 @@ test('the engine: it takes over once the files are decoded, draws the painting i
   assert.deepEqual([page.life(), page.store.get('static-life'), page.buttons.toggle.textContent], ['live', 'play', 'Still picture']);
   await page.buttons.replay.click();
   assert.equal(page.life(), 'drawing');
+});
+
+test('the engine, this pass: two sheets, a dragon behind the occluders, a chart, a ticker, fireworks, footprints and a morph, repainting only what moves', async () => {
+  const page = fakePage({ scene: richScene('aurora') }), art = n => `/static/art/aurora${n}`;
+  boot(page.win);
+  await page.settle();
+  assert.equal(page.life(), 'drawing');
+  assert.deepEqual(page.requested.sort(), [art('-desktop-sketch.webp'), art('-desktop-stages.webp'), art('-desktop.webp'), art('-sprites.webp'), art('-sprites2.webp'), art('.json')], 'both sheets; the mask not yet');
+  while (page.life() === 'drawing') page.frame();
+  assert.ok(page.requested.includes(art('-desktop-occ.webp')), 'the mask, once the life starts');
+  await new Promise(r => setTimeout(r, 20));
+  const calls = page.ctx().calls, from = page.drawn.length, styles = new Set();
+  let painted = 0, fulls = 0, frames = 0;
+  for (let i = 0; i < 30 * 600; i += 1) {
+    const at = calls.length;
+    page.frame();
+    frames += 1;
+    for (let j = at; j < calls.length; j += 1) {
+      if (calls[j][0] === 'rect') painted += calls[j][3] * calls[j][4];
+      if (calls[j][0] === 'clearRect' && calls[j][3] === 1920 && calls[j][4] === 1200) fulls += 1;
+      if (calls[j][0] === 'fillRect' && calls[j].op === 'lighter') styles.add(calls[j].style);
+    }
+    if (calls.length > 200_000) calls.length = 0;
+  }
+  assert.ok(fulls <= 2, `${fulls} full repaints`);
+  assert.ok(painted / frames < 0.06 * 1920 * 1200, `${(painted / frames / (1920 * 1200) * 100).toFixed(1)}% of the canvas a frame`);
+  const drawn = page.drawn.slice(from), { frames: all } = sheetsOf(richScene('aurora')), of = (c, name) => c.slice(2, 6).join() === all[name].slice(0, 4).join();
+  const second = drawn.filter(c => c[1].url === art('-sprites2.webp'));
+  assert.ok(second.some(c => of(c, 'head0') || of(c, 'head1')) && second.some(c => of(c, 'body1')) && second.some(c => of(c, 'tail0')), 'the dragon, from the second sheet');
+  assert.ok(second.some(c => of(c, 'print')), 'footprints behind the walker');
+  assert.ok(second.some(c => of(c, 'cloud') && c.op === 'lighter'), 'the morph, added');
+  assert.ok(second.some(c => of(c, 'cloud') && c.on !== page.canvas), 'the morph cut by the occluder it lies behind, in the scratch canvas');
+  assert.ok(drawn.some(c => c.op === 'destination-out' && c.on !== page.canvas && c[1].width === 1200), 'the dragon cut by the mask, in a scratch canvas');
+  assert.ok(!drawn.some(c => c.op === 'destination-out' && c.on === page.canvas), 'never cut on the canvas itself');
+  assert.ok(drawn.some(c => c.op === 'lighter' && c.on !== page.canvas && c[1].width === 32), 'fireworks, behind the occluder');
+  assert.ok(styles.has('#4c9c7a') && styles.has('#c4525c'), 'the chart and the ticker, in their up and down colours');
+  // The mask cuts only inside the rect being repainted (never the occluder's whole rect), and the scratch canvas is
+  // laid on only there: a few per cent of the picture a frame, not a third of it each time.
+  const cutArea = drawn.filter(c => c.op === 'destination-out').reduce((a, c) => a + c[8] * c[9], 0), [PW, PH] = FORMS.desktop;
+  assert.ok(cutArea / frames < 0.05 * PW * PH, `${(cutArea / frames / (PW * PH) * 100).toFixed(1)}% of the picture cut a frame`);
+  // A morph is drawn while it shows and not at all between its shows (it does not linger at a faint level).
+  const m = makeMorph({ every: [30, 40], hold: 3 }, hash('auroradesktop') * 7), dt = (1000 / 30 + 0.1) / 1000, cloud = c => c[1].url === art('-sprites2.webp') && of(c, 'cloud');
+  let quietDraws = 0, quietFrames = 0;
+  page.drawn.length = 0;
+  for (let i = 0, t = 30 * 600 * dt; i < 30 * 120; i += 1, t += dt) {
+    const n = page.drawn.length, near = [-1, -0.5, 0, 0.5, 1].some(k => morphLevel(m, t + k) > 0);
+    page.frame();
+    if (!near) { quietFrames += 1; quietDraws += page.drawn.slice(n).filter(cloud).length; }
+  }
+  assert.ok(quietFrames > 1000 && quietDraws === 0, `${quietDraws} morph draws in ${quietFrames} frames between its shows`);
+});
+
+test('the engine: an occluder hides only what is deeper, and only once its mask has come; without it, nothing is hidden', async () => {
+  const sheet2 = '/static/art/aurora-sprites2.webp';
+  for (const [depth, cut] of [[1, true], [3, false]]) {
+    const scene = richScene('aurora');
+    for (const f of Object.values(scene.forms)) Object.assign(f, { fireworks: [], morphs: [] }).actors.find(a => a.id === 'dragon').depth = depth;
+    const page = fakePage({ mode: 'live', scene });
+    boot(page.win);
+    await page.settle();
+    await new Promise(r => setTimeout(r, 20));
+    for (let i = 0; i < 30 * 40; i += 1) page.frame();
+    assert.ok(page.drawn.some(c => c[1].url === sheet2), `depth ${depth}: the dragon is drawn`);
+    assert.equal(page.drawn.some(c => c.op === 'destination-out'), cut, `depth ${depth}: ${cut ? 'cut' : 'not cut'} by the mask`);
+  }
+  // While the mask is on its way, the dragon is not drawn where an occluder would hide it; when it comes, it is.
+  const late = fakePage({ mode: 'live', scene: richScene('aurora'), slow: { 'aurora-desktop-occ.webp': 150 } });
+  boot(late.win);
+  await late.settle();
+  for (let i = 0; i < 30 * 20; i += 1) late.frame();
+  assert.ok(!late.drawn.some(c => c[1].url === sheet2 && c.slice(2, 4).join() === '0,0'), 'no head before the mask');
+  await new Promise(r => setTimeout(r, 200));
+  for (let i = 0; i < 30 * 40; i += 1) late.frame();
+  assert.ok(late.drawn.some(c => c[1].url === sheet2 && c.slice(2, 4).join() === '0,0'), 'the head once it has come');
+  // A mask that does not come hides nothing.
+  const gone = fakePage({ mode: 'live', scene: richScene('aurora'), missing: ['aurora-desktop-occ.webp'] });
+  boot(gone.win);
+  await gone.settle();
+  await new Promise(r => setTimeout(r, 20));
+  for (let i = 0; i < 30 * 40; i += 1) gone.frame();
+  assert.ok(gone.drawn.some(c => c[1].url === sheet2 && c.slice(2, 4).join() === '0,0') && gone.life() === 'live');
+});
+
+test('the engine, still, this pass: the chart finished and the ticker at rest; no dragon, fireworks, footprints or morph, and no mask', async () => {
+  const scene = richScene('shanghai'), page = fakePage({ mode: 'still', scene, reduced: true });
+  boot(page.win);
+  await page.settle();
+  assert.equal(page.life(), 'still');
+  assert.deepEqual(page.requested.sort(), ['/static/art/shanghai-desktop.webp', '/static/art/shanghai-sprites.webp', '/static/art/shanghai-sprites2.webp', '/static/art/shanghai.json']);
+  const calls = page.ctx().calls, cells = calls.filter(c => c[0] === 'fillRect' && c.op === 'lighter');
+  assert.ok(cells.filter(c => c.style === '#c4525c' || c.style === '#4c9c7a').length >= 3 * 12, 'every candle, with its wick and glow');
+  assert.ok(calls.some(c => c[0] === 'setTransform' && c[2] !== 0), 'laid on the facade in perspective');
+  assert.equal(page.drawn.filter(c => c[1].url === '/static/art/shanghai-sprites2.webp').length, 0);
+  assert.ok(!page.drawn.some(c => c.op === 'destination-out'));
+  const before = calls.length;
+  for (let i = 0; i < 30; i += 1) page.frame();
+  assert.equal(calls.length, before, 'nothing moves');
 });
 
 test('the engine, after the drawing: the life on the clear canvas over the painting, lights brought up softly, nothing under the words or the corner', async () => {

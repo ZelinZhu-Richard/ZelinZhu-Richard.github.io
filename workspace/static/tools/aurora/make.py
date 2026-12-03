@@ -1,18 +1,20 @@
-"""Paint the aurora picture for /static/ (the plate, without the bear) and its opening, and encode them.
+"""Paint the aurora picture for /static/ (the plate, without its animals) and its opening, and encode them.
 
-    python3 workspace/static/tools/aurora/make.py [--only desktop|phone] [--dev DIR] [--art DIR] [--reuse]
+    python3 workspace/static/tools/aurora/make.py [--only desktop|phone] [--dev DIR] [--art DIR] [--reuse] [--opening]
 
 Writes under workspace/static/art/:
 - aurora-desktop.webp (2400 x 1500, <= 420 kB) and aurora-phone.webp (1080 x 1920, <= 260 kB): the finished painting
-  without the polar bear (the page walks its own bears over it; it is also the picture without JavaScript). Opaque
-  WebP, the highest quality up to 92 that fits the budget. The painting with the bear is painted exactly as before,
-  then the bear's area (with its shadow and its prints, grown by a brush's reach and feathered) is taken from the same
-  painting made without the bear, so every other pixel is unchanged; it prints how many pixels changed and where.
+  without the animals (the page walks its own over it; it is also the picture without JavaScript), painted from the
+  study made without the bear (scene.build(actors=False)): the cabin, the owl's perch, the cracks, melt pools and
+  driftwood included. Opaque WebP, the highest quality up to 92 that fits the budget.
 - aurora-<form>-sketch.webp and aurora-<form>-stages.webp: the opening's chalk sketch and stage map (opening.py).
-and to --dev (default workspace/home/_dev/static/aurora-life, git-ignored) the studies, both paintings, the plate
-before encoding, the decoded WebP, and scene-<form>.npz (what life.py reads). --reuse takes the painting with the bear
-from --dev when it is there. Prints the text area's luma (mean, 99th percentile, max; Rec. 709 on the decoded WebP) and
-the contrast of off-white text on it. Every random choice is seeded, so a rerun gives the same picture.
+- aurora-<form>-occ.webp: the occluder mask (half size, lossless greyscale): white where the plate stands in front
+  of what moves behind it (ridges, the perch, the cabin, driftwood, the mountains).
+and to --dev (default workspace/home/_dev/static/aurora-life2, git-ignored) the study, the painting before encoding,
+the decoded WebP, the mask, and scene-<form>.npz (what life.py reads). --reuse takes the painting from --dev when it is
+there; --opening writes only the sketch, the stage map, the mask and life.py's data. Prints the text area's luma (mean,
+99th percentile, max; Rec. 709 on the decoded WebP) and the contrast of off-white text on it. Every random choice is
+seeded, so a rerun gives the same picture.
 """
 import argparse
 import io
@@ -47,9 +49,10 @@ STYLES = {
     S.WATER: dict(len=(4.0, 10.0), jit=0.060, alpha=0.92, dry=0.40, stop=0.070, bvar=0.12, bk=0.30, rag=0.15),
     S.BEAR: dict(len=(2.0, 5.0), jit=0.055, alpha=0.95, dry=0.15, stop=0.090, bvar=0.16, bk=0.22, rag=0.10),
     S.FAR: dict(len=(2.5, 6.0), jit=0.040, alpha=0.94, dry=0.30, stop=0.050, bvar=0.08, bk=0.25, rag=0.12),
+    S.CABIN: dict(len=(1.0, 2.2), jit=0.030, alpha=0.96, dry=0.10, stop=0.035, bvar=0.08, bk=0.20, rag=0.08),
 }
-GROUNDISH = [S.MOUNT, S.ICE, S.RIDGE, S.WATER, S.BEAR, S.FAR, S.AUR]
-FINE_NOBEAR = [S.RIDGE, S.MOUNT, S.FAR, S.AUR, S.WATER]
+GROUNDISH = [S.MOUNT, S.ICE, S.RIDGE, S.WATER, S.BEAR, S.FAR, S.AUR, S.CABIN]
+FINE_NOBEAR = [S.RIDGE, S.MOUNT, S.FAR, S.AUR, S.WATER, S.CABIN]
 
 
 def layers(k):
@@ -66,7 +69,8 @@ def layers(k):
         # then smaller brushes only along its outline and on the head
         dict(R=3.0 * k, thr=0.080, pdet=0.85, detail='bear_edge', only=[S.BEAR], mask_labels=mb,
              clip_labels=[S.BEAR], len_scale=1.2, blur=0.4),
-        dict(R=2.1 * k, thr=0.060, pdet=0.0, only=[S.RIDGE], avoid='notbear', blur=0.35, len_scale=0.9),
+        dict(R=2.1 * k, thr=0.060, pdet=0.0, only=[S.RIDGE, S.CABIN], avoid='notbear', blur=0.35, len_scale=0.9),
+        dict(R=1.3 * k, thr=0.050, pdet=0.5, only=[S.CABIN], blur=0.3, len_scale=0.8),
         dict(R=1.9 * k, thr=0.090, pdet=0.55, detail='bear_edge', only=[S.BEAR], mask_labels=mb,
              clip_labels=[S.BEAR], blur=0.3, len_scale=1.1),
         dict(R=1.2 * k, thr=1.0, pdet=0.45, detail='bear_rim', only=[S.BEAR], mask_labels={S.BEAR: 'fur'},
@@ -134,15 +138,40 @@ def paint(name, S_):
         print(f'[{name}] R={R:5.1f}: {n} strokes ({time.time() - t0:.0f}s)', flush=True)
     rng = np.random.default_rng(77)
     touches(P, S_, rng)
-    return P.finish()
+    return crisp_windows(P.finish(), S_)
 
 
-def actor_mask(S_):
-    """Where the bear, its shadow and its trail of prints touch the picture, grown by a brush's reach and feathered:
-    the only pixels the plate takes from the painting without them."""
-    core = (S_['bear_cov'] > 0.01) | (S_['bear_ground'] < 0.985) | (S_['trail'] > 0.01)
-    grown = ndi.binary_dilation(core, iterations=22)
-    return np.clip(ndi.gaussian_filter(grown.astype(np.float32), 6.0) * 1.15, 0, 1)
+def crisp_windows(img, S_, ss=4):
+    """The cabin's windows laid over the painting crisply (the brushes would round them into glowing dots): a dark
+    frame, four warm panes split by a dark cross, the third window's room dimmer. The page's window lights brighten
+    the panes as the fire flickers."""
+    cab = S_.get('cabin')
+    if not cab:
+        return img
+    from PIL import ImageDraw
+    out = img.copy()
+    for i, wd in enumerate(cab['windows']):
+        x0, y0 = int(np.floor(wd['x'] - wd['w'] / 2 - 2)), int(np.floor(wd['y'] - wd['h'] / 2 - 2))
+        w, h = int(np.ceil(wd['w'])) + 5, int(np.ceil(wd['h'])) + 5
+        cov = Image.new('L', (w * ss, h * ss), 0)
+        pane = Image.new('L', (w * ss, h * ss), 0)
+        dc, dp = ImageDraw.Draw(cov), ImageDraw.Draw(pane)
+        fx0, fy0 = (wd['x'] - wd['w'] / 2 - x0) * ss, (wd['y'] - wd['h'] / 2 - y0) * ss
+        fx1, fy1 = fx0 + wd['w'] * ss, fy0 + wd['h'] * ss
+        dc.rectangle([fx0, fy0, fx1, fy1], fill=255)
+        ix0, iy0, ix1, iy1 = fx0 + 0.11 * wd['w'] * ss, fy0 + 0.11 * wd['h'] * ss, fx1 - 0.11 * wd['w'] * ss, fy1 - 0.11 * wd['h'] * ss
+        dp.rectangle([ix0, iy0, ix1, iy1], fill=255)
+        cx, cy, bar = (ix0 + ix1) / 2, (iy0 + iy1) / 2, 0.5 * ss
+        dp.rectangle([cx - bar, iy0, cx + bar, iy1], fill=0)
+        dp.rectangle([ix0, cy - bar, ix1, cy + bar], fill=0)
+        c = np.asarray(cov, np.float32).reshape(h, ss, w, ss).mean((1, 3)) / 255
+        q = np.asarray(pane, np.float32).reshape(h, ss, w, ss).mean((1, 3)) / 255
+        sub = out[y0:y0 + h, x0:x0 + w]
+        frame = np.array([0.10, 0.08, 0.08], np.float32)
+        warm = S.WARM * (0.62 if i != 2 else 0.38)
+        sub[:] = sub * (1 - c[..., None]) + frame * c[..., None]
+        sub[:] = sub * (1 - q[..., None]) + warm * q[..., None]
+    return out
 
 
 def u8(a):
@@ -161,38 +190,20 @@ def encode(rgb8, budget):
 
 
 def paint_one(name, dev, art, reuse=False):
-    """The plate: the finished painting without the bear (the page walks its own bears over it). The painting with
-    the bear is painted as before, then the bear's area (with its shadow and prints, grown and feathered) is taken from
-    the same painting made without it, so every other pixel is exactly the one of the painting with the bear."""
+    """The plate: the finished painting without its actors (the page walks its own animals over it), painted from the
+    study without the bear (scene.build(actors=False)), with the cabin, the perch, cracks, pools and driftwood."""
     t0 = time.time()
-    cached = os.path.join(dev, f'painted-with-bear-{name}.png')
-    cached_mask = os.path.join(dev, f'bear-area-{name}.npy')
-    if not (reuse and os.path.exists(cached) and os.path.exists(cached_mask)):
-        S_a = scene.build(name, actors=True)
-        print(f'[{name}] study with the bear {time.time() - t0:.1f}s', flush=True)
-        Image.fromarray(u8(paint(name, S_a))).save(cached)
-        np.save(cached_mask, actor_mask(S_a))
-        del S_a
-    orig = np.asarray(Image.open(cached).convert('RGB'), np.float32) / 255.0
-    m = np.load(cached_mask)
-
     S_ = scene.build(name, actors=False)
     lay = S_['lay']
     W, H = lay['W'], lay['H']
     Image.fromarray(u8(S_['img'])).save(os.path.join(dev, f'study-{name}.png'))
-    print(f'[{name}] study without the bear {time.time() - t0:.1f}s', flush=True)
-    clean = paint(name, S_)
-    Image.fromarray(u8(clean)).save(os.path.join(dev, f'painted-without-bear-{name}.png'))
-    out = orig * (1 - m[..., None]) + clean * m[..., None]
-    rgb8 = u8(out)
-    Image.fromarray(rgb8).save(os.path.join(dev, f'painted-{name}.png'))
-    d = np.abs(rgb8.astype(np.int16) - u8(orig).astype(np.int16)).max(2)
-    ys, xs = np.nonzero(d > 0)
-    outside = int(((d > 0) & (m <= 0)).sum())
-    box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1) if len(xs) else None
-    print(f'[{name}] plate vs the painting with the bear: {len(xs)} pixels changed, all inside {box}; '
-          f'{outside} changed outside the bear\'s feathered area', flush=True)
-
+    print(f'[{name}] study {time.time() - t0:.1f}s', flush=True)
+    cached = os.path.join(dev, f'painted-{name}.png')
+    if reuse and os.path.exists(cached):
+        rgb8 = np.asarray(Image.open(cached).convert('RGB'))
+    else:
+        rgb8 = u8(paint(name, S_))
+        Image.fromarray(rgb8).save(cached)
     q, data = encode(rgb8, BUDGET[name])
     path = os.path.join(art, f'aurora-{name}.webp')
     with open(path, 'wb') as fh:
@@ -209,28 +220,59 @@ def paint_one(name, dev, art, reuse=False):
     print(f'[{name}] text area luma: mean {mean:.1f}, p99 {p99:.1f}, max {mx:.1f}; ink contrast '
           f'{(li + 0.05) / (bgm + 0.05):.1f}:1 on the mean, {(li + 0.05) / (bg99 + 0.05):.1f}:1 on the p99 '
           f'(before the page\'s wash)')
-    # the opening: the chalk sketch and the stage map, from the same study
     opening.write(name, S_, art, dev)
-    # what life.py needs from the study (walkable ice, stars, the aurora), kept beside the previews
+    occluders(name, S_, art, dev)
     life_cache(name, S_, dev)
     print(f'[{name}] done in {time.time() - t0:.0f}s', flush=True)
 
 
+OCC_BUDGET = 30_000
+
+
+def occluders(name, S_, art, dev):
+    """art/aurora-<form>-occ.webp: half size, greyscale, lossless: white where the plate stands in front of what is
+    behind it (the pressure ridges and the perch, the cabin, the driftwood, the mountains). The page redraws the plate
+    through it over an occluder's rect, so an actor of a smaller depth passes behind those parts of the painting."""
+    m = np.maximum.reduce([S_['ridge_cov'], S_['log_mask'], S_['mcov'] * (np.arange(S_['lay']['H'])[:, None] <
+                                                                            S_['lay']['cam']['yh'] + 1)])
+    if S_.get('cabin') is not None:
+        m = np.maximum(m, S_['cabin']['cov'])
+    H, W = m.shape
+    half = m[:H - H % 2, :W - W % 2].reshape(H // 2, 2, W // 2, 2).mean((1, 3))
+    q8 = (np.clip(half, 0, 1) * 255 + 0.5).astype(np.uint8)
+    im = Image.fromarray(q8, 'L')
+    buf = io.BytesIO()
+    im.save(buf, 'WEBP', lossless=True, quality=100, method=6)
+    if buf.tell() > OCC_BUDGET:
+        raise SystemExit(f'occluder mask {buf.tell()} bytes, over {OCC_BUDGET}')
+    path = os.path.join(art, f'aurora-{name}-occ.webp')
+    with open(path, 'wb') as fh:
+        fh.write(buf.getvalue())
+    im.save(os.path.join(dev, f'occ-{name}.png'))
+    print(f'[{name}] {path}: {buf.tell()} bytes, {W // 2}x{H // 2}', flush=True)
+
+
 def life_cache(name, S_, dev):
     t = S_['touches']
+    cab = S_.get('cabin') or {}
+    perch = S_.get('perch') or {}
     np.savez_compressed(
         os.path.join(dev, f'scene-{name}.npz'),
         label=S_['label'].astype(np.int8), aur=S_['aur'].astype(np.float16), G=S_['G'].astype(np.float16),
         stars=np.array([[d['x'], d['y'], *d['col'], d['wd']] for d in t if d['kind'] == 'star'], np.float32),
-        lead_far=S_['lead_far'], lead_near=S_['lead_near'], lead=S_['lead'].astype(np.float16))
+        lead_far=S_['lead_far'], lead_near=S_['lead_near'], lead=S_['lead'].astype(np.float16),
+        ridge=S_['ridge_cov'].astype(np.float16),
+        windows=np.array([[w['x'], w['y'], w['w'], w['h']] for w in cab.get('windows', [])], np.float32),
+        chimney=np.array(cab.get('chimney', (0, 0)), np.float32),
+        perch=np.array([perch.get('x', 0), perch.get('y', 0), perch.get('Z', 0)], np.float32))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--only', choices=['desktop', 'phone'])
-    ap.add_argument('--dev', default=os.path.join(WORKSPACE, 'home', '_dev', 'static', 'aurora-life'))
+    ap.add_argument('--dev', default=os.path.join(WORKSPACE, 'home', '_dev', 'static', 'aurora-life2'))
     ap.add_argument('--art', default=os.path.join(STATIC, 'art'))
-    ap.add_argument('--reuse', action='store_true', help='reuse the painting with the bear from --dev if it is there')
+    ap.add_argument('--reuse', action='store_true', help='reuse the painting from --dev if it is there')
     ap.add_argument('--opening', action='store_true', help='only the sketch, the stage map and life.py\'s data')
     a = ap.parse_args()
     os.makedirs(a.dev, exist_ok=True)
@@ -239,6 +281,7 @@ def main():
         if a.opening:
             S_ = scene.build(name, actors=False)
             opening.write(name, S_, a.art, a.dev)
+            occluders(name, S_, a.art, a.dev)
             life_cache(name, S_, a.dev)
         else:
             paint_one(name, a.dev, a.art, a.reuse)

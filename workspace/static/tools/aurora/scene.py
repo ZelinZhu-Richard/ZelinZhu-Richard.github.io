@@ -28,8 +28,8 @@ import bear as bearmod
 F32 = np.float32
 
 # region labels
-SKY, AUR, MOUNT, ICE, RIDGE, WATER, BEAR, FAR = range(8)
-NAMES = ['sky', 'aurora', 'mountains', 'ice', 'ridge', 'water', 'bear', 'far ice']
+SKY, AUR, MOUNT, ICE, RIDGE, WATER, BEAR, FAR, CABIN = range(9)
+NAMES = ['sky', 'aurora', 'mountains', 'ice', 'ridge', 'water', 'bear', 'far ice', 'cabin']
 
 # palette (display sRGB, 0..1)
 SKY_TOP = (0.034, 0.031, 0.085)
@@ -72,12 +72,32 @@ LAYOUTS = {
         ridges=[
             # low rubble along the foot of the picture, below the words
             dict(pts=[(-6.2, 12.6), (-3.8, 12.9), (-1.9, 14.2)], h=0.28, size=0.36, seed=21),
-            # the far rubble beyond the lead, on the right
-            dict(pts=[(8, 100), (16, 104), (26, 107), (42, 111), (62, 115)], h=1.6, size=1.2, seed=23),
+            # the far rubble beyond the lead, on the right (a gap on its left, where the reindeer cross)
+            dict(pts=[(25, 104), (34, 107), (44, 111), (62, 115)], h=1.25, size=1.1, seed=23),
             dict(pts=[(30, 175), (44, 178), (60, 182)], h=1.8, size=1.4, seed=24),
             # a small pile by the lead, between the words and the bear
             dict(pts=[(1.6, 30.0), (2.4, 30.4), (3.1, 31.2)], h=0.50, size=0.45, seed=26),
+            # rubble along the far bank, low and broken, by the cabin
+            dict(pts=[(15.5, 150), (18.0, 155), (21.0, 160)], h=0.55, size=0.55, seed=27),
+            # a small new pressure ridge on the near ice, right of the lower pool, in front of the family
+            dict(pts=[(1.38, 11.75), (1.62, 11.55), (1.92, 11.65)], h=0.13, size=0.15, seed=30),
         ],
+        # a log cabin on the far shore, its windows lit: ground centre (X, Z), size (m), turned
+        cabin=dict(X=12.2, Z=182.0, w=5.4, d=3.8, h=2.4, roof=1.6, yaw=0.42, chimney=0.55, wood=1),
+        # the snowy owl's perch: an up-ended slab in the small pile by the lead
+        perch=dict(X=2.62, Z=30.6, w=0.56, h=0.62, t=0.20, yaw=0.25, tilt=0.05, seed=5),
+        cracks=[[(-0.6, 14.6), (0.4, 15.4), (1.1, 15.2), (2.2, 16.6), (3.0, 17.0)],
+                [(1.0, 12.4), (1.7, 12.9), (2.1, 12.8), (2.9, 13.6)],
+                [(0.2, 22.0), (0.9, 23.5), (1.0, 25.0), (1.6, 26.4)],
+                [(5.6, 12.0), (5.0, 12.6), (5.2, 13.4)],
+                # thin cracks on the right-hand ice (a pale lip catches the light)
+                [(3.4, 13.0), (3.9, 13.6), (4.3, 13.5), (4.9, 14.3)],
+                [(2.0, 15.5), (2.5, 16.2), (2.9, 16.0), (3.3, 16.9)],
+                [(2.3, 12.2), (2.6, 12.5), (2.7, 13.1)]],
+        pools=[dict(X=-0.25, Z=19.6, rx=0.85, rz=0.75, seed=1), dict(X=1.25, Z=12.9, rx=0.55, rz=0.45, seed=2),
+               dict(X=-0.05, Z=22.6, rx=0.45, rz=0.7, seed=3)],
+        logs=[dict(X=0.95, Z=23.8, L=1.15, r=0.065, yaw=0.35), dict(X=13.6, Z=150.0, L=2.6, r=0.14, yaw=0.2),
+              dict(X=27.0, Z=112.0, L=3.0, r=0.15, yaw=-0.15)],
         floes=dict(n=14, seed=31),
         trail=dict(n=9, stride=0.62),
         stars=dict(n=900, seed=41),
@@ -107,11 +127,19 @@ LAYOUTS = {
         lead_near=[(1140, 1668), (900, 1660), (680, 1632), (480, 1574), (300, 1480), (160, 1366), (60, 1272),
                    (-60, 1212)],
         bear=dict(X=0.35, Z=16.5, yaw=0.35), bear_box=(0, 1360, 1080, 1920),
+        cabin=dict(X=-9.4, Z=152.0, w=5.4, d=3.8, h=2.4, roof=1.6, yaw=0.50, chimney=0.55, wood=1),
+        perch=dict(X=2.9, Z=74.0, w=0.9, h=0.95, t=0.28, yaw=0.2, tilt=0.04, seed=5),
+        cracks=[[(-1.4, 12.2), (-0.6, 12.6), (0.3, 12.4), (1.2, 13.2), (2.2, 13.4)],
+                [(0.9, 11.2), (1.5, 11.6), (2.4, 11.5)]],
+        pools=[dict(X=0.35, Z=13.6, rx=0.7, rz=0.55, seed=1), dict(X=-0.9, Z=11.4, rx=0.45, rz=0.35, seed=2)],
+        logs=[dict(X=-7.6, Z=138.0, L=2.6, r=0.14, yaw=0.3)],
         ridges=[
             dict(pts=[(-2.7, 11.0), (-1.9, 11.2), (-1.4, 11.8)], h=0.5, size=0.45, seed=21),
             dict(pts=[(-3, 70), (2, 75), (8, 78), (16, 82)], h=1.6, size=1.2, seed=23),
             dict(pts=[(-2.9, 27.5), (-4.4, 36.0), (-6.4, 48.0), (-9.6, 66.0), (-14.5, 98.0)], h=0.42, size=0.42,
                  seed=28),
+            # low broken ice by the cabin, along the far bank
+            dict(pts=[(-12.0, 140), (-9.0, 146), (-6.5, 152)], h=0.7, size=0.8, seed=29),
         ],
         floes=dict(n=9, seed=31),
         trail=dict(n=8, stride=0.62),
@@ -293,8 +321,10 @@ def compose_sky(lay, ys, xs, G, V):
 
 
 def mountains(lay, ys, xs, sky):
-    """Low snow mountains on the horizon: soft massifs with eroded, ridged crests (no triangles), shaded by their
-    slope towards the aurora and by gullies running down them. Returns their colour, coverage and top line."""
+    """Low snow mountains on the horizon in two layers: a paler range behind, hazed into the sky, and the main range
+    in front: soft massifs with eroded, ridged crests (no triangles), shaded by their slope towards the aurora, cut
+    by gullies that run down their faces (dark rock ribs between snow chutes) and hazed at their foot. Returns their
+    colour, coverage and top line (the front range's; the back range's is in `mountains.back_top`)."""
     W = lay['W']
     yh = lay['cam']['yh']
     x = np.arange(W, dtype=F32)
@@ -313,24 +343,54 @@ def mountains(lay, ys, xs, sky):
     jag = fbm(x / 5.0, np.zeros_like(x) + 2.0, seed=9, octaves=3) - 0.5
     hmax = hmax + 4.0 * jag * np.clip(hmax / 30, 0, 1)
     hmax = np.maximum(hmax, 3.0 + 3 * fbm(x / 80.0, np.zeros_like(x), seed=10))
+    # the back range: broader, between and behind the front peaks, its crest softer
+    hb = np.zeros(W, F32)
+    for i in range(len(pk) - 1):
+        cx = 0.5 * (pk[i, 0] + pk[i + 1, 0]) + rng.uniform(-40, 40)
+        ph = 0.55 * (pk[i, 1] + pk[i + 1, 1]) * rng.uniform(0.9, 1.35) + 10
+        hw = 0.6 * (pk[i + 1, 0] - pk[i, 0]) + 60
+        t = (x - cx) / hw
+        hb = np.maximum(hb, ph * np.exp(-2.0 * t * t))
+    hb = hb + 2.5 * (fbm(x / 9.0, np.zeros_like(x) + 5.0, seed=19, octaves=3) - 0.5) * np.clip(hb / 30, 0, 1)
+    mountains.back_top = yh - hb
     top = yh - hmax
-    cov = np.clip(ys - top[None, :] + 0.5, 0, 1) * (ys <= yh + 1)
-    depth = ys - top[None, :]
-    # the slope of the crest seen from the side: faces where it falls to the right look at the aurora
-    slope = np.gradient(ndi.gaussian_filter1d(hmax, 5.0))
-    fall = np.clip(depth / np.maximum(hmax[None, :], 1), 0, 1)
-    gully = fbm(xs / 13.0 + ys / 60.0, ys / 26.0, seed=11, octaves=3) - 0.5
-    face = -slope[None, :] * (1.0 - 0.6 * fall) * 1.4 + gully * 0.6 + 0.08
-    lit = smooth(-0.45, 0.55, face)
-    lit = lit * (0.88 + 0.24 * (fbm(xs / 16.0, ys / 26.0, seed=12, octaves=2) - 0.5))
+    cov_f = np.clip(ys - top[None, :] + 0.5, 0, 1) * (ys <= yh + 1)
+    cov_b = np.clip(ys - (yh - hb)[None, :] + 0.5, 0, 1) * (ys <= yh + 1)
+    cov = np.maximum(cov_f, cov_b)
     gx, gy = lay['glow_center']
     near = np.exp(-((xs - gx) ** 2) / (2 * (0.30 * W) ** 2))
     shade_c = np.asarray((0.085, 0.080, 0.170), F32)
     lit_c = np.asarray((0.19, 0.29, 0.33), F32)
-    col = mix(shade_c, lit_c, lit * (0.35 + 0.65 * near))
-    # haze: the mountains sink into the sky towards their foot
-    hz = np.clip(depth / np.maximum(hmax[None, :], 1), 0, 1)
-    col = mix(col, sky, 0.25 + 0.55 * hz ** 1.3)
+    snow_c = np.asarray((0.24, 0.34, 0.40), F32)
+    rock_c = np.asarray((0.055, 0.052, 0.110), F32)
+
+    def shade(hm, depth, seed):
+        slope = np.gradient(ndi.gaussian_filter1d(hm, 5.0))
+        fall = np.clip(depth / np.maximum(hm[None, :], 1), 0, 1)
+        gully = fbm(xs / 13.0 + ys / 60.0, ys / 26.0, seed=seed, octaves=3) - 0.5
+        face = -slope[None, :] * (1.0 - 0.6 * fall) * 1.4 + gully * 0.6 + 0.08
+        lit = smooth(-0.45, 0.55, face)
+        lit = lit * (0.88 + 0.24 * (fbm(xs / 16.0, ys / 26.0, seed=seed + 1, octaves=2) - 0.5))
+        col = mix(shade_c, lit_c, lit * (0.35 + 0.65 * near))
+        # gullies down the faces: streaks along the fall line, dark rock ribs between pale snow chutes, from a little
+        # below the crest down to where the haze takes them
+        st = fbm(xs / 5.5 + 0.08 * depth * np.sign(slope[None, :] + 1e-6), depth / 38.0, seed=seed + 2, octaves=2)
+        band = smooth(0.06, 0.22, fall) * (1 - smooth(0.60, 0.95, fall)) * np.clip(hm[None, :] / 40.0, 0, 1)
+        rib = smooth(0.56, 0.70, st) * band
+        chute = (1 - smooth(0.30, 0.44, st)) * band
+        col = mix(col, rock_c, 0.55 * rib)
+        col = mix(col, snow_c * (0.75 + 0.45 * lit[..., None] * near[..., None]), 0.45 * chute)
+        # snow along the crest, catching the aurora
+        crest = np.clip(1 - depth / 4.0, 0, 1) * np.clip(hm[None, :] / 30.0, 0, 1)
+        col = col + crest[..., None] * np.asarray((0.03, 0.07, 0.06), F32) * (0.4 + 0.6 * near[..., None])
+        hz = np.clip(depth / np.maximum(hm[None, :], 1), 0, 1)
+        return col, hz
+
+    col_f, hz_f = shade(hmax, ys - top[None, :], 11)
+    col_f = mix(col_f, sky, 0.25 + 0.55 * hz_f ** 1.3)
+    col_b, hz_b = shade(hb, ys - (yh - hb)[None, :], 31)
+    col_b = mix(col_b, sky, 0.58 + 0.30 * hz_b ** 1.3)
+    col = np.where((cov_f > 0)[..., None], mix(col_b, col_f, cov_f), col_b)
     return col, cov, top
 
 
@@ -566,6 +626,53 @@ def draw_ridges(lay, ss=2):
                 col = np.clip(alb * (amb * (0.80 + 0.35 * up) + key * ndl), 0, 1) * rng.uniform(0.93, 1.05)
                 dist = float(np.linalg.norm(fc - camp))
                 faces.append((dist, list(zip(sx, sy)), col, ndl, float(fc[2]), 'slab'))
+    perch = None
+    if lay.get('perch'):
+        # the owl's perch: one up-ended slab standing on the snow, its top nearly level
+        pc = lay['perch']
+        prng = np.random.default_rng(pc['seed'])
+        n_ = 7
+        th = np.sort((np.linspace(0, 2 * np.pi, n_, endpoint=False) + prng.uniform(-0.2, 0.2, n_)) % (2 * np.pi))
+        ox = np.cos(th) * pc['w'] / 2 * prng.uniform(0.88, 1.05, n_)
+        oz = np.sin(th) * pc['h'] / 2 * prng.uniform(0.9, 1.05, n_)
+        oz = np.maximum(oz, -pc['h'] * 0.40)          # (local z runs down the picture: its top flattened)
+        outline = np.stack([ox, oz], 1)
+        R = _rot(np.pi / 2 + pc['tilt'], pc['yaw'], 0.0)
+        hb = pc['t'] / 2
+        top = np.stack([outline[:, 0], np.full(n_, hb), outline[:, 1]], 1)
+        bot = np.stack([outline[:, 0], np.full(n_, -hb), outline[:, 1]], 1)
+        ctr = np.array([pc['X'], 0.0, pc['Z']])
+        Vt = top @ R.T + ctr[None, :]
+        Vb = bot @ R.T + ctr[None, :]
+        drop = min(Vt[:, 1].min(), Vb[:, 1].min()) + 0.03
+        Vt[:, 1] -= drop
+        Vb[:, 1] -= drop
+        polys = [(Vt, R @ np.array([0, 1, 0], F32)), (Vb[::-1], R @ np.array([0, -1, 0], F32))]
+        for i in range(n_):
+            j = (i + 1) % n_
+            q = np.array([Vb[i], Vb[j], Vt[j], Vt[i]])
+            ed = outline[j] - outline[i]
+            nl = np.array([ed[1], 0, -ed[0]], F32)
+            nl /= np.linalg.norm(nl) + 1e-9
+            polys.append((q, R @ nl))
+        ice_alb = np.asarray((0.50, 0.73, 0.82), F32)
+        for q, n in polys:
+            fc = q.mean(0)
+            n = n / (np.linalg.norm(n) + 1e-9)
+            if np.dot(n, camp - fc) <= 0:
+                continue
+            sx, sy = proj(q)
+            ndl = max(float(n @ L), 0.0)
+            up = float(n[1])
+            snowy = np.clip((up - 0.15) / 0.45, 0, 1)
+            alb = mix(ice_alb, (0.95, 0.96, 1.0), snowy)
+            col = np.clip(alb * (amb * (0.80 + 0.35 * up) + key * ndl), 0, 1)
+            faces.append((float(np.linalg.norm(fc - camp)), list(zip(sx, sy)), col, ndl, float(fc[2]), 'slab'))
+        allv = np.vstack([Vt, Vb])
+        ytop = float(allv[:, 1].max())
+        hi = allv[allv[:, 1] > ytop - 0.06]
+        tx, ty = proj(hi.mean(0)[None, :])
+        perch = dict(x=float(tx[0]), y=float(ty[0]), Y=ytop, Z=float(hi.mean(0)[2]))
     faces.sort(key=lambda t: -t[0])
     img = Image.new('RGB', (W * ss, H * ss), (0, 0, 0))
     msk = Image.new('L', (W * ss, H * ss), 0)
@@ -589,7 +696,219 @@ def draw_ridges(lay, ss=2):
     col = col / np.maximum(cov[..., None], 1e-4)
     # the faces, far to near, in picture pixels (the sketch draws their outlines)
     outlines = [(poly, kind, float(ndl), float(z)) for dist, poly, c_, ndl, z, kind in faces]
-    return col, cov, outlines
+    return col, cov, outlines, perch
+
+
+# ---------------------------------------------------------------- the cabin
+WARM = np.asarray((1.0, 0.70, 0.36), F32)    # firelight in the windows
+
+
+def draw_cabin(lay, ss=3):
+    """A small log cabin on the far shore: walls of dark logs, a steep roof under snow, a stone chimney with a cap of
+    snow, two lit windows and a door on its long side and one on its end, a woodpile; projected and shaded as the
+    ridges are. Returns its colour, coverage, the windows (screen centres and sizes), the chimney's top, the warm
+    spill of its windows on the snow, and its faces (for the sketch)."""
+    cb = lay['cabin']
+    W, H = lay['W'], lay['H']
+    c = lay['cam']
+    f, x0, yh, e = c['f'], c['x0'], c['yh'], c['e']
+    L = np.asarray(lay['L'], F32)
+    L = L / np.linalg.norm(L)
+    camp = np.array([0, e, 0], F32)
+    amb = np.asarray((0.19, 0.215, 0.33), F32)
+    key = np.asarray((0.26, 0.46, 0.39), F32)
+
+    def proj(q):
+        q = np.atleast_2d(np.asarray(q, F32))
+        return x0 + f * q[:, 0] / q[:, 2], yh - f * (q[:, 1] - e) / q[:, 2]
+
+    psi = cb['yaw']
+    u = np.array([np.cos(psi), 0, np.sin(psi)], F32)      # along its length
+    v = np.array([-np.sin(psi), 0, np.cos(psi)], F32)     # across it (towards the back)
+    C0 = np.array([cb['X'], 0.0, cb['Z']], F32)
+    hw, hd, hh, rf = cb['w'] / 2, cb['d'] / 2, cb['h'], cb['roof']
+    P = lambda a, b, y: C0 + u * a + v * b + np.array([0, y, 0], F32)
+    faces = []
+
+    def face(pts, alb, kind, nrm=None):
+        q = np.asarray(pts, F32)
+        if nrm is None:
+            nrm = np.cross(q[1] - q[0], q[2] - q[0])
+        nrm = nrm / (np.linalg.norm(nrm) + 1e-9)
+        fc = q.mean(0)
+        if np.dot(nrm, camp - fc) <= 0:
+            return
+        ndl = max(float(nrm @ L), 0.0)
+        col = np.clip(np.asarray(alb, F32) * (amb * (0.8 + 0.3 * nrm[1]) + key * ndl), 0, 1)
+        faces.append((float(np.linalg.norm(fc - camp)), q, col, kind, nrm))
+
+    wood = (0.50, 0.37, 0.29)
+    snow = (0.95, 0.96, 1.0)
+    # walls (outward normals), gables, roof (with an overhang), chimney
+    face([P(-hw, -hd, 0), P(hw, -hd, 0), P(hw, -hd, hh), P(-hw, -hd, hh)], wood, 'wall', -v)
+    face([P(hw, hd, 0), P(-hw, hd, 0), P(-hw, hd, hh), P(hw, hd, hh)], wood, 'wall', v)
+    for sgn in (-1, 1):
+        a = sgn * hw
+        face([P(a, -hd, 0), P(a, hd, 0), P(a, hd, hh), P(a, 0, hh + rf), P(a, -hd, hh)], wood, 'end', u * sgn)
+    ov = 0.35
+    for sgn in (-1, 1):
+        b = sgn * (hd + ov)
+        y_e = hh - ov * rf / hd
+        q = [P(-hw - ov, b, y_e), P(hw + ov, b, y_e), P(hw + ov, 0, hh + rf + 0.08), P(-hw - ov, 0, hh + rf + 0.08)]
+        n = np.cross(q[1] - q[0], q[3] - q[0])
+        if np.dot(n, v * sgn + np.array([0, 1, 0], F32)) < 0:
+            n = -n
+        face(q, snow, 'roof', n)
+    cx, cw = hw * 0.55, 0.28
+    ytop = hh + rf * 0.55 + cb['chimney']
+    for (n, pts) in ((-v, [P(cx - cw, -cw, 0), P(cx + cw, -cw, 0), P(cx + cw, -cw, ytop), P(cx - cw, -cw, ytop)]),
+                     (u, [P(cx + cw, -cw, 0), P(cx + cw, cw, 0), P(cx + cw, cw, ytop), P(cx + cw, -cw, ytop)]),
+                     (-u, [P(cx - cw, cw, 0), P(cx - cw, -cw, 0), P(cx - cw, -cw, ytop), P(cx - cw, cw, ytop)])):
+        q = np.asarray(pts, F32)
+        q[:, 1] = np.maximum(q[:, 1], hh + rf * 0.30)
+        face(q, (0.30, 0.29, 0.31), 'chimney', n)
+    face([P(cx - cw - 0.04, -cw - 0.04, ytop), P(cx + cw + 0.04, -cw - 0.04, ytop),
+          P(cx + cw + 0.04, cw + 0.04, ytop + 0.06), P(cx - cw - 0.04, cw + 0.04, ytop + 0.06)], snow, 'cap',
+         np.array([0, 1, 0], F32))
+    chim = proj(P(cx, 0, ytop + 0.08))
+    faces.sort(key=lambda t: -t[0])
+    img = Image.new('RGB', (W * ss, H * ss), (0, 0, 0))
+    msk = Image.new('L', (W * ss, H * ss), 0)
+    dr, dm = ImageDraw.Draw(img), ImageDraw.Draw(msk)
+    windows = []
+    sk_faces = []
+    for dist, q, col, kind, nrm in faces:
+        sx, sy = proj(q)
+        p2 = [(a * ss, b * ss) for a, b in zip(sx, sy)]
+        dr.polygon(p2, fill=tuple(int(v_ * 255 + 0.5) for v_ in col))
+        dm.polygon(p2, fill=255)
+        sk_faces.append((list(zip(sx, sy)), kind))
+        if kind in ('wall', 'end'):
+            # the logs: darker seams across the wall, a little uneven
+            dark = tuple(int(v_ * 255 * 0.62) for v_ in col)
+            for yl in np.arange(0.28, hh, 0.30):
+                if kind == 'wall':
+                    sgn = 1 if nrm @ v > 0 else -1
+                    a_, b_ = P(-hw, sgn * hd, yl), P(hw, sgn * hd, yl)
+                else:
+                    sgn = 1 if nrm @ u > 0 else -1
+                    a_, b_ = P(sgn * hw, -hd, yl), P(sgn * hw, hd, yl)
+                lx, ly = proj(np.stack([a_, b_]))
+                dr.line([(lx[0] * ss, ly[0] * ss), (lx[1] * ss, ly[1] * ss)], fill=dark, width=1)
+            # windows (and on the long side a door)
+            spots = [(-hw * 0.55, 0.95, 0.72, 0.78), (hw * 0.15, 0.95, 0.72, 0.78)] if kind == 'wall' else \
+                [(0.0, 1.0, 0.65, 0.70)]
+            for (a0, y0, ww, wh) in spots:
+                if kind == 'wall':
+                    sgn = 1 if nrm @ v > 0 else -1
+                    corners = [P(a0 - ww / 2, sgn * hd, y0), P(a0 + ww / 2, sgn * hd, y0),
+                               P(a0 + ww / 2, sgn * hd, y0 + wh), P(a0 - ww / 2, sgn * hd, y0 + wh)]
+                else:
+                    sgn = 1 if nrm @ u > 0 else -1
+                    corners = [P(sgn * hw, a0 - ww / 2, y0), P(sgn * hw, a0 + ww / 2, y0),
+                               P(sgn * hw, a0 + ww / 2, y0 + wh), P(sgn * hw, a0 - ww / 2, y0 + wh)]
+                wx, wy = proj(np.stack(corners))
+                frame = tuple(int(v_ * 255 * 0.45) for v_ in col)
+                dr.polygon([(a * ss, b * ss) for a, b in zip(wx, wy)], fill=frame)
+                inner = [(wx.mean() + (a - wx.mean()) * 0.80, wy.mean() + (b - wy.mean()) * 0.80) for a, b in zip(wx, wy)]
+                # (the third window's room is further from the stove: a dimmer pane)
+                glow = tuple(int(v_ * 255) for v_ in WARM * (0.78 if len(windows) != 2 else 0.5))
+                dr.polygon([(a * ss, b * ss) for a, b in inner], fill=glow)
+                # the cross of the window's bars: a pixel wide, so four panes read
+                dr.line([((wx[0] + wx[1]) / 2 * ss, (wy[0] + wy[1]) / 2 * ss),
+                         ((wx[2] + wx[3]) / 2 * ss, (wy[2] + wy[3]) / 2 * ss)], fill=frame, width=ss)
+                dr.line([((wx[0] + wx[3]) / 2 * ss, (wy[0] + wy[3]) / 2 * ss),
+                         ((wx[1] + wx[2]) / 2 * ss, (wy[1] + wy[2]) / 2 * ss)], fill=frame, width=ss)
+                windows.append(dict(x=float(wx.mean()), y=float(wy.mean()), w=float(np.ptp(wx)), h=float(np.ptp(wy))))
+            if kind == 'wall':
+                sgn = 1 if nrm @ v > 0 else -1
+                a0 = hw * 0.62
+                corners = [P(a0 - 0.45, sgn * hd, 0), P(a0 + 0.45, sgn * hd, 0), P(a0 + 0.45, sgn * hd, 1.85),
+                           P(a0 - 0.45, sgn * hd, 1.85)]
+                wx, wy = proj(np.stack(corners))
+                dr.polygon([(a * ss, b * ss) for a, b in zip(wx, wy)], fill=tuple(int(v_ * 255 * 0.40) for v_ in col))
+    # a woodpile against the end wall: log ends, light rings on dark
+    if cb.get('wood'):
+        for i in range(9):
+            r_, c_ = divmod(i, 4)
+            if r_ == 2 and c_ > 0:
+                continue
+            q = P(-hw - 0.35, -hd + 0.45 + 0.30 * c_ + 0.15 * (r_ % 2), 0.16 + 0.26 * r_)
+            sx, sy = proj(q)
+            rr = 0.13 * f / q[0, 2] if q.ndim == 2 else 0.13 * f / q[2]
+            rr = max(float(rr) * ss, 1.0)
+            dr.ellipse([sx[0] * ss - rr, sy[0] * ss - rr, sx[0] * ss + rr, sy[0] * ss + rr], fill=(70, 58, 52))
+            dr.ellipse([sx[0] * ss - rr * 0.55, sy[0] * ss - rr * 0.55, sx[0] * ss + rr * 0.55, sy[0] * ss + rr * 0.55],
+                       fill=(120, 104, 92))
+            dm.ellipse([sx[0] * ss - rr, sy[0] * ss - rr, sx[0] * ss + rr, sy[0] * ss + rr], fill=255)
+    a = np.asarray(img, F32) / 255.0
+    m = np.asarray(msk, F32) / 255.0
+    col = a.reshape(H, ss, W, ss, 3).mean((1, 3))
+    cov = m.reshape(H, ss, W, ss).mean((1, 3))
+    col = col / np.maximum(cov[..., None], 1e-4)
+    # the windows' warm light on the snow in front, and a faint halo round them
+    spill = np.zeros((H, W), F32)
+    ys, xs = np.mgrid[0:H, 0:W].astype(F32)
+    gy = float(proj(C0)[1][0])
+    for i, wd in enumerate(windows):
+        # a window's light on the snow: a soft-edged block in front of it, as wide as the window and widening a little
+        # as it comes towards us; and only a tight glow round the pane itself
+        k = 0.55 if i != 2 else 0.3
+        hw_ = max(wd['w'], 2.5) * 0.75
+        dy = ys - gy
+        lane = smooth(-1.0, 1.0, dy) * (1 - smooth(wd['h'] * 0.9, wd['h'] * 2.2, dy))
+        spill += lane * (1 - smooth(hw_ * (1 + 0.25 * np.clip(dy, 0, None) / max(wd['h'], 1)),
+                                    hw_ * (1 + 0.25 * np.clip(dy, 0, None) / max(wd['h'], 1)) + 2.0,
+                                    np.abs(xs - wd['x']))) * k
+        spill += np.exp(-((xs - wd['x']) ** 2 + (ys - wd['y']) ** 2) / (2 * (wd['w'] * 0.55) ** 2)) * 0.18
+    return dict(col=col.astype(F32), cov=cov.astype(F32), windows=windows, chimney=(float(chim[0][0]),
+                float(chim[1][0])), spill=spill, faces=sk_faces, ground_y=gy)
+
+
+# ---------------------------------------------------------------- details on the ice
+def ground_details(lay, label, rng_seed=71):
+    """Cracks in the ice, melt pools, driftwood: returned as screen shapes (and drawn by build())."""
+    c = lay['cam']
+    f, x0, yh, e = c['f'], c['x0'], c['yh'], c['e']
+    proj = lambda X, Z, Y=0.0: (x0 + f * np.asarray(X) / np.asarray(Z), yh + f * (e - Y) / np.asarray(Z))
+    rng = np.random.default_rng(rng_seed)
+    cracks = []
+    for pts in lay.get('cracks', []):
+        P = np.asarray(pts, F32)
+        Pd, _ = _spline(P, 60)
+        # a zigzag: each short stretch turned a little one way or the other
+        zz = np.cumsum(rng.normal(0, 0.05, len(Pd))) * 0.5
+        zz -= np.linspace(zz[0], zz[-1], len(zz))
+        Pd = Pd + np.stack([zz * 0.6, zz * 0.25], 1).astype(F32)
+        sx, sy = proj(Pd[:, 0], Pd[:, 1])
+        wd = np.maximum(0.7, 0.020 * f / Pd[:, 1]) * (0.6 + 0.8 * rng.random(len(Pd)))
+        cracks.append((np.stack([sx, sy], 1), wd))
+    pools = []
+    for pl in lay.get('pools', []):
+        prng = np.random.default_rng(pl['seed'])
+        th = np.linspace(0, 2 * np.pi, 44, endpoint=False)
+        rr = 1 + 0.18 * np.sin(3 * th + prng.uniform(0, 6)) + 0.10 * np.sin(5 * th + prng.uniform(0, 6))
+        rr = rr + 0.07 * np.sin(8 * th + prng.uniform(0, 6)) + prng.uniform(-0.05, 0.05, len(th))
+        X = pl['X'] + np.cos(th) * pl['rx'] * rr
+        Z = pl['Z'] + np.sin(th) * pl['rz'] * rr
+        sx, sy = proj(X, Z)
+        pools.append(np.stack([sx, sy], 1))
+    logs = []
+    for lg in lay.get('logs', []):
+        d = np.array([np.cos(lg['yaw']), np.sin(lg['yaw'])], F32) * lg['L'] / 2
+        a = np.array([lg['X'], lg['Z']], F32) - d
+        b = np.array([lg['X'], lg['Z']], F32) + d
+        sa = proj(a[0], a[1], lg['r'])
+        sb = proj(b[0], b[1], lg['r'])
+        logs.append(((float(sa[0]), float(sa[1])), (float(sb[0]), float(sb[1])),
+                     lg['r'] * f / (0.5 * (a[1] + b[1]))))
+    return cracks, pools, logs
+
+
+def _shape_mask(W, H, draw_fn, ss=3):
+    im = Image.new('L', (W * ss, H * ss), 0)
+    draw_fn(ImageDraw.Draw(im), ss)
+    return np.asarray(im, F32).reshape(H, ss, W, ss).mean((1, 3)) / 255.0
 
 
 # ---------------------------------------------------------------- build
@@ -715,13 +1034,70 @@ def build(name, actors=True):
     img = mix(img, fcol, fm)
     label[fm > 0.5] = FAR
 
-    # pressure ridges
-    rcol, rcov, ridge_faces = draw_ridges(lay)
+    # on the ice: melt pools (mirrors of the sky, a slushy rim) and cracks (a dark line, a faint lit lip)
+    cracks, pools, logs = ground_details(lay, label)
+    icey = np.isin(label, [ICE, FAR])
+    pool_m = np.zeros((H, W), F32)
+    for poly in pools:
+        pool_m = np.maximum(pool_m, poly_mask(W, H, [tuple(q) for q in poly], ss=3))
+    pool_m *= icey
+    rim = np.clip(ndi.gaussian_filter(pool_m, 1.6) * 2.2 - pool_m * 2.0, 0, 1) * icey
+    # a shallow pool on the ice is a mirror of the sky over the ice's own colour: a little darker and cooler than the
+    # snow round it (never darker than the open water), a faint green of the aurora in it, and a pale wet rim along
+    # its far edge (the top on screen)
+    pcol = img * 0.62 + rsamp * 0.45 + np.asarray((0.012, 0.03, 0.03), F32) + \
+        (fbm(xs / 30.0, ys / 2.0, seed=57, octaves=2)[..., None] - 0.5) * np.asarray((0.02, 0.07, 0.05), F32)
+    far_rim = np.clip(pool_m - ndi.shift(pool_m, (2.0, 0), order=1), 0, 1) * icey
+    img = mix(img, img * 1.12 + np.asarray((0.02, 0.03, 0.04), F32), rim * 0.6)
+    img = mix(img, pcol, pool_m * 0.92)
+    img = mix(img, np.asarray((0.50, 0.58, 0.74), F32), far_rim * 0.35)
+    label[pool_m > 0.5] = WATER
+    def _cracks(d, k):
+        for P, wd in cracks:
+            for i in range(len(P) - 1):
+                d.line([(P[i, 0] * k, P[i, 1] * k), (P[i + 1, 0] * k, P[i + 1, 1] * k)], fill=255,
+                       width=max(1, int(round(float(wd[i]) * k))))
+    crack_m = _shape_mask(W, H, _cracks)
+    lip_m = _shape_mask(W, H, lambda d, k: [d.line([(x * k, (y + max(1.0, float(np.median(wd)) * 0.9)) * k)
+                                                     for x, y in P], fill=255, width=max(1, int(round(0.6 * k))))
+                                             for P, wd in cracks])
+    crack_m *= icey
+    lip_m *= icey * (1 - crack_m)
+    img = mix(img, np.asarray((0.05, 0.065, 0.16), F32), crack_m * 0.5)
+    img = img + (lip_m * 0.15)[..., None] * np.asarray((0.5, 0.6, 0.8), F32)
+
+    # the cabin on the far shore, its windows lit, their warm light on the snow
+    cabin = draw_cabin(lay) if lay.get('cabin') else None
+    if cabin is not None:
+        sp = cabin['spill'] * np.isin(label, [ICE, FAR, WATER]) * (1 - cabin['cov'])
+        img = img + (sp * 0.20)[..., None] * WARM * np.asarray((1.0, 0.85, 0.7), F32)
+        img = mix(img, cabin['col'], cabin['cov'])
+        label[cabin['cov'] > 0.5] = CABIN
+
+    # pressure ridges (and the owl's perch)
+    rcol, rcov, ridge_faces, perch = draw_ridges(lay)
     # snow banked at the foot of each ridge: a soft skirt just below the blocks
     skirt = ndi.gaussian_filter(np.clip(ndi.shift(rcov, (3, 0), order=0) - rcov, 0, 1), 2.0)
     img = img * (1 - 0.15 * skirt[..., None])
     img = mix(img, rcol, rcov)
     label[rcov > 0.5] = RIDGE
+
+    # driftwood: grey logs lying on the ice, snow along their tops
+    log_m = np.zeros((H, W), F32)
+    for (a, b, r) in logs:
+        wd = max(1.5, 2 * r)
+        m = _shape_mask(W, H, lambda d, k: d.line([(a[0] * k, a[1] * k), (b[0] * k, b[1] * k)], fill=255,
+                                                  width=max(1, int(round(wd * k)))))
+        top = _shape_mask(W, H, lambda d, k: d.line([(a[0] * k, (a[1] - r * 0.55) * k), (b[0] * k, (b[1] - r * 0.55) * k)],
+                                                    fill=255, width=max(1, int(round(wd * 0.30 * k)))))
+        sh = _shape_mask(W, H, lambda d, k: d.line([(a[0] * k, (a[1] + r * 0.9) * k), (b[0] * k, (b[1] + r * 0.9) * k)],
+                                                   fill=255, width=max(1, int(round(wd * 0.8 * k)))))
+        img = img * (1 - 0.35 * (sh * (1 - m))[..., None])
+        grain = 1 + 0.15 * (fbm(xs / 3.0, ys / 1.0, seed=91, octaves=2) - 0.5)
+        img = mix(img, np.asarray((0.125, 0.12, 0.15), F32) * grain[..., None], m)
+        img = mix(img, np.asarray((0.32, 0.37, 0.52), F32), top * m * 0.7)
+        log_m = np.maximum(log_m, m)
+    label[log_m > 0.5] = RIDGE
 
     # far ice: the band between the lead and the horizon reads as its own region
     far_ice = (label == ICE) & (ys < fsy[None, :]) & (ys > yh)
@@ -790,6 +1166,10 @@ def build(name, actors=True):
     detail[label == MOUNT] = 0.25
     detail[label == FAR] = 0.30
     detail[label == AUR] = 0.20
+    detail[label == CABIN] = 1.0
+    if cabin is not None:
+        detail = np.maximum(detail, np.clip(ndi.gaussian_filter(cabin['cov'], 4) * 3, 0, 1))
+    detail = np.maximum(detail, np.clip(ndi.gaussian_filter(crack_m + log_m + pool_m, 2) * 2.5, 0, 0.8))
     edges = ndi.gaussian_filter(np.abs(ndi.laplace(ndi.gaussian_filter(img @ np.array([0.3, 0.6, 0.1], F32), 1.2))),
                                 3) * 40
     detail = np.maximum(detail, np.clip(edges, 0, 0.6) * (ys > yh - 140))
@@ -814,6 +1194,8 @@ def build(name, actors=True):
     ang = np.where(label == MOUNT, np.pi / 2, ang)
     wgt = np.where(label == MOUNT, 0.15, wgt)
     wgt = np.where(label == RIDGE, 0.0, wgt)
+    ang = np.where(label == CABIN, 0.0, ang)
+    wgt = np.where(label == CABIN, 0.4, wgt)
     ang = np.where(label == BEAR, fur, ang)
     wgt = np.where(label == BEAR, 0.9, wgt)
 
@@ -826,7 +1208,7 @@ def build(name, actors=True):
     mag = rng.random(ns_) ** 3.2
     for x, y, m in zip(sxs, sys_, mag):
         xi, yi_ = int(x), int(y)
-        if label[yi_, xi] == MOUNT or mcov[yi_, xi] > 0.01:
+        if label[yi_, xi] in (MOUNT, CABIN) or mcov[yi_, xi] > 0.01:
             continue
         a_here = aur_w[yi_, xi]
         inside_text = calm[yi_, xi] > 0.5
@@ -845,10 +1227,16 @@ def build(name, actors=True):
         sz = 1.1 + 1.3 * m
         touches.append(dict(x=x, y=y, len=sz * 0.5, wd=sz, ang=rng.uniform(0, np.pi), col=c.astype(F32),
                             a=0.95, kind='star'))
+    # the cabin's windows: crisp warm touches, laid on last
+    if cabin is not None:
+        for wd in cabin['windows']:
+            touches.append(dict(x=wd['x'], y=wd['y'], len=max(wd['w'] * 0.55, 1.0), wd=max(wd['h'] * 0.55, 1.0),
+                                ang=0.0, col=(WARM * 0.82).astype(F32), a=0.9, kind='window'))
     return dict(img=img.astype(F32), label=label, detail=detail, calm=calm, ang=ang.astype(F32),
                 wgt=wgt.astype(F32), touches=touches, bear_cov=bear_cov, bear_dark=bear_dark, hem=hem, aur=aur_w, lay=lay,
                 fur=fur,
                 # for the opening (sketch and stage map) and the life on the page
                 bear_ground=bear_ground, trail=trail_mask, G=G, curtains=paths, mtop=mtop, mcov=mcov,
                 lead_far=fs, lead_near=ns, lead=wm, floes=fl, floe_mask=fm, ridge_faces=ridge_faces, ridge_cov=rcov,
-                fsy=fsy)
+                fsy=fsy, cabin=cabin, perch=perch, cracks=cracks, pools=pools, logs=logs, pool_mask=pool_m,
+                log_mask=log_m, back_top=mountains.back_top)

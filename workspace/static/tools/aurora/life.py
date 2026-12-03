@@ -2,8 +2,8 @@
 
     python3 workspace/static/tools/aurora/life.py
 
-It needs the sprite table (sprites.py writes it to workspace/home/_dev/static/aurora-life/sprites-meta.json) and the
-study's data (make.py writes scene-<form>.npz there); run sprites.py and make.py first.
+It needs the sprite tables (sprites.py and sprites2.py write sprites-meta.json and sprites2-meta.json to
+workspace/home/_dev/static/aurora-life2/) and the study's data (make.py writes scene-<form>.npz there); run them first.
 
 What lives in the picture, for each form (desktop 2400 x 1500, phone 1080 x 1920):
 
@@ -22,6 +22,15 @@ What lives in the picture, for each form (desktop 2400 x 1500, phone 1080 x 1920
   places where no bear ever stands in front of it: rises, looks left and right (and blinks), sinks, and leaves a ring.
 - The stars twinkle (the brighter ones, never where the words are); the aurora's curtains shimmer (bands of
   brightness travelling along them, a sway of a few pixels); a little snow drifts when the wind gusts.
+- The second cast (sprites2.py): an arctic fox on its beat (desktop: on the near ice between the words and the bears,
+  in front of the small pile by the lead; phone: on the snow along the far ridge) trots, listens, pounces into the
+  snow, sits and looks at us; a snowy owl glides across the sky now and then and once a loop lands on its block in
+  the pile and turns its head to us (it shares a loop with the fox, `sync: "ridge"`, and lands while the fox sits); a
+  herd of six reindeer (two calves) crosses the far ice every 205 s, their heads and antlers showing above the far
+  rubble before they come out from behind it (an occluder), past the cabin and away; a whale's tail rises in the
+  lead, now and then (150 to 300 s), and slaps down with spray; the cabin's chimney smokes and its windows flicker;
+  a shooting star every 60 to 100 s; the bears leave prints that fade (`trails`); every 4 to 6 minutes a curl of the
+  aurora gathers into a dragon for 8 s (`morphs`).
 
 All the family's waits are fixed, so the mother's and the cubs' loops last exactly as long (`loop`, in seconds) and
 stay together; the page starts the family at a random point of that loop on each visit (the same for all three, by
@@ -39,7 +48,7 @@ import numpy as np  # noqa: E402
 
 STATIC = os.path.dirname(os.path.dirname(HERE))
 WORKSPACE = os.path.dirname(STATIC)
-DEV = os.path.join(WORKSPACE, 'home', '_dev', 'static', 'aurora-life')
+DEV = os.path.join(WORKSPACE, 'home', '_dev', 'static', 'aurora-life2')
 ART = os.path.join(STATIC, 'art')
 
 CAM = {'desktop': dict(yh=960.0, e=1.75, W=2400, H=1500), 'phone': dict(yh=1205.0, e=2.24, W=1080, H=1920)}
@@ -121,7 +130,7 @@ class Path:
 class Script:
     """Steps in the contract's form, and a timeline: (t0, t1, kind, u0, u1, facing) for each step."""
 
-    def __init__(self, name, meta, path, u0, facing):
+    def __init__(self, name, meta, path, u0, facing, native=PPM):
         self.name = name
         self.meta = meta
         self.path = path
@@ -132,7 +141,7 @@ class Script:
         self.tl = []
         self.off = None    # where it really is when that is off the path (after a tumble), until it next walks
         x, y = path.at(u0)
-        self.steps.append({'do': 'teleport', 'to': [round(x), round(y)], 'scale': scale_at(name, y)})
+        self.steps.append({'do': 'teleport', 'to': [round(x), round(y)], 'scale': scale_at(name, y, native)})
         self.steps.append({'do': 'face', 'dir': 'right' if facing > 0 else 'left'})
 
     def cyc(self, c):
@@ -555,6 +564,361 @@ def sketch_rest(name):
     return [(st['x'], st['y'], 1.70 * PPM * st['scale'])]
 
 
+
+# ================================================================ the second cast
+# native sizes of the second sheet (sprites2.VIEWS): px per metre at scale 1
+FOX_PPM, OWL_PPM, DEER_PPM, WHALE_PPM = 120.0, 100.0, 44.0, 62.0
+# drawing order (the contract's `depth`): the sky's things first, the far ice behind its rubble (an occluder), the
+# water's, the middle ground, the family in front
+DEPTH = dict(meteor=1, deer=6, occ_far=8, whale=9, seal=10, smoke=12, fox=26, owl=28, cubB=41, mother=42, cubA=43)
+
+# the fox's beat: desktop on the open near ice in front of the family's end of the lead, right of where the words'
+# column reaches on a laptop as narrow as 1280 px (picture x 1257) and clear of the driftwood and the pools (its
+# pounces land in open snow); on a phone along the snow on top of the far ridge (the phone has no room in front)
+FOX_PATH = {'desktop': [(1290, 1336), (1350, 1334), (1410, 1331), (1470, 1328)]}
+# the fox's and the owl's size against the bears': a fox stands a little over half a young cub's height, an owl
+# less (as drawn to the camera, they were too large for their distance); on a phone the far ridge's fox is drawn
+# larger than its distance, so it still reads at a phone's scale
+FOX_K = {'desktop': 0.6, 'phone': None}
+FOX_PHONE = 0.6
+OWL_K = {'desktop': 0.72, 'phone': 1.0}
+# the reindeer's way: on a laptop in from beyond the right edge along the far shore's snow among its low rocks (in
+# front of them: nothing there hides a deer), past the cabin and behind it (the occluder: the cabin), fading into the
+# distance; on a phone along the far ice above the near ridge, behind its tall blocks where they stand in the way and
+# behind the cabin at the end
+DEER_PATH = {
+    'desktop': [(2560, 1004), (2240, 1005), (1990, 1004), (1800, 1001), (1610, 996), (1500, 989), (1420, 985),
+                (1330, 983), (1268, 982)],
+    'phone': [(1345, 1238), (1100, 1239), (850, 1240), (600, 1240), (470, 1238), (380, 1236), (320, 1234),
+              (285, 1233)],
+}
+# the herd: when each sets off after the first (s: about four metres apart in a line, a little uneven) and its size
+# (two calves smaller)
+HERD = [(0.0, 1.00), (3.9, 1.04), (6.6, 0.72), (10.1, 0.98), (14.2, 1.02), (16.9, 0.76)]
+HERD_LOOP = 205.0          # a crossing every 205 s (the first after a random part of it)
+# the whale's places in the open water (clear of the family, of the seal's spots, and of the words)
+WHALE_SPOTS = {'desktop': [(2262, 1076), (2118, 1062)], 'phone': [(905, 1352)]}
+# the shooting stars' heads start here (picture px; face left: the streak runs down to the left). On a laptop none
+# starts higher than 300: its usual window is wider than the picture and crops the picture's top (about 180 px at
+# 1440 x 790, 290 at 1920 x 970), so a star up there would fall unseen
+METEORS = {
+    'desktop': [((1440, 380), 'right', 1.0), ((2280, 330), 'left', 0.9), ((1700, 300), 'right', 0.8),
+                ((2060, 470), 'left', 1.0), ((1980, 420), 'right', 0.75)],
+    'phone': [((240, 1066), 'right', 0.55), ((900, 1070), 'left', 0.5), ((560, 1078), 'right', 0.45)],
+}
+# the aurora's dragon: the rect it is drawn into (sprites2 draws the frame at this size and shape). On a laptop over
+# the main curtain's curl, so the dragon gathers out of it: its head at the foot of the curl (low enough to show in a
+# usual window, which crops the picture's top), its body along under the curtain's hem, its tail thinning into the
+# curtain; on a phone the far mountains, which the occluder mask covers, hide its feet
+MORPHS = {'desktop': dict(rect=[1500, 150, 800, 680]), 'phone': dict(rect=[290, 1060, 780, 140])}
+
+
+def catmull(pts, n=24):
+    """Catmull-Rom through the points (the page's `path`), n samples per span; returns the polyline and its length."""
+    P = np.asarray(pts, float)
+    P = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]])
+    out = []
+    for i in range(len(P) - 3):
+        p0, p1, p2, p3 = P[i], P[i + 1], P[i + 2], P[i + 3]
+        for u in np.linspace(0, 1, n, endpoint=False):
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u +
+                              (-p0 + 3 * p1 - 3 * p2 + p3) * u ** 3))
+    out.append(P[-2])
+    Q = np.asarray(out)
+    return Q, float(np.hypot(*np.diff(Q, axis=0).T).sum())
+
+
+def fox_path(name, cache):
+    """The fox's beat as (path, the scale along it). On a phone: along the top of the far ridge's snow, a little
+    under the line its blocks make against the far ice, at the ridge's own distance."""
+    if name in FOX_PATH:
+        return Path(FOX_PATH[name]), None
+    lab = cache['label']
+    # (right of the owl's block on the ridge: at a phone's larger fox, the two would crowd each other)
+    xs = np.arange(700, 1041, 20)
+    keep = slice(None, None, 3)      # (a corner every 60 px: the walk is split at corners)
+    tops = []
+    for x in xs:
+        col = np.nonzero(lab[1215:1330, x] == 4)[0]
+        tops.append(1215 + (col.min() if len(col) else 60))
+    tops = np.convolve(np.pad(np.asarray(tops, float), 2, mode='edge'), np.ones(5) / 5, mode='valid')
+    pts = [(float(x), float(y) + 9.0) for x, y in zip(xs[keep], tops[keep])]
+    return Path(pts), None
+
+
+def fox_native(name):
+    return FOX_PPM / (FOX_K[name] or 1.0)
+
+
+def fox_scale(name, y):
+    if name == 'desktop':
+        return scale_at(name, y, fox_native(name))
+    # on the far ridge (about 75 m away): larger than the ridge's own scale (3430 / 76 / FOX_PPM, 0.38), which would
+    # leave a fox a few css px tall on a phone
+    return FOX_PHONE
+
+
+def fox_script(name, meta):
+    """A loop of two rounds that differ: the fox trots along its beat, stops to listen (head cocked one way and the
+    other), pounces into the snow after a lemming (springs up in a high arc, dives nose first, buried to the
+    shoulders with its tail waving, pulls out and shakes off the snow), sits and looks at us, sniffs, turns round at
+    the ends. Its frames carry it forward in the pounce (`dx`); the script then moves it on exactly that far."""
+    cache = load_cache(name)
+    path, _ = fox_path(name, cache)
+    L = path.L
+    at = lambda f: f * L
+    s = Script(name, meta, path, at(0.0), +1, native=fox_native(name))
+    if name != 'desktop':
+        # on the far ridge every step is at the ridge's own scale
+        sc = fox_scale(name, 0)
+        s.steps[0]['scale'] = sc
+    dxp = meta['cycles']['foxPounce']['dx']
+
+    def walk(u1):
+        n0 = len(s.steps)
+        s.walk('foxTrot', u1, native=fox_native(name))
+        if name != 'desktop':
+            for st in s.steps[n0:]:
+                if st['do'] == 'walk':
+                    st['scale'] = fox_scale(name, 0)
+                    st['speed'] = round(meta['cycles']['foxTrot']['stride'] * 8 * fox_scale(name, 0) /
+                                        (8 / meta['cycles']['foxTrot']['fps']), 3)
+        retime(s, meta)
+
+    def pounce():
+        s.play('foxPounce')
+        sc = next(st['scale'] for st in reversed(s.steps) if 'scale' in st)
+        s.land(dxp, s.u + s.facing * dxp * sc)
+
+    def turn(f):
+        s.play('foxTurn')
+        s.face(f)
+        s.play('foxTurnEnd')
+
+    def sit(n):
+        s.play('foxSit')
+        for _ in range(n):
+            s.play('foxSitIdle')
+        s.play('foxSitUp')
+
+    # round one: out to the right, listening and pouncing on the way, a sit, then back
+    s.play('foxStand', 1)
+    walk(at(0.36))
+    s.play('foxListen')
+    pounce()
+    s.play('foxStand', 1)
+    walk(at(0.86))
+    s.play('foxSniff')
+    walk(at(1.0))
+    turn(-1)
+    walk(at(0.62))
+    s.play('foxListen')
+    s.play('foxStand', 1)
+    walk(at(0.40))
+    s.play('foxSniff')
+    walk(at(0.05))
+    turn(+1)
+    sit(3)
+    # round two: a longer listen, a pounce further on, a rest sitting at the far end, home
+    s.play('foxStand', 2)
+    walk(at(0.22))
+    s.play('foxSniff')
+    walk(at(0.55))
+    s.play('foxListen')
+    s.play('foxListen')
+    pounce()
+    s.play('foxStand', 1)
+    walk(at(1.0))
+    turn(-1)
+    sit(2)
+    walk(at(0.30))
+    s.play('foxListen')
+    pounce()
+    s.play('foxStand', 1)
+    walk(at(0.0))
+    turn(+1)
+    s.play('foxStand', 2)
+    return s
+
+
+def retime(s, meta):
+    """Keep the Script's clock as the engine will play its steps (walks on a fixed scale need it)."""
+    s.t = duration(s.steps, meta['cycles'])
+
+
+def owl_steps(name, meta, perch, land_at):
+    """The snowy owl: now and then it glides across the sky in front of the aurora and away into the night; once a
+    loop it comes down to its block of ice, lands, settles its wings, looks round at us (its head turning right
+    round, a blink, a tilt), and takes off again. `land_at`: when (s into the loop) it should be on the block."""
+    px, py = perch
+    if name == 'desktop':
+        sp, s_sky = 210.0, 1.0
+        pass_a = dict(start=(2680, 330), via=[(2380, 380), (2090, 350), (1840, 400), (1640, 470), (1520, 430)],
+                      away=[(1490, 360), (1500, 300)])
+        land = dict(start=(2680, 560), via=[(2400, 610), (2120, 690), (1880, 800), (1680, 930), (1545, 1045)])
+        leave = [(1600, 1000), (1820, 860), (2150, 700), (2700, 560)]
+        s_perch = round(3200.0 / perch_Z(name) / OWL_PPM * OWL_K[name], 3)
+    else:
+        sp, s_sky = 120.0, 0.55
+        pass_a = dict(start=(1340, 1090), via=[(1150, 1110), (930, 1100), (720, 1125), (540, 1140)],
+                      away=[(470, 1120), (430, 1100)])
+        land = dict(start=(1340, 1075), via=[(1180, 1110), (980, 1160), (820, 1215), (735, 1248)])
+        leave = [(760, 1235), (920, 1170), (1150, 1110), (1340, 1080)]
+        s_perch = round(3430.0 / perch_Z(name) / OWL_PPM, 3)
+    glide = lambda via, scale=None, alpha=None, speed=sp, cyc='owlGlide': dict(
+        {'do': 'path', 'cycle': cyc, 'via': [[round(a), round(b)] for a, b in via], 'speed': speed},
+        **({'scale': scale} if scale is not None else {}), **({'alpha': alpha} if alpha is not None else {}))
+    steps = [{'do': 'hide', 'seconds': [24.0, 24.0]},
+             {'do': 'teleport', 'to': list(pass_a['start']), 'scale': s_sky, 'alpha': 1},
+             {'do': 'face', 'dir': 'left'},
+             glide(pass_a['via'], scale=round(s_sky * 0.85, 3)),
+             glide(pass_a['away'], scale=round(s_sky * 0.35, 3), alpha=0, speed=sp * 0.5, cyc='owlFlap'),
+             {'do': 'hide', 'seconds': [30.0, 30.0]},
+             {'do': 'teleport', 'to': list(land['start']), 'scale': s_sky, 'alpha': 1},
+             {'do': 'face', 'dir': 'left'},
+             glide(land['via'], scale=round(s_perch * 1.02, 3)),
+             glide([(px, py)], scale=s_perch, speed=sp * 0.45),
+             {'do': 'play', 'cycle': 'owlLand', 'times': 1},
+             {'do': 'play', 'cycle': 'owlPerch', 'times': 2},
+             {'do': 'play', 'cycle': 'owlTurn', 'times': 1},
+             {'do': 'play', 'cycle': 'owlPerch', 'times': 2},
+             {'do': 'play', 'cycle': 'owlTurn', 'times': 1},
+             {'do': 'play', 'cycle': 'owlPerch', 'times': 1},
+             {'do': 'face', 'dir': 'right'},
+             {'do': 'play', 'cycle': 'owlTakeoff', 'times': 1},
+             glide(leave, scale=s_sky, speed=sp * 1.1, cyc='owlFlap'),
+             {'do': 'hide', 'seconds': [10.0, 10.0]}]
+    # time the first hide so it is on its block at land_at
+    t_land = duration(steps[:11], meta['cycles']) - 24.0
+    steps[0]['seconds'] = [round(max(2.0, land_at - t_land - 34.0), 2)] * 2
+    return steps
+
+
+def perch_Z(name):
+    return float(load_cache(name)['perch'][2])
+
+
+def herd(name, meta):
+    """The reindeer: a line of six (two calves) crossing the far ice every HERD_LOOP s, slowly, in step with their
+    own sizes (a frame each `stride` px at their scale: the hooves stay put), fading as they go into the distance."""
+    pts = DEER_PATH[name]
+    cy = meta['cycles']['deerWalk']
+    T = len(cy['frames']) / cy['fps']
+    out = []
+    for i, (delay, size) in enumerate(HERD):
+        P = list(pts)
+        steps = [{'do': 'hide', 'seconds': [round(60.0 + delay, 2)] * 2},
+                 {'do': 'teleport', 'to': [round(P[0][0]), round(P[0][1])],
+                  'scale': round(ppm_at(name, P[0][1]) / DEER_PPM * size, 3), 'alpha': 1},
+                 {'do': 'face', 'dir': 'left'}]
+        for k in range(1, len(P)):
+            (x0, y0), (x1, y1) = P[k - 1], P[k]
+            s0, s1 = ppm_at(name, y0) / DEER_PPM * size, ppm_at(name, y1) / DEER_PPM * size
+            speed = cy['stride'] * len(cy['frames']) * 0.5 * (s0 + s1) / T
+            st = {'do': 'walk', 'cycle': 'deerWalk', 'to': [round(x1), round(y1)], 'speed': round(speed, 3),
+                  'scale': round(s1, 3)}
+            if k == len(P) - 1:
+                st['alpha'] = 0        # into the distance
+            steps.append(st)
+        steps.append({'do': 'hide', 'seconds': [1.0, 1.0]})
+        pad_to(steps, meta['cycles'], HERD_LOOP)
+        out.append({'id': f'deer{i}', 'script': steps, 'scale': steps[1]['scale'], 'layer': 'back', 'depth': DEPTH['deer'],
+                    'shadow': False, 'reflect': False, 'loop': HERD_LOOP, 'sync': 'herd'})
+    return out
+
+
+def whale_steps(name):
+    steps = []
+    for (x, y) in WHALE_SPOTS[name]:
+        sc = round(ppm_at(name, y) / WHALE_PPM, 3)
+        steps += [{'do': 'hide', 'seconds': [150.0, 300.0]},
+                  {'do': 'teleport', 'to': [x, y], 'scale': sc},
+                  {'do': 'face', 'dir': 'right'},
+                  {'do': 'play', 'cycle': 'whaleTail', 'times': 1}]
+    return steps
+
+
+def meteor_steps(name):
+    steps = []
+    for (x, y), d, sc in METEORS[name]:
+        steps += [{'do': 'hide', 'seconds': [60.0, 100.0]},
+                  {'do': 'teleport', 'to': [x, y], 'scale': sc},
+                  {'do': 'face', 'dir': d},
+                  {'do': 'play', 'cycle': 'meteor', 'times': 1}]
+    return steps
+
+
+def smoke_actor(name, cache):
+    cx, cy = (float(v) for v in cache['chimney'])
+    sc = 0.85 if name == 'desktop' else 0.62
+    return {'id': 'smoke', 'script': [{'do': 'teleport', 'to': [round(cx, 1), round(cy, 1)], 'scale': sc},
+                                      {'do': 'play', 'cycle': 'smoke', 'times': 1}],
+            'scale': sc, 'layer': 'back', 'depth': DEPTH['smoke'], 'shadow': False, 'reflect': False}
+
+
+def cabin_lights(cache):
+    """The cabin's windows: a warm firelight that rises and falls softly every second or few, as a lit pane (a
+    `window` light: a small rect, not a round glow), over the panes the plate has at their dimmest; the third window
+    (a room further from the stove) dimmer."""
+    out = []
+    for i, (x, y, w, h) in enumerate(cache['windows']):
+        iw, ih = float(w) * 0.8, float(h) * 0.8
+        out.append({'x': round(float(x) - iw / 2, 1), 'y': round(float(y) - ih / 2, 1), 'w': round(iw, 1),
+                    'h': round(ih, 1), 'color': '#ffb25a', 'kind': 'window', 'period': [1.2, 3.6],
+                    'min': 0.1 if i != 2 else 0.04, 'max': 0.32 if i != 2 else 0.16})
+    return out
+
+
+def occluders(name):
+    """Where the plate stands in front of what moves behind it: on a laptop the cabin, which the reindeer pass behind
+    as they go; on a phone the far mountains (the aurora's dragon behind them), the near ridge's tall blocks and the
+    cabin, which the reindeer pass behind."""
+    if name == 'desktop':
+        rects = [[1340, 900, 150, 100]]
+    else:
+        rects = [[230, 1150, 850, 176]]
+    return [{'rect': r, 'depth': DEPTH['occ_far']} for r in rects]
+
+
+def trails(name):
+    """The bears' prints: one print every half a stride (the page puts them on alternate sides of the way she walks),
+    in picture px at their usual scale on this form, fading over half a minute (a cub's over 20 s)."""
+    k = 1.0 if name == 'desktop' else 1.2
+    return [{'actor': 'mother', 'stamp': 'printBear', 'every': round(104.9 / 2 * k), 'fade': 28},
+            {'actor': 'cubA', 'stamp': 'printCub', 'every': round(62.2 / 2 * k), 'fade': 20},
+            {'actor': 'cubB', 'stamp': 'printCub', 'every': round(62.2 / 2 * k), 'fade': 20}]
+
+
+def morphs(name):
+    m = MORPHS[name]
+    return [{'rect': m['rect'], 'sprite': f'dragon_{name}', 'every': [240, 360], 'hold': 8}]
+
+
+def new_stills(name, meta, cache, fox, perch):
+    """Pleasant poses for the still painting: the fox sitting, looking at us; the owl on its block, its face turned
+    to us; three reindeer on the far ice; the cabin's smoke."""
+    out = []
+    path, _ = fox_path(name, cache)
+    xf, yf = path.at(path.L * (0.42 if name == 'desktop' else 0.5))
+    out.append({'sprite': 'fxSit5', 'x': round(xf), 'y': round(yf), 'scale': fox_scale(name, yf), 'flip': False})
+    px, py = perch
+    sp = round((3200.0 if name == 'desktop' else 3430.0) / perch_Z(name) / OWL_PPM * OWL_K[name], 3)
+    out.append({'sprite': 'owTurn3', 'x': round(px), 'y': round(py), 'scale': sp, 'flip': False})
+    pts = DEER_PATH[name]
+    D = Path(pts)
+    # (on the phone on open far ice between the ridge's blocks, right of the cabin, so its lit windows show and no
+    # block stands in front of them; the still painting has no occluders)
+    fr = (0.56, 0.62, 0.68) if name == 'desktop' else (0.42, 0.47, 0.52)
+    for f, spr, size in zip(fr, ('rdLook1', 'rdGraze1', 'rdWalk2'), (1.0, 0.74, 1.02)):
+        x, y = D.at(D.L * f)
+        out.append({'sprite': spr, 'x': round(x), 'y': round(y), 'scale': round(ppm_at(name, y) / DEER_PPM * size, 3),
+                    'flip': True})
+    cx, cy = (float(v) for v in cache['chimney'])
+    out.append({'sprite': 'smoke05', 'x': round(cx, 1), 'y': round(cy, 1), 'scale': 0.85 if name == 'desktop' else 0.62,
+                'flip': False})
+    return out
+
+
 # ---------------------------------------------------------------- the whole file
 def form(name, meta, cache):
     mom = mother_script(name, meta)
@@ -567,22 +931,44 @@ def form(name, meta, cache):
     P = round(duration(mom.steps, meta['cycles']), 3)
     for steps in (cubA.steps, cubB.steps):
         pad_to(steps, meta['cycles'], P)
+    # the fox and the owl share a loop (`sync: "ridge"`): the owl comes down to its block while the fox sits
+    fox = fox_script(name, meta)
+    perch = tuple(float(v) for v in cache['perch'][:2])
+    FL = round(duration(fox.steps, meta['cycles']), 3)
+    sit_t = [t0 for (t0, t1, kind, u0, u1, f) in fox.tl if kind == 'play:foxSitIdle']
+    land_at = sit_t[len(sit_t) // 2] if sit_t else FL * 0.5
+    owl = owl_steps(name, meta, perch, land_at)
+    pad_to(owl, meta['cycles'], FL)
     actors = [
+        {'id': 'meteor', 'script': meteor_steps(name), 'scale': METEORS[name][0][2], 'layer': 'back',
+         'depth': DEPTH['meteor'], 'shadow': False, 'reflect': False},
+        smoke_actor(name, cache),
+        *herd(name, meta),
+        {'id': 'whale', 'script': whale_steps(name), 'scale': 1.0, 'layer': 'back', 'depth': DEPTH['whale'],
+         'shadow': False, 'reflect': True},
         {'id': 'seal', 'script': seal_steps, 'scale': scale_at(name, spots[0][1], SEAL_PPM), 'layer': 'back',
-         'shadow': False, 'reflect': True, 'loop': seal_loop},
-        {'id': 'cubB', 'script': cubB.steps, 'scale': cubB.steps[0]['scale'], 'layer': 'front', 'shadow': False,
-         'reflect': False, 'loop': P, 'sync': 'family'},
-        {'id': 'mother', 'script': mom.steps, 'scale': mom.steps[0]['scale'], 'layer': 'front', 'shadow': False,
-         'reflect': False, 'loop': P, 'sync': 'family'},
-        {'id': 'cubA', 'script': cubA.steps, 'scale': cubA.steps[0]['scale'], 'layer': 'front', 'shadow': False,
-         'reflect': False, 'loop': P, 'sync': 'family'},
+         'depth': DEPTH['seal'], 'shadow': False, 'reflect': True, 'loop': seal_loop},
+        {'id': 'fox', 'script': fox.steps, 'scale': fox.steps[0]['scale'], 'layer': 'front', 'depth': DEPTH['fox'],
+         'shadow': False, 'reflect': False, 'loop': FL, 'sync': 'ridge'},
+        {'id': 'owl', 'script': owl, 'scale': 1.0, 'layer': 'front', 'depth': DEPTH['owl'], 'shadow': False,
+         'reflect': False, 'loop': FL, 'sync': 'ridge'},
+        {'id': 'cubB', 'script': cubB.steps, 'scale': cubB.steps[0]['scale'], 'layer': 'front', 'depth': DEPTH['cubB'],
+         'shadow': False, 'reflect': False, 'loop': P, 'sync': 'family'},
+        {'id': 'mother', 'script': mom.steps, 'scale': mom.steps[0]['scale'], 'layer': 'front',
+         'depth': DEPTH['mother'], 'shadow': False, 'reflect': False, 'loop': P, 'sync': 'family'},
+        {'id': 'cubA', 'script': cubA.steps, 'scale': cubA.steps[0]['scale'], 'layer': 'front', 'depth': DEPTH['cubA'],
+         'shadow': False, 'reflect': False, 'loop': P, 'sync': 'family'},
     ]
     c = CAM[name]
+    sims['fox'] = fox
     return {
         'size': [c['W'], c['H']],
         'plate': f'aurora-{name}.webp', 'sketch': f'aurora-{name}-sketch.webp', 'stages': f'aurora-{name}-stages.webp',
-        'actors': actors, 'lights': lights(name, cache), 'shimmer': shimmer(name, cache), 'stillActors': stills(name),
-        'snow': True, 'loop': P,
+        'mask': f'aurora-{name}-occ.webp', 'occluders': occluders(name),
+        'actors': actors, 'lights': lights(name, cache) + cabin_lights(cache), 'shimmer': shimmer(name, cache),
+        'trails': trails(name), 'morphs': morphs(name),
+        'stillActors': stills(name) + new_stills(name, meta, cache, fox, perch),
+        'snow': True,
     }, sims
 
 
@@ -624,10 +1010,14 @@ def duration(steps, cycles, start=None):
             tx, ty = st['to']
             t += float(np.hypot(tx - x, ty - y)) / st['speed']
             x, y = tx, ty
+        elif d == 'path':
+            _, ln = catmull([(x, y)] + [tuple(v) for v in st['via']])
+            t += ln / st['speed']
+            x, y = st['via'][-1]
         elif d == 'play':
             cy = cycles[st['cycle']]
             t += len(cy['frames']) / cy['fps'] * st.get('times', 1)
-        elif d in ('wait', 'hide'):
+        elif d in ('wait', 'hide', 'fade'):
             t += 0.5 * (st['seconds'][0] + st['seconds'][1])
     return t
 
@@ -650,41 +1040,68 @@ def load_cache(name):
 
 
 def check_ground(name, sims, cache):
-    """Every point a bear stands on is ice (not water, not a ridge) and outside the words."""
+    """Every point a bear or the fox stands on is ice (not water, not a ridge; the phone's fox walks the far
+    ridge's snow) and outside the words."""
     lab = cache['label']
     bad = []
     for key, s in sims.items():
         for st in s.steps:
             if st['do'] in ('walk', 'teleport'):
                 x, y = st['to']
-                if lab[int(y), int(x)] not in (3, 7) or in_text(name, x, y):
+                ok = lab[int(y), int(x)] in (3, 7) or (key == 'fox' and name == 'phone' and lab[int(y), int(x)] == 4)
+                if not ok or in_text(name, x, y):
                     bad.append((key, x, y, int(lab[int(y), int(x)])))
+    return bad
+
+
+def check_words(name, actors):
+    """No place any actor goes is in the words' part of the picture."""
+    bad = []
+    for a in actors:
+        for st in a['script']:
+            pts = [st['to']] if 'to' in st else st.get('via', [])
+            for x, y in pts:
+                if in_text(name, x, y):
+                    bad.append((a['id'], x, y))
     return bad
 
 
 def main():
     meta_path = os.path.join(DEV, 'sprites-meta.json')
-    if not os.path.exists(meta_path):
-        raise SystemExit(f'{meta_path} is missing: run sprites.py first')
-    meta = json.load(open(meta_path))
+    meta2_path = os.path.join(DEV, 'sprites2-meta.json')
+    for p_ in (meta_path, meta2_path):
+        if not os.path.exists(p_):
+            raise SystemExit(f'{p_} is missing: run sprites.py and sprites2.py first')
+    meta1 = json.load(open(meta_path))
+    meta2 = json.load(open(meta2_path))
+    clash = set(meta1['frames']) & set(meta2['frames'])
+    if clash:
+        raise SystemExit(f'frame names in both sheets: {sorted(clash)[:5]}')
+    meta = dict(frames={**meta1['frames'], **meta2['frames']}, cycles={**meta1['cycles'], **meta2['cycles']})
     out = {'key': 'aurora', 'snow': True, 'sweeps': SWEEPS, 'forms': {},
-           'sprites': {'src': meta['src'], 'frames': meta['frames']}, 'cycles': meta['cycles'], 'ppm': meta['ppm']}
+           'sprites': [{'src': meta1['src'], 'frames': meta1['frames']}, {'src': meta2['src'], 'frames': meta2['frames']}],
+           'cycles': meta['cycles']}
     for name in ('desktop', 'phone'):
         cache = load_cache(name)
         f, sims = form(name, meta, cache)
-        bad = check_ground(name, sims, cache)
+        bad = check_ground(name, sims, cache) + check_words(name, f['actors'])
         if bad:
             raise SystemExit(f'{name}: off the ice or in the words: {bad}')
         out['forms'][name] = f
         sc = [st.get('scale') for st in sims['mother'].steps if 'scale' in st]
         frac, worst = overlap_report(name, sims)
         seal = next(a for a in f['actors'] if a['id'] == 'seal')
-        print(f'[{name}] loop {f["loop"]}s; mother {len(sims["mother"].steps)} steps, scale {min(sc):.2f}-{max(sc):.2f} '
+        fox = next(a for a in f['actors'] if a['id'] == 'fox')
+        P_ = next(x for x in f['actors'] if x['id'] == 'mother')['loop']
+        print(f'[{name}] loop {P_}s; mother {len(sims["mother"].steps)} steps, scale {min(sc):.2f}-{max(sc):.2f} '
               f'({1.7 * PPM * min(sc):.0f}-{1.7 * PPM * max(sc):.0f} px long); cubs {len(sims["cubA"].steps)} and '
               f'{len(sims["cubB"].steps)} steps ({sum(st.get("cycle") == "cubTumble" for st in sims["cubA"].steps + sims["cubB"].steps)} '
               f'tumbles); a cub over her {100 * frac:.1f}% of the time (worst {100 * worst:.0f}% of the cub); seal at '
               f'{[st["to"] for st in seal["script"] if st["do"] == "teleport"]}, loop about {seal["loop"]}s; '
               f'{len(f["lights"])} lights; shimmer {f["shimmer"][0]["rect"]}')
+        print(f'[{name}] fox loop {fox["loop"]}s ({len(fox["script"])} steps, scale {fox["scale"]}, '
+              f'{sum(st.get("cycle") == "foxPounce" for st in fox["script"])} pounces); herd every {HERD_LOOP}s; '
+              f'{len(f["actors"])} actors; {len(f["stillActors"])} stills')
     path = os.path.join(ART, 'aurora.json')
     with open(path, 'w') as fh:
         json.dump(out, fh, separators=(',', ':'))

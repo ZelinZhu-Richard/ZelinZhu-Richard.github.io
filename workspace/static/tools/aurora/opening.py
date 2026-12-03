@@ -60,11 +60,18 @@ def stage_map(S_):
     st[S_['floe_mask'] > 0.5] = 3.0
     st[lab == S.WATER] = 3.0
     st[lab == S.RIDGE] = 4.0
+    # the cabin with the middle distance (its windows lit last, with the lights)
+    st[lab == S.CABIN] = 3.0
     # soften the boundaries a little (not across the horizon: the sky is never painted into the ice)
     st = ndi.gaussian_filter(st, 2.0)
     st[sky & (aur > CORE)] = 5.0
-    # the brighter stars, last, with the lights
+    # the brighter stars and the cabin's windows, last, with the lights
     for t in S_['touches']:
+        if t['kind'] == 'window':
+            x, y = int(t['x']), int(t['y'])
+            st[max(0, y - 6):y + 7, max(0, x - 6):x + 7] = np.where(lab[max(0, y - 6):y + 7, max(0, x - 6):x + 7] == S.CABIN,
+                                                                     5.0, st[max(0, y - 6):y + 7, max(0, x - 6):x + 7])
+            continue
         if t['kind'] != 'star' or t['wd'] < 1.6:
             continue
         x, y = int(t['x']), int(t['y'])
@@ -376,6 +383,51 @@ def sketch(S_, rest=()):
         ln = rng.uniform(40, 120) * (0.4 + 0.6 * (y - yh) / (H - yh))
         ch.line([(x, y), (x + ln * 0.5, y - rng.uniform(1, 4)), (x + ln, y + rng.uniform(-1, 2))], width=0.8,
                 press=0.34, wobble=0.5, taper=(0.3, 0.3), unit=k)
+
+    # the back range's crest, lightly, where it shows above the front range
+    bt = np.asarray(S_['back_top'], F32)
+    show = (bt < top - 3) & ((yh - bt) > 14)
+    lab_runs, nrun = ndi.label(show)
+    for r in range(1, nrun + 1):
+        idx = np.nonzero(lab_runs == r)[0]
+        if len(idx) < 40:
+            continue
+        P = _simplify(np.stack([xs[idx], bt[idx]], 1), 12)
+        for piece in _pieces(P, rng, 10, 30):
+            ch.line(piece, width=0.9, press=0.40, wobble=1.0, taper=(0.15, 0.2), unit=k)
+    # gullies: quick strokes down the big faces, along the fall line
+    for x in np.arange(W * 0.47, W - 10, 23.0 if W > H else 15.0):
+        xi = int(x + rng.uniform(-6, 6))
+        if hmax[xi] < 38 or calm[int(yh * k) - 4, int(xi * k)] > 0.3:
+            continue
+        y0 = top[xi] + rng.uniform(5, 10)
+        ln = hmax[xi] * rng.uniform(0.35, 0.6)
+        ch.line([(xi, y0), (xi + rng.uniform(-3, 3), y0 + ln * 0.5), (xi + rng.uniform(-5, 5), y0 + ln)], width=0.8,
+                press=0.38, wobble=0.5, taper=(0.1, 0.5), unit=k)
+
+    # the cabin: its walls, roof and chimney, firm; the windows as small boxes
+    cab = S_.get('cabin')
+    if cab is not None:
+        for poly, kind in cab['faces']:
+            q = np.asarray(poly, F32)
+            q = np.vstack([q, q[:1]])
+            ch.line(q, width=1.0, press=0.78 if kind in ('wall', 'roof', 'end') else 0.6, wobble=0.35,
+                    taper=(0.04, 0.06), overshoot=1.5, unit=k)
+        for wd in cab['windows']:
+            x0, y0 = wd['x'] - wd['w'] / 2, wd['y'] - wd['h'] / 2
+            ch.line([(x0, y0), (x0 + wd['w'], y0), (x0 + wd['w'], y0 + wd['h']), (x0, y0 + wd['h']), (x0, y0)],
+                    width=0.8, press=0.55, wobble=0.2, taper=(0.05, 0.05), unit=k)
+    # cracks in the ice (light), the melt pools (loops), driftwood (two quick lines)
+    for P, wd in S_.get('cracks', []):
+        for piece in _pieces(_simplify(P, 3), rng, 6, 14):
+            ch.line(piece, width=0.8, press=0.36, wobble=0.4, taper=(0.2, 0.3), unit=k)
+    for poly in S_.get('pools', []):
+        q = np.vstack([poly, poly[:3]])
+        ch.line(q, width=0.9, press=0.55, wobble=0.5, taper=(0.08, 0.15), unit=k)
+    for (a, b, r) in S_.get('logs', []):
+        for off in (-r * 0.8, r * 0.8):
+            ch.line([(a[0], a[1] + off), (b[0], b[1] + off)], width=0.8, press=0.55, wobble=0.3, taper=(0.1, 0.1),
+                    overshoot=2.0, unit=k)
 
     # where the bears will stand: a light oval on the ice and a gesture of a back, very light
     for (x, y, ln) in rest:

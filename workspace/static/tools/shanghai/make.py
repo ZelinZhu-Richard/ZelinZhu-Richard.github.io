@@ -182,6 +182,11 @@ def stage_map(sc, plate8, dabs, skip, L):
                 lights[yi, xi] = True
         n += 1
     lights = ndi.binary_dilation(lights, np.ones((2, 2), bool))
+    # the moon is a light: it comes up last, with the stars
+    mo = sc['anchors'].get('moon')
+    if mo:
+        yy, xx = np.mgrid[0:H // 4, 0:W // 4]
+        lights |= np.hypot(xx * 4 + 2 - mo['x'], yy * 4 + 2 - mo['y']) < mo['r'] + 3
     q = np.where(lights, 200.0, q)
     return np.clip(q + 0.5, 0, 255).astype(np.uint8), n
 

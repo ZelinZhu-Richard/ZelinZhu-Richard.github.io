@@ -39,7 +39,7 @@ from paint import Painter  # noqa: E402
 F32 = np.float32
 STATIC = os.path.dirname(os.path.dirname(HERE))
 WORKSPACE = os.path.dirname(STATIC)
-DEV = os.path.join(WORKSPACE, 'home', '_dev', 'static', 'aurora-life')
+DEV = os.path.join(WORKSPACE, 'home', '_dev', 'static', 'aurora-life2')
 BUDGET = 180_000
 
 # the bears' camera: native size 170 px per metre (the mother 289 px long, a cub 96 px), seen from eye height
@@ -831,11 +831,18 @@ def pack(frames, width=2048, pad=2):
 
 
 def encode_rgba(sheet, budget):
-    """Lossy WebP with alpha: the highest quality up to 90 that fits. Colour under fully clear pixels is left to the
-    encoder; partly clear pixels keep the figure's own colour (no fringe)."""
+    """Lossy WebP with alpha: the highest quality up to 90 that fits. Partly clear pixels keep the figure's own colour
+    (no fringe); under fully clear pixels the colour of the nearest painted pixel is spread, so the encoder's halved
+    colour resolution never mixes a small bright speck (a drop of spray, a star's streak) with black into a false hue."""
     a = np.clip(sheet[..., 3], 0, 1)
-    rgb = np.where((a > 0.0)[..., None], sheet[..., :3], 0.0)
-    im = Image.fromarray((np.concatenate([rgb, a[..., None]], -1) * 255 + 0.5).astype(np.uint8), 'RGBA')
+    clear = a <= 0.0
+    if clear.any() and (~clear).any():
+        _, (iy, ix) = ndi.distance_transform_edt(clear, return_indices=True)
+        rgb = sheet[..., :3][iy, ix]
+    else:
+        rgb = sheet[..., :3]
+    # (clipped: a colour a shade over 1, as spray lit a little brighter is, must not wrap round to a false hue)
+    im = Image.fromarray((np.clip(np.concatenate([rgb, a[..., None]], -1), 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
     for q in range(90, 30, -4):
         buf = io.BytesIO()
         im.save(buf, 'WEBP', quality=q, alpha_quality=70, method=6)

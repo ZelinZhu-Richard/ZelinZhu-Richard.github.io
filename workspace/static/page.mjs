@@ -31,12 +31,12 @@ export const STATIC_SCENES = Object.freeze([
   Object.freeze({
     key: 'shanghai',
     caption: 'Shanghai, the Bund',
-    alt: 'A painting of Shanghai at night across the Huangpu river: the Oriental Pearl Tower and the Lujiazui towers on the far bank, the old stone buildings of the Bund with a clock tower and a domed bank on the near bank, and their lights on the water, where small boats pass. People stroll along the promenade and a cat sits on its wall.',
+    alt: 'A painting of Shanghai at night across the Huangpu river: the Oriental Pearl Tower and the Lujiazui towers on the far bank, one with a rising price chart on its face, the old stone buildings of the Bund with a clock tower and a domed bank on the near bank, and their lights on the water, where small boats pass and river porpoises surface. Now and then a green and gold Chinese dragon glides between the towers and circles the Pearl Tower, and soft fireworks bloom over them. People stroll along the promenade past a bronze bull and a skewer stall, sky lanterns rise, and a cat sits on its wall.',
   }),
   Object.freeze({
     key: 'aurora',
     caption: 'Northern lights',
-    alt: 'A painting of the northern lights over arctic sea ice, where a polar bear and her two cubs walk along a strip of open water and a seal now and then looks out of it.',
+    alt: 'A painting of the northern lights over arctic sea ice, where a polar bear and her two cubs walk along a strip of open water, leaving footprints, and a seal now and then looks out of it. An arctic fox hunts along a far ridge, a snowy owl glides past, reindeer cross the distant ice, a whale lifts its tail, and a log cabin glows on the far shore; once in a while the aurora curls into the shape of a dragon.',
   }),
 ]);
 export const SCENE_KEYS = Object.freeze(STATIC_SCENES.map(s => s.key));
