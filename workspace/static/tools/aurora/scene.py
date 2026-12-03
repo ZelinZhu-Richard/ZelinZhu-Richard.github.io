@@ -200,8 +200,9 @@ def sky_base(lay, ys, xs):
     return c
 
 
-def aurora(lay, H, W):
-    """Emission of the curtains: returns (green, violet, hem) intensity maps, unbounded."""
+def aurora(lay, H, W, paths=None):
+    """Emission of the curtains: returns (green, violet, hem) intensity maps, unbounded. If `paths` is a list, each
+    curtain's folded hem (points, ray lengths, brightness) is appended to it (for the sketch and the shimmer)."""
     G = np.zeros((H, W), F32)
     V = np.zeros((H, W), F32)
     hem = np.zeros((H, W), F32)
@@ -239,6 +240,8 @@ def aurora(lay, H, W):
         ds = np.gradient(s).astype(F32)
         wdep = I * ds * 1.25
         P[:, 1] += 4 * (noise1(s / 70.0, seed + 5) - 0.5)
+        if paths is not None:
+            paths.append(dict(P=P.copy(), h=h.copy(), I=I.copy(), tilt=cur['tilt']))
         for k in range(n):
             x0, yl, hk, wk = P[k, 0], P[k, 1], h[k], wdep[k]
             if wk <= 1e-4 or hk < 3:
@@ -584,11 +587,15 @@ def draw_ridges(lay, ss=2):
     col = a.reshape(H, ss, W, ss, 3).mean((1, 3))
     cov = m.reshape(H, ss, W, ss).mean((1, 3))
     col = col / np.maximum(cov[..., None], 1e-4)
-    return col, cov, None
+    # the faces, far to near, in picture pixels (the sketch draws their outlines)
+    outlines = [(poly, kind, float(ndl), float(z)) for dist, poly, c_, ndl, z, kind in faces]
+    return col, cov, outlines
 
 
 # ---------------------------------------------------------------- build
-def build(name):
+def build(name, actors=True):
+    """The study and the painter's maps. actors=False leaves out the polar bear, its shadow and its trail of prints
+    (the plate the page animates its own bears on); every other pixel and random choice is the same."""
     lay = LAYOUTS[name]
     W, H = lay['W'], lay['H']
     cam = lay['cam']
@@ -603,7 +610,8 @@ def build(name):
     calm = ndi.gaussian_filter(calm, 40)
 
     # sky with aurora; it fades out where the words will be
-    G, V, hem = aurora(lay, H, W)
+    paths = []
+    G, V, hem = aurora(lay, H, W, paths)
     hush = np.zeros((H, W), F32)
     hush[ty0:max(ty0, ty1 - 50), tx0:tx1] = 1
     hush = ndi.gaussian_filter(hush, 55)
@@ -708,7 +716,7 @@ def build(name):
     label[fm > 0.5] = FAR
 
     # pressure ridges
-    rcol, rcov, _ = draw_ridges(lay)
+    rcol, rcov, ridge_faces = draw_ridges(lay)
     # snow banked at the foot of each ridge: a soft skirt just below the blocks
     skirt = ndi.gaussian_filter(np.clip(ndi.shift(rcov, (3, 0), order=0) - rcov, 0, 1), 2.0)
     img = img * (1 - 0.15 * skirt[..., None])
@@ -719,32 +727,34 @@ def build(name):
     far_ice = (label == ICE) & (ys < fsy[None, :]) & (ys > yh)
     label[far_ice] = FAR
 
-    # the bear
+    # the bear (left out of the plate the page animates on: actors=False)
     bp = lay['bear']
+    fur = np.zeros((H, W), F32)
+    bear_cov = np.zeros((H, W), F32)
+    bear_dark = np.zeros((H, W), F32)
+    bear_ground = np.ones((H, W), F32)
     # cream-white fur in a cold night: the aurora's green as the key, a cool grey-blue sky and fill (not violet),
     # snow's bounce from below; a firm shadow on the ice under it, so it stands on the ice
     light = dict(L=lay['L'], key=(0.66, 0.92, 0.70), sky=(0.19, 0.22, 0.31), fill=(0.27, 0.30, 0.38),
                  bounce=(0.21, 0.25, 0.32), albedo=(0.98, 0.94, 0.82), rim=(0.40, 0.85, 0.62), cast=0.50,
                  ground_k=1.3)
-    br = bearmod.render(cam, bp, light, W, H, lay['bear_box'], ss=2)
-    x0b, y0b, x1b, y1b = br['box']
-    sl = (slice(y0b, y1b), slice(x0b, x1b))
-    gr = br['ground']
-    blk = img[sl]
-    lab = label[sl]
-    groundish = np.isin(lab, [ICE, FAR, RIDGE])
-    blk = np.where(groundish[..., None], blk * gr[..., None], blk)
-    blk = mix(blk, br['col'], br['cov'])
-    img[sl] = blk
-    lab[br['cov'] > 0.5] = BEAR
-    label[sl] = lab
-
-    fur = np.zeros((H, W), F32)
-    fur[sl] = br['fur']
-    bear_cov = np.zeros((H, W), F32)
-    bear_cov[sl] = br['cov']
-    bear_dark = np.zeros((H, W), F32)
-    bear_dark[sl] = br['dark']
+    if actors:
+        br = bearmod.render(cam, bp, light, W, H, lay['bear_box'], ss=2)
+        x0b, y0b, x1b, y1b = br['box']
+        sl = (slice(y0b, y1b), slice(x0b, x1b))
+        gr = br['ground']
+        blk = img[sl]
+        lab = label[sl]
+        groundish = np.isin(lab, [ICE, FAR, RIDGE])
+        blk = np.where(groundish[..., None], blk * gr[..., None], blk)
+        blk = mix(blk, br['col'], br['cov'])
+        img[sl] = blk
+        lab[br['cov'] > 0.5] = BEAR
+        label[sl] = lab
+        fur[sl] = br['fur']
+        bear_cov[sl] = br['cov']
+        bear_dark[sl] = br['dark']
+        bear_ground[sl] = gr
 
     # the trail of prints behind the bear
     trail_mask = np.zeros((H, W), F32)
@@ -752,7 +762,7 @@ def build(name):
     back = np.array([np.cos(psi), np.sin(psi)])  # world (X, Z) direction behind the bear
     side = np.array([-back[1], back[0]])
     f, x0c, e = cam['f'], cam['x0'], cam['e']
-    for i in range(lay['trail']['n']):
+    for i in range(lay['trail']['n'] if actors else 0):
         dist = 1.25 + i * lay['trail']['stride']
         off = 0.17 * (1 if i % 2 else -1)
         Xp = bp['X'] + back[0] * dist + side[0] * off
@@ -837,4 +847,8 @@ def build(name):
                             a=0.95, kind='star'))
     return dict(img=img.astype(F32), label=label, detail=detail, calm=calm, ang=ang.astype(F32),
                 wgt=wgt.astype(F32), touches=touches, bear_cov=bear_cov, bear_dark=bear_dark, hem=hem, aur=aur_w, lay=lay,
-                fur=fur)
+                fur=fur,
+                # for the opening (sketch and stage map) and the life on the page
+                bear_ground=bear_ground, trail=trail_mask, G=G, curtains=paths, mtop=mtop, mcov=mcov,
+                lead_far=fs, lead_near=ns, lead=wm, floes=fl, floe_mask=fm, ridge_faces=ridge_faces, ridge_cov=rcov,
+                fsy=fsy)

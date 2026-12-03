@@ -3,9 +3,13 @@
 // load shows the one the last load did not (pickScene() below, run by a few lines inline in the head, before the first
 // paint). The HTML ships with Shanghai, so the page is whole without JavaScript.
 //
-// Light on purpose: one HTML file, one stylesheet (/static/static.css) and the inline switch. No module, no canvas,
-// no web font, nothing from another host, no sky, no motion, no sharks (tools/build.mjs writes this page after the
-// sharks' pass; tools/verify.mjs and tests/static.test.mjs hold it to all of this).
+// The painting draws itself and then lives (life.js, README.md "The drawing and the life"): the head decides, before
+// the first paint, whether the drawing plays (lifeMode() below); life.js, one deferred module, does the rest on a canvas
+// over the picture, and two small buttons beside the caption replay it or hold it still.
+//
+// Light on purpose: one HTML file, one stylesheet (/static/static.css), the inline switch and life.js. No web font,
+// nothing from another host, no sky, no sharks (tools/build.mjs writes this page after the sharks' pass;
+// tools/verify.mjs and tests/static.test.mjs hold it to all of this).
 import { LINKS } from '../../site/content.mjs';
 import { escape } from '../../site/instrument.mjs';
 import { PARTS } from '../stones/parts.mjs';
@@ -19,19 +23,20 @@ export const STYLESHEET = '/static/static.css';
 // than 4:5, such as a tablet held upright: the wide file there would be cropped to its right 40%, the towers behind
 // the words). The choice is by shape; the type keeps static.css's 700px step. WIDE is exactly the other windows (a
 // media query list cannot be negated as a whole). The first scene is the default, the one the HTML ships with. alt
-// says what the painting shows; caption names it in plain words, small, in a corner.
+// says what the painting shows, its animals and boats included (life.js draws them; its canvas is hidden from
+// assistive technology); caption names it in plain words, small, in a corner.
 export const PHONE = '(max-width: 699px), (max-aspect-ratio: 4/5)';
 export const WIDE = '(min-width: 700px) and (min-aspect-ratio: 4001/5000)';
 export const STATIC_SCENES = Object.freeze([
   Object.freeze({
     key: 'shanghai',
     caption: 'Shanghai, the Bund',
-    alt: 'A painting of Shanghai at night across the Huangpu river: the Oriental Pearl Tower and the Lujiazui towers on the far bank, the old stone buildings of the Bund with a clock tower and a domed bank on the near bank, and their lights on the water.',
+    alt: 'A painting of Shanghai at night across the Huangpu river: the Oriental Pearl Tower and the Lujiazui towers on the far bank, the old stone buildings of the Bund with a clock tower and a domed bank on the near bank, and their lights on the water, where small boats pass. People stroll along the promenade and a cat sits on its wall.',
   }),
   Object.freeze({
     key: 'aurora',
     caption: 'Northern lights',
-    alt: 'A painting of the northern lights over arctic sea ice, with a polar bear walking on the ice along a strip of open water.',
+    alt: 'A painting of the northern lights over arctic sea ice, where a polar bear and her two cubs walk along a strip of open water and a seal now and then looks out of it.',
   }),
 ]);
 export const SCENE_KEYS = Object.freeze(STATIC_SCENES.map(s => s.key));
@@ -42,6 +47,11 @@ export const artFiles = key => ({
 });
 // Where the last painting shown is kept (this browser only).
 export const STORAGE_KEY = 'static-scene';
+// The life (life.js): its script, where a visitor's "Still picture" or "Play animation" is kept, and how long the head
+// waits, with the painting held back, for life.js to start the drawing before it shows the still painting instead.
+export const LIFE_SCRIPT = '/static/life.js';
+export const LIFE_STORE = 'static-life';
+export const LIFE_WAIT = 6000;
 
 /**
  * The painting for this load: the other one than last time; on a first visit (nothing kept, or a key this page does
@@ -56,14 +66,29 @@ export function pickScene(last, random) {
   return keys[Math.min(keys.length - 1, Math.floor(r * keys.length))];
 }
 
+/**
+ * What this load does (the head's inline script runs this source as it is, like pickScene): 'opening' (the drawing,
+ * then the life), 'live' (the life without the drawing) or 'still' (the finished painting with its animals at rest).
+ * stored: the visitor's choice ('still' or 'play', or nothing); reduced: prefers-reduced-motion. A visitor who asks
+ * for less motion gets the still painting, and if they choose "Play animation", the life without the drawing.
+ */
+export function lifeMode(stored, reduced) {
+  if (stored === 'still') return 'still';
+  if (stored === 'play') return reduced ? 'live' : 'opening';
+  return reduced ? 'still' : 'opening';
+}
+
 // The switch, inline in the head so it runs before the first paint: read the last key (this tab's own, kept in
 // history.state, so a reload switches even where storage is blocked; else this browser's, in localStorage; every
 // access is guarded), pick the other, keep it in both, set html[data-scene] (static.css shows that painting and its
 // caption only) and preload the chosen file for the window's shape, so the painting does not wait for layout. The
 // default painting is live markup; any other waits in a <template> (inert: nothing in it is fetched) and is added
 // when the document is parsed. So without JavaScript only the default is downloaded, and with it only the chosen one
-// (the default, display:none and lazy, is never fetched).
-export const switchScript = () => `<script>(function(d,h){var k=${JSON.stringify(STORAGE_KEY)},l=null,s;try{l=history.state&&history.state.scene}catch(e){}if(!l)try{l=localStorage.getItem(k)}catch(e){}s=(${String(pickScene).replace(/\n\s*/g, '')})(l);try{localStorage.setItem(k,s)}catch(e){}try{history.replaceState({scene:s},'')}catch(e){}h.setAttribute('data-scene',s);[['desktop',${JSON.stringify(WIDE)}],['phone',${JSON.stringify(PHONE)}]].forEach(function(f){var p=d.createElement('link'),u='/static/art/'+s+'-'+f[0]+'.webp';p.rel='preload';p.as='image';p.href=u;p.media=f[1];d.head.appendChild(p)});if(s!==${JSON.stringify(DEFAULT_SCENE)})d.addEventListener('DOMContentLoaded',function(){var t=d.getElementById('scene-'+s);if(t)d.body.appendChild(t.content.cloneNode(true))})})(document,document.documentElement)</script>`;
+// (the default, display:none and lazy, is never fetched). Then the life: lifeMode() sets html[data-life]. For the
+// drawing ('opening') static.css holds the painting back behind its ground until life.js takes over; if that has not
+// happened within LIFE_WAIT, the head gives up ('late') and the painting shows as it is. A browser without modules
+// never runs life.js, so it is never asked to wait.
+export const switchScript = () => `<script>(function(d,h){var k=${JSON.stringify(STORAGE_KEY)},l=null,s,m=null,r=!1,v;try{l=history.state&&history.state.scene}catch(e){}if(!l)try{l=localStorage.getItem(k)}catch(e){}s=(${String(pickScene).replace(/\n\s*/g, '')})(l);try{localStorage.setItem(k,s)}catch(e){}try{history.replaceState({scene:s},'')}catch(e){}h.setAttribute('data-scene',s);[['desktop',${JSON.stringify(WIDE)}],['phone',${JSON.stringify(PHONE)}]].forEach(function(f){var p=d.createElement('link'),u='/static/art/'+s+'-'+f[0]+'.webp';p.rel='preload';p.as='image';p.href=u;p.media=f[1];d.head.appendChild(p)});if(s!==${JSON.stringify(DEFAULT_SCENE)})d.addEventListener('DOMContentLoaded',function(){var t=d.getElementById('scene-'+s);if(t)d.body.appendChild(t.content.cloneNode(true))});try{m=localStorage.getItem(${JSON.stringify(LIFE_STORE)})}catch(e){}try{r=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}v=(${String(lifeMode).replace(/\n\s*/g, '')})(m,r);if(v==='opening'&&!('noModule'in d.createElement('script')))v='live';h.setAttribute('data-life',v);if(v==='opening')setTimeout(function(){if(h.getAttribute('data-life')==='opening')h.setAttribute('data-life','late')},${LIFE_WAIT})})(document,document.documentElement)</script>`;
 
 // The words. Every sentence is the site's own (README.md lists each one and where it comes from): site/content.mjs,
 // the About page's lede and the footer's invitation in site/pages.mjs. ZeroMind is named only in the About page's own
@@ -83,6 +108,11 @@ export const CONTACT_LINKS = Object.freeze([
   { href: LINKS.x, text: 'X' },
 ]);
 export const FULL_SITE = Object.freeze({ href: '/', text: 'Switch to full site' });
+// The life's two buttons (life.js shows them once it runs, and names the second by what it would do).
+export const LIFE_BUTTONS = Object.freeze([
+  Object.freeze({ action: 'replay', text: 'Replay drawing' }),
+  Object.freeze({ action: 'toggle', text: 'Still picture' }),
+]);
 
 export const TITLE = 'Richard Zhu';
 export const DESCRIPTION = 'Richard Zhu on one plain page: a high school senior working on computer science, economics and machine learning research.';
@@ -94,6 +124,7 @@ const row = links => `<ul>${links.map(link => `<li>${anchor(link)}</li>`).join('
 // One painting: the phone file for tall windows (PHONE), the wide one for the rest; both sizes declared (no layout
 // shift). The default scene is live markup, lazy, so when static.css hides it (display:none) it is never fetched; every
 // other scene is a <template> the head's switch adds when it is chosen (template content is inert: never fetched).
+// The canvas over it is life.js's; until life.js shows it (and without JavaScript) it is not displayed.
 const scenePicture = ({ key, alt }) => {
   const { desktop, phone } = artFiles(key);
   const figure = `<figure class="scene scene--${key}">
@@ -101,6 +132,7 @@ const scenePicture = ({ key, alt }) => {
 <source media="${PHONE}" srcset="${phone.src}" width="${phone.width}" height="${phone.height}">
 <img src="${desktop.src}" alt="${escape(alt)}" width="${desktop.width}" height="${desktop.height}" loading="lazy" decoding="async" fetchpriority="high">
 </picture>
+<canvas aria-hidden="true"></canvas>
 </figure>`;
   return key === DEFAULT_SCENE ? figure : `<template id="scene-${key}">${figure}</template>`;
 };
@@ -127,6 +159,7 @@ export function staticPage() {
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${switchScript()}
 <link rel="stylesheet" href="${STYLESHEET}">
+<script type="module" src="${LIFE_SCRIPT}"></script>
 </head>
 <body>
 <main>
@@ -135,7 +168,7 @@ ${PARAGRAPHS.map(paragraph).join('\n')}
 <nav class="row" aria-label="Sections">${row(SECTION_LINKS)}</nav>
 <nav class="row" aria-label="Contact">${row(CONTACT_LINKS)}</nav>
 <p class="switch">${anchor(FULL_SITE)}</p>
-<p class="caption" aria-hidden="true">${STATIC_SCENES.map(({ key, caption }) => `<span class="caption--${key}">${escape(caption)}</span>`).join('')}</p>
+<div class="corner"><p class="life-controls">${LIFE_BUTTONS.map(({ action, text }) => `<button type="button" data-do="${action}">${text}</button>`).join('')}</p><p class="caption" aria-hidden="true">${STATIC_SCENES.map(({ key, caption }) => `<span class="caption--${key}">${escape(caption)}</span>`).join('')}</p></div>
 </main>
 ${STATIC_SCENES.map(scenePicture).join('\n')}
 </body>

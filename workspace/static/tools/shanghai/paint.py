@@ -7,6 +7,10 @@ changes. Later, smaller layers only paint where the canvas still differs from th
 for detail, so sky and water keep their big loose strokes and the subject gets small careful ones. Each stroke
 carries bristle streaks, a soft ragged edge and a dry-brush tail; a paint-thickness map is kept and lit at the end,
 and a faint canvas weave is laid over everything. Fixed seeds: the same inputs give the same picture.
+
+Replay: a Painter records which grid points each layer painted, in what order, and where the ripples went. A second
+Painter given that record (replay=) paints a slightly different study (the same scene without its moving actors) with
+exactly the same strokes and random draws, so its picture differs from the first only around what was taken out.
 """
 import numpy as np
 from scipy import ndimage as ndi
@@ -15,7 +19,11 @@ LUMA = np.array([0.299, 0.587, 0.114], np.float32)
 
 
 class Painter:
-    def __init__(self, ref, label, detail, prior_ang, prior_w, styles, seed, ground=None, cov=None):
+    def __init__(self, ref, label, detail, prior_ang, prior_w, styles, seed, ground=None, cov=None, replay=None,
+                 dab_label=None):
+        self.replay = replay
+        self.record = dict(layers=[], ripples=None, p92=[])
+        self.dab_label = dab_label if dab_label is not None else label
         self.ref = ref.astype(np.float32)
         self.H, self.W = ref.shape[:2]
         self.label = label
@@ -50,7 +58,11 @@ class Painter:
         lam = np.sqrt(a * a + b * b)
         tr = jxx + jyy + 1e-9
         coh = lam / tr
-        strength = np.clip(lam / (np.percentile(lam, 92) + 1e-9), 0, 1)
+        # the one picture-wide statistic: replayed too, or a change in one place would turn strokes everywhere
+        k = len(self.record['p92'])
+        p92 = self.replay['p92'][k] if self.replay is not None else float(np.percentile(lam, 92))
+        self.record['p92'].append(p92)
+        strength = np.clip(lam / (p92 + 1e-9), 0, 1)
         # the stroke runs along the edge: its doubled angle is the gradient's plus pi
         vx = -a / (lam + 1e-9)
         vy = -b / (lam + 1e-9)
@@ -178,7 +190,14 @@ class Painter:
         if only is not None:
             keep &= np.isin(self.label[iy, ix], only)
         sel = np.nonzero(keep)[0]
-        rng.shuffle(sel)
+        li = len(self.record['layers'])
+        if self.replay is not None:
+            # the same points in the same order as the recorded run, and the same random draws for the shuffle
+            sel = self.replay['layers'][li].copy()
+            rng.shuffle(np.arange(len(sel)))
+        else:
+            rng.shuffle(sel)
+        self.record['layers'].append(sel.copy())
         for i in sel:
             x, y = gx[i], gy[i]
             xi, yi = ix[i], iy[i]
@@ -219,12 +238,16 @@ class Painter:
         rng = np.random.default_rng(seed)
         refb = self.blurred(1.5)
         lum = refb @ LUMA
-        ys, xs = np.nonzero(self.label == water_lab)
-        if len(ys) == 0:
-            return
-        lw = lum[ys, xs]
-        base = np.percentile(lw, 40)
-        w = 0.08 + np.clip((lw - base) / (lw.max() - base + 1e-6), 0, 1) ** 1.5
+        if self.replay is not None:
+            ys, xs, w = self.replay['ripples']
+        else:
+            ys, xs = np.nonzero(self.label == water_lab)
+            if len(ys) == 0:
+                return
+            lw = lum[ys, xs]
+            base = np.percentile(lw, 40)
+            w = 0.08 + np.clip((lw - base) / (lw.max() - base + 1e-6), 0, 1) ** 1.5
+        self.record['ripples'] = (ys, xs, w)
         pick = rng.choice(len(ys), size=n, p=w / w.sum())
         for i in pick:
             y, x = ys[i] + rng.random(), xs[i] + rng.random()
@@ -238,18 +261,45 @@ class Painter:
                         rng.normal(0, 0.03), int(rng.integers(len(self.bristles))), 0.35, 0.6, bvar=0.1, bk=0.3,
                         rag=0.1, mask_lab=water_lab)
 
-    def dabs(self, dabs, label_ok=True):
+    def dabs(self, dabs, label_ok=True, skip=None):
+        """The light strokes. A dab for which skip(d) is true is left out (the engine draws it, or it belonged to an
+        actor), but its random draws are still taken, so every other light keeps its exact touch."""
         rng = self.rng
         for d in dabs:
             xi, yi = int(d['x']), int(d['y'])
             if not (0 <= xi < self.W and 0 <= yi < self.H):
                 continue
-            if d.get('only') is not None and label_ok and self.label[yi, xi] != d['only']:
+            if d.get('only') is not None and label_ok and self.dab_label[yi, xi] != d['only']:
                 continue
             ln = max(d['len'], 1.0)
-            self.stroke(d['x'], d['y'], d['ang'] + rng.normal(0, 0.05), ln / 2, ln / 2, d['wd'], d['col'],
-                        min(1.0, d['a']), rng.normal(0, 0.05), int(rng.integers(len(self.bristles))), 0.15,
+            ang = d['ang'] + rng.normal(0, 0.05)
+            bend = rng.normal(0, 0.05)
+            bi = int(rng.integers(len(self.bristles)))
+            if skip is not None and skip(d):
+                continue
+            self.stroke(d['x'], d['y'], ang, ln / 2, ln / 2, d['wd'], d['col'], min(1.0, d['a']), bend, bi, 0.15,
                         0.9, bvar=0.06, bk=0.2, rag=0.1)
+
+    def ripples_in(self, mask, water_lab, yh, seed, density=1 / 600):
+        """Extra ripple touches inside mask only (where an actor was taken out of the water), seeded on their own."""
+        rng = np.random.default_rng(seed)
+        refb = self.blurred(1.5)
+        ys, xs = np.nonzero(mask & (self.label == water_lab))
+        if len(ys) == 0:
+            return 0
+        n = max(1, int(len(ys) * density * 1.4))
+        for i in rng.choice(len(ys), size=n):
+            y, x = ys[i] + rng.random(), xs[i] + rng.random()
+            t = float(np.clip((y - yh) / (self.H - yh), 0, 1))
+            ln = (6 + 46 * t ** 1.2) * rng.uniform(0.5, 1.5)
+            wd = 1.2 + 2.6 * t * rng.uniform(0.7, 1.2)
+            c = refb[ys[i], xs[i]]
+            k = rng.uniform(1.18, 1.45) if rng.random() < 0.62 else rng.uniform(0.7, 0.85)
+            col = np.clip(c * k, 0, 1).astype(np.float32)
+            self.stroke(x, y, rng.normal(0, 0.015), ln / 2, ln / 2, wd, col, rng.uniform(0.35, 0.7),
+                        rng.normal(0, 0.03), int(rng.integers(len(self.bristles))), 0.35, 0.6, bvar=0.1, bk=0.3,
+                        rag=0.1, mask_lab=water_lab)
+        return n
 
     # ------------------------------------------------------------------ hand
     def wobble(self, amp=1.1, size=5.0, seed=11, keep=None):

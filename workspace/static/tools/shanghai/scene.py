@@ -148,6 +148,16 @@ class Canvas:
             self.det = np.zeros((self.h, self.w), np.float32)
             self.oid = np.zeros((self.h, self.w), np.int32)
         self.cur = 0
+        self.role = None      # the role given to dabs that name none (set while drawing windows)
+        self.sk = []          # the sketch: outlines recorded while drawing (sketch.py draws them in chalk)
+        self.anchors = {}     # named points the moving layer needs (the lamps, the Pearl Tower's spheres, crowns)
+
+    def line(self, pts, w=1.0, kind='outline', closed=False, oid=True):
+        """Record an outline for the sketch: kept where this object shows (oid), or always (oid=False)."""
+        if self.refl or len(pts) < 2:
+            return
+        self.sk.append(dict(pts=[(float(x), float(y)) for x, y in pts], w=float(w), kind=kind, closed=closed,
+                            oid=self.cur if oid else None))
 
     def begin(self):
         """Start a new object: its lights are kept only where it is not hidden by something nearer."""
@@ -213,13 +223,14 @@ class Canvas:
         if det is not None:
             self.det[sl][hard] = det
 
-    def dab(self, x, y, length, width, ang, col, alpha=1.0, Z=None, only=None, kind='light'):
-        """A light stroke painted at the very end. Z (depth) marks it as reflected in the water."""
+    def dab(self, x, y, length, width, ang, col, alpha=1.0, Z=None, only=None, kind='light', role=None):
+        """A light stroke painted at the very end. Z (depth) marks it as reflected in the water. role says what the
+        light is (a window, a promenade lamp, ...) for the moving layer's data; the painter does not read it."""
         if self.refl:
             return
         self.dabs.append(dict(x=float(x), y=float(y), len=float(length), wd=float(width), ang=float(ang),
                               col=np.asarray(col, np.float32), a=float(alpha), Z=Z, only=only, kind=kind,
-                              oid=self.cur))
+                              oid=self.cur, role=role or self.role))
 
 
 # ------------------------------------------------------------------------------------------------
@@ -334,12 +345,12 @@ def rect_quad(X0, Z0, w, d):
     return [(X0, Z0), (X0 + w, Z0), (X0 + w, Z0 + d), (X0, Z0 + d)]
 
 
-def light_dab(cv, rng, x, y, ln, wd, ang, col, a, Z, kind='light'):
+def light_dab(cv, rng, x, y, ln, wd, ang, col, a, Z, kind='light', role=None):
     """One lit window or light, never quite the same twice: its length, width, tilt and strength vary."""
     ln = ln * rng.uniform(0.75, 1.3)
     wd = wd * rng.uniform(0.8, 1.15)
     cv.dab(x + rng.normal(0, 0.25), y + rng.normal(0, 0.25), ln, wd, ang + rng.normal(0, 0.06),
-           col * rng.uniform(0.78, 1.05), a * rng.uniform(0.6, 1.0), Z=Z, kind=kind)
+           col * rng.uniform(0.78, 1.05), a * rng.uniform(0.6, 1.0), Z=Z, kind=kind, role=role)
 
 
 def windows(cv, cam, a, b, h, Z_ref, rng, p_lit=0.12, floor=4.0, bay=3.6, v0=3.0, v1=None, cols=None,
@@ -375,7 +386,7 @@ def windows(cv, cam, a, b, h, Z_ref, rng, p_lit=0.12, floor=4.0, bay=3.6, v0=3.0
                 wd = float(np.clip(0.5 * fl * cam.scale(Zm), 1.1, 3.6))
                 col = col_f if rng.random() < 0.8 else cols[int(rng.integers(len(cols)))]
                 light_dab(cv, rng, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, length + wd * 0.3, wd, ang, col,
-                          float(rng.uniform(*alpha)), Zm)
+                          float(rng.uniform(*alpha)), Zm, role='window')
                 j += k + int(rng.integers(1, 3))
             else:
                 j += 1
@@ -452,15 +463,24 @@ def pearl_tower(cv, cam, x, Z, rng, tex):
     colL, colD = hazed(P['pearl_col'], Z), hazed(P['pearl_col_dark'], Z)
     sph, sphd, sphh = hazed(P['pearl'], Z), hazed(P['pearl_dark'], Z), hazed(P['pearl_hi'], Z)
 
+    if not cam.refl:
+        cv.anchors['pearl'] = dict(x0=F.x0, yb=F.yb, s=F.s, Z=Z, balls=[(0, 93, 25), (0, 272, 22.5), (0, 343, 7.5)] +
+                                   [((-6.0, 6.0, 0.0, -6.0, 6.0)[i], vv, 5.4)
+                                    for i, vv in enumerate((140, 163, 186, 209, 232))], top=468)
+
     def shaft(u0, u1, v0, v1, lit, dark, angw=0.5):
         cv.poly(F.pts([(u0, v0), (u1, v0), (u1, v1), (u0, v1)]),
                 body_shade(F, lit, dark, u0, u1, v0, v1, tex=tex), lab=lab, det=det, ang=vert, angw=angw)
+        cv.line(F.pts([(u0, v0), (u0, v1)]), 1.0)
+        cv.line(F.pts([(u1, v0), (u1, v1)]), 0.8)
 
     def leg(uf, ut, vt, wf, wt, lit, dark):
         pts = [(uf - wf / 2, 0), (uf + wf / 2, 0), (ut + wt / 2, vt), (ut - wt / 2, vt)]
         cv.poly(F.pts(pts), body_shade(F, lit, dark, lambda v: uf + (ut - uf) * v / vt - wf / 2,
                                        lambda v: uf + (ut - uf) * v / vt + wf / 2, 0, vt, tex=tex),
                 lab=lab, det=det)
+        cv.line(F.pts([pts[0], pts[3]]), 0.9)
+        cv.line(F.pts([pts[1], pts[2]]), 0.7)
 
     # the leg behind, then the three columns, then the two splayed legs in front
     leg(0.0, 0.0, 68, 7, 6, colD * 1.2, colD * 0.8)
@@ -474,6 +494,7 @@ def pearl_tower(cv, cam, x, Z, rng, tex):
         t = np.linspace(0, 2 * np.pi, n, endpoint=False)
         cv.poly(F.pts(list(zip(uc + r * np.cos(t), vc + r * np.sin(t)))),
                 sphere_fn(F, uc, vc, r, sph * bright, sphd, sphh, tex=tex), lab=lab, det=det)
+        cv.line(F.pts(list(zip(uc + r * np.cos(t), vc + r * np.sin(t)))), 1.0 if r > 10 else 0.7, closed=True)
         if lights and not cam.refl:
             # its lights: scattered points over the lit face, thicker along three latitudes, never a grid
             for _ in range(lights):
@@ -484,7 +505,7 @@ def pearl_tower(cv, cam, x, Z, rng, tex):
                 px, py = F.p(uu, vv)
                 fade = np.cos(lo) * np.cos(la)
                 light_dab(cv, rng, px, py, max(1.3, 0.8 * F.s * 1.5), max(1.2, 0.8 * F.s), rng.uniform(0, np.pi),
-                          P['pearl_hi'], 0.25 + 0.55 * fade, Z)
+                          P['pearl_hi'], 0.25 + 0.55 * fade, Z, role='pearl_ball')
 
     ball(0, 93, 25, lights=46)
     for i, vv in enumerate((140, 163, 186, 209, 232)):
@@ -495,16 +516,20 @@ def pearl_tower(cv, cam, x, Z, rng, tex):
     ball(0, 343, 7.5, bright=1.05, lights=6)
     cv.poly(F.pts([(-2.6, 349), (2.6, 349), (0.6, 468), (-0.6, 468)]),
             body_shade(F, colL * 1.05, colD, -2.6, 2.6, 349, 468), lab=lab, det=det, ang=vert, angw=0.8)
+    cv.line(F.pts([(-2.6, 349), (-0.4, 470)]), 0.8)
+    # a construction line: the tower's axis, from below its foot to above its tip
+    cv.line(F.pts([(0, -30), (0, 500)]), 0.45, kind='construct', oid=False)
     if not cam.refl:
         for vv in (360, 384, 410, 436, 460):
             px, py = F.p(0, vv)
-            light_dab(cv, rng, px, py, 2.0, 1.7, 0, P['win_pale'], 0.75, Z)
+            light_dab(cv, rng, px, py, 2.0, 1.7, 0, P['win_pale'], 0.75, Z, role='pearl_spire')
         # the columns' up-lights, a broken line on each lit edge
         for uc in (-15.0, 7.5):
             for vv in np.arange(126, 252, 9):
                 if rng.random() < 0.75:
                     px, py = F.p(uc + rng.normal(0, 0.3), vv)
-                    light_dab(cv, rng, px, py, 3.0 * F.s, max(1.1, 0.9 * F.s), np.pi / 2, P['pearl_hi'], 0.35, Z)
+                    light_dab(cv, rng, px, py, 3.0 * F.s, max(1.1, 0.9 * F.s), np.pi / 2, P['pearl_hi'], 0.35, Z,
+                              role='pearl_shaft')
     return F
 
 
@@ -537,9 +562,16 @@ def jinmao(cv, cam, x, Z, rng, tex):
                     u1 = min(w - 2, u0 + rng.uniform(2, 10))
                     p0, p1 = F.p(u0, vv), F.p(u1, vv)
                     light_dab(cv, rng, (p0[0] + p1[0]) / 2, p0[1], p1[0] - p0[0] + 1, max(1.1, 1.4 * F.s), 0,
-                              P['win_pale'] if rng.random() < 0.6 else P['win_cool'], rng.uniform(0.35, 0.7), Z)
+                              P['win_pale'] if rng.random() < 0.6 else P['win_cool'], rng.uniform(0.35, 0.7), Z,
+                              role='window')
+    left = []
+    for v0, v1, w in tiers:
+        left += [(-w, v0), (-w * 0.985, v1)]
+    cv.line(F.pts(left + [(0, 421)] + [(-u, v) for u, v in left[::-1]]), 1.0)
     v = tiers[-1][1]
     w = tiers[-1][2]
+    if not cam.refl:
+        cv.anchors['jinmao'] = dict(x0=F.x0, yb=F.yb, s=F.s, Z=Z, crown=(0.0, v + 17.5), top=421.0)
     # the crown: narrowing rings, the one warm light of the far bank, and the spire
     gold = hazed(P['gold'], Z)
     for k in range(5):
@@ -568,18 +600,24 @@ def swfc(cv, cam, x, Z, sky, rng, tex):
     cv.poly(F.pts(left + right), body_shade(F, body * 1.3, bodyd, lambda v: -(29 - 13 * np.clip(v / H, 0, 1) ** 1.35),
                                             lambda v: 29 - 13 * np.clip(v / H, 0, 1) ** 1.35, 0, H, tex=tex),
             lab=lab, det=det, ang=np.pi / 2, angw=0.5)
+    cv.line(F.pts(left + right), 1.0)
+    if not cam.refl:
+        cv.anchors['swfc'] = dict(x0=F.x0, yb=F.yb, s=F.s, Z=Z, top=H, hole=(432.0, 484.0))
+        # the shaded right side, for a quick hatch
+        cv.line(F.pts([(u * 0.25, v) for u, v in right[::-1]] + right), 0.6, kind='shade', closed=True)
     # the opening: a trapezoid wider at the top, the sky seen through it
     a0, a1 = 432.0, 484.0
     ht0, ht1 = 29 - 13 * (a0 / H) ** 1.35, 29 - 13 * (a1 / H) ** 1.35
     hole = [(-ht0 * 0.46, a0), (ht0 * 0.46, a0), (ht1 * 0.80, a1), (-ht1 * 0.80, a1)]
     if not cam.refl:
         cv.poly(F.pts(hole), sky, lab=TOWER, det=det)
+        cv.line(F.pts(hole), 0.8, closed=True)
         q = F.pts(hole)
         for i in range(4):
             q0, q1 = q[i], q[(i + 1) % 4]
             ln = np.hypot(q1[0] - q0[0], q1[1] - q0[1])
             cv.dab((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2, ln * 1.05, max(1.2, 1.2 * F.s),
-                   np.arctan2(q1[1] - q0[1], q1[0] - q0[0]), line, 0.55, Z=Z)
+                   np.arctan2(q1[1] - q0[1], q1[0] - q0[0]), line, 0.55, Z=Z, role='swfc_hole')
         # the two edges' light lines, broken, and a few lit floors
         for sgn in (-1, 1):
             for v0 in np.arange(30, 430, 22):
@@ -587,7 +625,7 @@ def swfc(cv, cam, x, Z, sky, rng, tex):
                     hv = 29 - 13 * (v0 / H) ** 1.35
                     q0 = F.p(sgn * hv * 0.94, v0)
                     light_dab(cv, rng, q0[0], q0[1] - 11 * F.s, 20 * F.s, max(1.1, 1.0 * F.s), np.pi / 2, line,
-                              0.25 + 0.25 * rng.random(), Z)
+                              0.25 + 0.25 * rng.random(), Z, role='tower_line')
         for vv in np.arange(30, 430, max(4.0, 3.4 / F.s)):
             if rng.random() < 0.09:
                 hv = 29 - 13 * (vv / H) ** 1.35
@@ -595,7 +633,7 @@ def swfc(cv, cam, x, Z, sky, rng, tex):
                 u1 = u0 + rng.uniform(2, 9)
                 p0, p1 = F.p(u0, vv), F.p(u1, vv)
                 light_dab(cv, rng, (p0[0] + p1[0]) / 2, p0[1], p1[0] - p0[0] + 1, max(1.1, 1.3 * F.s), 0,
-                          P['win_cool'], rng.uniform(0.3, 0.6), Z)
+                          P['win_cool'], rng.uniform(0.3, 0.6), Z, role='window')
     else:
         cv.poly(F.pts(hole), P['water_far'], lab=TOWER, det=det, a=0.9)
     return F
@@ -638,7 +676,13 @@ def shanghai_tower(cv, cam, x, Z, rng, tex):
         cc = bodyd + (body * 1.35 - bodyd) * k[..., None]
         return cc * (1 + 0.05 * tex(yy, xx)[..., None])
     cv.poly(F.pts(outline), shade_fn, lab=lab, det=det, ang=np.pi / 2, angw=0.4)
+    cv.line(F.pts(outline), 1.0)
     if not cam.refl:
+        cv.anchors['shanghai'] = dict(x0=F.x0, yb=F.yb, s=F.s, Z=Z, top=632.0,
+                                      crown=((c[-1] - hw[-1] * 0.9, 598.0), (c[-1] + hw[-1] * 0.88, 630.0)))
+        cv.line(F.pts([(c[k] - hw[k] + 2 * hw[k] * (0.30 + 0.45 * vs[k] / Htop), vs[k]) for k in range(len(vs))] +
+                      right[::-1]), 0.6, kind='shade', closed=True)
+        cv.line(F.pts([(c[k], -20 + vs[k] * 1.12) for k in range(0, len(vs), 8)]), 0.4, kind='construct', oid=False)
         # the notch, a lit line winding up one edge
         ph = 0.22 + 0.62 * t
         useam = c - hw + 2 * hw * ph
@@ -649,7 +693,7 @@ def shanghai_tower(cv, cam, x, Z, rng, tex):
             q0, q1 = pts[i], pts[i + 1]
             ln = np.hypot(q1[0] - q0[0], q1[1] - q0[1])
             cv.dab((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2, ln * 1.15, max(1.2, 1.4 * F.s),
-                   np.arctan2(q1[1] - q0[1], q1[0] - q0[0]), line, rng.uniform(0.35, 0.6), Z=Z)
+                   np.arctan2(q1[1] - q0[1], q1[0] - q0[0]), line, rng.uniform(0.35, 0.6), Z=Z, role='tower_line')
         # faint bands at the refuge floors, curved with the plan
         for vv in np.arange(66, Htop, 66):
             k = int(np.searchsorted(vs, vv))
@@ -665,10 +709,10 @@ def shanghai_tower(cv, cam, x, Z, rng, tex):
                 u1 = u0 + rng.uniform(2, 9)
                 p0, p1 = F.p(u0, vv), F.p(u1, vv)
                 light_dab(cv, rng, (p0[0] + p1[0]) / 2, p0[1], p1[0] - p0[0] + 1, max(1.1, 1.3 * F.s), 0,
-                          P['win_pale'], rng.uniform(0.3, 0.55), Z)
+                          P['win_pale'], rng.uniform(0.3, 0.55), Z, role='window')
         q0, q1 = F.p(c[-1] - hw[-1] * 0.9, 598), F.p(c[-1] + hw[-1] * 0.88, 630)
         cv.dab((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2, np.hypot(q1[0] - q0[0], q1[1] - q0[1]),
-               max(1.4, 2.0 * F.s), np.arctan2(q1[1] - q0[1], q1[0] - q0[0]), line, 0.8, Z=Z)
+               max(1.4, 2.0 * F.s), np.arctan2(q1[1] - q0[1], q1[0] - q0[0]), line, 0.8, Z=Z, role='st_crown')
     return F
 
 
@@ -688,6 +732,8 @@ def generic_tower(cv, cam, x, Z, height, hw, rng, tex, style=0, det=0.55, dark=N
     else:
         top = [(-hw, height), (hw, height)]
     split = rng.uniform(-0.1, 0.5)
+    if height * F.s > 70:
+        cv.line(F.pts([(-hw, 0)] + top + [(hw, 0)]), 0.75)
     cv.poly(F.pts([(-hw, 0)] + top + [(hw, 0)]),
             body_shade(F, body * 1.15, bodyd, -hw, hw, 0, height, edge=0.1, tex=tex, k_tex=0.06), lab=TOWER,
             det=det, ang=np.pi / 2, angw=0.3)
@@ -706,7 +752,7 @@ def generic_tower(cv, cam, x, Z, height, hw, rng, tex, style=0, det=0.55, dark=N
                     u1 = min(hw - 1.2, u + rng.choice([1.6, 3.2, 3.2, 6.4, 9.6]))
                     p0, p1 = F.p(u, vv), F.p(u1, vv)
                     light_dab(cv, rng, (p0[0] + p1[0]) / 2, p0[1], p1[0] - p0[0] + 0.8, max(1.1, 1.3 * F.s), 0,
-                              cols[int(rng.integers(len(cols)))], rng.uniform(0.25, 0.7), Z)
+                              cols[int(rng.integers(len(cols)))], rng.uniform(0.25, 0.7), Z, role='window')
                     u = u1 + rng.uniform(1.5, 5)
                 else:
                     u += rng.uniform(2, 6)
@@ -714,7 +760,8 @@ def generic_tower(cv, cam, x, Z, height, hw, rng, tex, style=0, det=0.55, dark=N
             # a lit outline up one edge
             for vv in np.arange(8, height * 0.85, 14):
                 q = F.p(hw * 0.96, vv)
-                light_dab(cv, rng, q[0], q[1] - 6 * F.s, 12 * F.s, max(1.0, 0.8 * F.s), np.pi / 2, cols[0], 0.3, Z)
+                light_dab(cv, rng, q[0], q[1] - 6 * F.s, 12 * F.s, max(1.0, 0.8 * F.s), np.pi / 2, cols[0], 0.3, Z,
+                          role='tower_line')
     return F
 
 
@@ -870,6 +917,9 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
         dark = hazed(P['shade_deep'], Zm, k=0.2, far=2600)
     rec = dark * 0.85 + lit_hi * 0.15
     cv.poly(F.quad(0, F.ln, 0, h), F.grad(lit_lo, lit_hi, h, tex), lab=BUND, det=det, ang=np.pi / 2, angw=0.15)
+    cv.line(F.quad(0, F.ln, 0, h), 1.0 if not shade else 0.85, closed=True)
+    if shade:
+        cv.line(F.quad(0, F.ln, 0, h), 0.6, kind='shade', closed=True)
     if cam.refl:
         return
     bay_m = spec.get('bay', 4.6)
@@ -896,6 +946,7 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
     # the string course over it: a lit ledge, its shadow under it
     band(base_h - 0.5, base_h, dark, a=0.7)
     band(base_h, base_h + 0.8, hi * 0.95)
+    cv.line([F.p(0, base_h), F.p(F.ln, base_h)], 0.55)
     portico = spec.get('portico')
     for j in range(nb):
         s0, s1 = j * bw, (j + 1) * bw
@@ -907,7 +958,8 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
             cv.poly(F.quad(s0 + bw * 0.4, s0 + bw * 0.75, base_h + 1.2, top_v), rec, lab=BUND, det=det, a=0.5)
             if rng.random() < 0.06:
                 pm = F.p((s0 + s1) / 2, base_h + fh * rng.integers(1, max(2, floors + 1)) - fh / 2)
-                light_dab(cv, rng, pm[0], pm[1], max(1.4, fh * vpx * 0.5), 1.2, np.pi / 2, P['win_warm'], 0.5, Zm)
+                light_dab(cv, rng, pm[0], pm[1], max(1.4, fh * vpx * 0.5), 1.2, np.pi / 2, P['win_warm'], 0.5, Zm,
+                          role='window')
             continue
         # the pilaster at the bay's edge: a lit shaft with a shadow beside it (a column on the portico)
         pw = bw * (0.22 if not in_portico else 0.34)
@@ -920,7 +972,7 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
             if rng.random() < 0.3:
                 pm = F.p((s0 + s1) / 2 + bw * 0.1, base_h + fh * 1.5)
                 light_dab(cv, rng, pm[0], pm[1], max(1.4, fh * vpx * 0.9), max(1.2, 0.3 * bay_px), np.pi / 2,
-                          P['win_warm'], 0.45, Zm)
+                          P['win_warm'], 0.45, Zm, role='window')
         # windows: one a floor in each bay; the top floor's arched; a few lit (warm, or pale)
         for k in range(floors):
             if in_portico and k < 3:
@@ -937,11 +989,13 @@ def facade(cv, cam, F, h, spec, stone, Zm, rng, tex, shade=False):
                 arc = [F.p((u0 + u1) / 2 + r * np.cos(a), v1 + r * 0.9 * np.sin(a)) for a in np.linspace(0, np.pi, 7)]
                 pts = [pts[0], pts[1]] + arc + [pts[3]]
             cv.poly(pts, col, lab=BUND, det=det, a=0.85)
+            if bay_px > 5:
+                cv.line([F.p((u0 + u1) / 2, v0), F.p((u0 + u1) / 2, v1)], 0.5, kind='tick')
             if lit:
                 xm = sum(q[0] for q in pts) / len(pts)
                 ym = sum(q[1] for q in pts) / len(pts)
                 light_dab(cv, rng, xm, ym, max(1.3, (v1 - v0) * vpx * 0.7), max(1.1, 0.35 * bay_px), np.pi / 2,
-                          col, 0.55, Zm)
+                          col, 0.55, Zm, role='window')
             # a sill: a short lit ledge under the window
             if bay_px > 5:
                 cv.poly(F.quad(u0 - bw * 0.03, u1 + bw * 0.03, v0 - 0.35, v0), hi * 0.8, lab=BUND, det=det, a=0.7)
@@ -973,6 +1027,8 @@ def side_face(cv, cam, F, h, stone, Zm, rng, tex):
     sh = hazed(P['shade_deep'] * 0.85 + stone * 0.16, Zm, k=0.25, far=2600)
     sh2 = hazed(P['shade_deep'] * 0.75 + stone * 0.06, Zm, k=0.25, far=2600)
     cv.poly(F.quad(0, F.ln, 0, h), F.grad(sh, sh2, h, tex), lab=BUND, det=0.8, ang=np.pi / 2, angw=0.1)
+    cv.line(F.quad(0, F.ln, 0, h), 0.8, closed=True)
+    cv.line(F.quad(0, F.ln, 0, h), 0.6, kind='shade', closed=True)
     if cam.refl:
         return
     cv.poly(F.quad(0, F.ln, h - 0.8, h), hazed(stone * 0.42, Zm, k=0.25, far=2600), lab=BUND, det=0.8)
@@ -1037,6 +1093,7 @@ def bund_building(cv, cam, bank, spec, rng, tex):
             side_face(cv, cam, F, h, stone, Zm, rng, tex)
     if not cam.refl:
         cv.poly([cam.p(q[0], h + 0.2, q[1]) for q in quad], roof, lab=BUND, det=0.9)
+        cv.line([cam.p(q[0], h + 0.2, q[1]) for q in quad], 0.7, closed=True)
     roofline(cv, cam, bank, sp, stone, rng, tex)
 
 
@@ -1065,6 +1122,7 @@ def prism(cv, cam, bank, tm, offm, base, top, size, stone, Zm, rng, tex, depth=N
         else:
             sh = hazed(P['shade'] * 0.75 + stone * 0.25, Zm, k=0.25, far=2600)
             cv.poly([F.p(0, base), F.p(F.ln, base), F.p(F.ln, top), F.p(0, top)], sh, lab=BUND, det=1.0)
+        cv.line([F.p(0, base), F.p(F.ln, base), F.p(F.ln, top), F.p(0, top)], 0.75, closed=True)
     if not cam.refl:
         cv.poly([cam.p(p[0], top, p[1]) for p in q], hazed(P['roof'], Zm, k=0.3, far=2600), lab=BUND, det=1.0)
     return q
@@ -1112,6 +1170,7 @@ def dome_on(cv, cam, bank, tm, offm, base, r, rise, stone, Zm, rng, tex, col_lit
             c = sh + (lit - sh) * k[..., None]
             return c * (1 + 0.06 * tex(yy, xx)[..., None])
         cv.poly(allp[hull.vertices], drum_col, lab=BUND, det=1.0, ang=np.pi / 2, angw=0.3)
+        cv.line(allp[hull.vertices], 0.7, closed=True)
         if not cam.refl and drum_cols:
             # its columns and the dark between them, on the side we see
             for a in np.linspace(0, 2 * np.pi, 20, endpoint=False):
@@ -1154,6 +1213,7 @@ def dome_on(cv, cam, bank, tm, offm, base, r, rise, stone, Zm, rng, tex, col_lit
         c = dd + (dl - dd) * k[..., None]
         return c * (1 + 0.05 * tex(yy, xx)[..., None])
     cv.poly(hp, shade if not cam.refl else dl * 0.8, lab=BUND, det=1.0)
+    cv.line(hp, 0.9, closed=True)
     if not cam.refl:
         # ribs catching the light, from the drum to the crown
         crown = cam.p(centre[0], top_d + rise * 0.98, centre[1])
@@ -1175,7 +1235,7 @@ def dome_on(cv, cam, bank, tm, offm, base, r, rise, stone, Zm, rng, tex, col_lit
                 lit, lab=BUND, det=1.0)
         if not cam.refl:
             light_dab(cv, rng, (l0[0] + l1[0]) / 2, (l0[1] + l1[1]) / 2, max(1.2, abs(l1[1] - l0[1]) * 0.5),
-                      max(1.0, w * 0.8), np.pi / 2, P['win_warm'], 0.6, Zm)
+                      max(1.0, w * 0.8), np.pi / 2, P['win_warm'], 0.6, Zm, role='lantern')
 
 
 def pyramid_on(cv, cam, bank, tm, offm, base, size, rise, col, col_d, Zm, rng, eaves=0.0, curve=0.0):
@@ -1207,6 +1267,7 @@ def pyramid_on(cv, cam, bank, tm, offm, base, size, rise, col, col_d, Zm, rng, e
                cam.p(apex[0] + (p[0] - apex[0]) * ridge / size, base + rise, apex[1] + (p[1] - apex[1]) * ridge / size)]
         colr = cl if facing > 0.3 else cd * 1.15 if facing > -0.3 else cd
         cv.poly(pts + top, colr, lab=BUND, det=1.0)
+        cv.line(pts + top, 0.8, closed=True)
         if not cam.refl:
             # the edges catch the light
             e0, e1 = pts[0], top[1]
@@ -1315,7 +1376,7 @@ def roofline(cv, cam, bank, sp, stone, rng, tex):
                         cv.poly([(q0[0] - 0.3, q0[1]), (q0[0] + 0.3, q0[1]), (q1[0] + 0.2, q1[1]), (q1[0] - 0.2, q1[1])],
                                 C('#2b2433'), lab=BUND, det=1.0)
                 light_dab(cv, rng, px, py, max(1.3, r * 0.9), max(1.2, r * 0.7 * max(sq, 0.4)), np.pi / 2,
-                          C('#fbf0d6'), 0.5, Zm)
+                          C('#fbf0d6'), 0.5, Zm, role='clock')
     if kind == 'peace':
         # Sassoon House: a tower over the corner, in stages, under a steep green copper pyramid
         tm, om = t0 + 13, FACADE + 10
@@ -1345,6 +1406,7 @@ def broadway(cv, cam, bank, t, off, rng, tex):
     for v0, v1, hw in steps:
         cv.poly(F.pts([(-hw, v0), (hw, v0), (hw, v1), (-hw, v1)]),
                 body_shade(F, body * 1.3, bodyd, -hw, hw, v0, v1, tex=tex), lab=BUND, det=0.8, ang=np.pi / 2, angw=0.3)
+        cv.line(F.pts([(-hw, v0), (hw, v0), (hw, v1), (-hw, v1)]), 0.8, closed=True)
     if not cam.refl:
         for vv in np.arange(6, 72, max(3.6, 3.2 / F.s)):
             hw = [s[2] for s in steps if s[0] <= vv < s[1]]
@@ -1355,7 +1417,7 @@ def broadway(cv, cam, bank, t, off, rng, tex):
                     u0 = rng.uniform(-hw[0] + 1, hw[0] - 4)
                     p0, p1 = F.p(u0, vv), F.p(u0 + rng.uniform(2, 6), vv)
                     light_dab(cv, rng, (p0[0] + p1[0]) / 2, p0[1], p1[0] - p0[0] + 1, max(1.1, 1.2 * F.s), 0,
-                              P['win_warm'], 0.45, Z)
+                              P['win_warm'], 0.45, Z, role='window')
 
 
 def bund_ground(cv, cam, L, bank, rng, tex):
@@ -1381,6 +1443,8 @@ def bund_ground(cv, cam, L, bank, rng, tex):
     pts = [cam.p(bank.w(t, -0.4)[0], 0.0, bank.w(t, -0.4)[1]) for t in ts] + \
           [cam.p(bank.w(t, 1.8)[0], 0.0, bank.w(t, 1.8)[1]) for t in ts[::-1]]
     cv.poly(pts, P['wall'], lab=GROUND, det=0.7)
+    for o, w in ((1.8, 0.9), (18.0, 0.6), (FACADE - 6, 0.5)):
+        cv.line([cam.p(bank.w(t, o)[0], 0.0, bank.w(t, o)[1]) for t in ts], w)
     # the road's lights: a faint warm line along the kerb, broken by traffic
     t = ta + 5
     while t < tb:
@@ -1389,7 +1453,8 @@ def bund_ground(cv, cam, L, bank, rng, tex):
             p = cam.p(X, 0.3, Z)
             s = cam.scale(Z)
             light_dab(cv, rng, p[0], p[1], max(1.5, 3.5 * s), max(1.1, 0.8 * s),
-                      _bank_angle(cam, bank), P['win_warm'] if rng.random() < 0.6 else P['lamp_pale'], 0.35, Z)
+                      _bank_angle(cam, bank), P['win_warm'] if rng.random() < 0.6 else P['lamp_pale'], 0.35, Z,
+                      role='road')
         t += rng.uniform(8, 30)
     # the promenade's lamps
     t = ta + 6
@@ -1405,11 +1470,15 @@ def bund_ground(cv, cam, L, bank, rng, tex):
             p0, p1 = cam.p(X, 0, Z), cam.p(X, hgt, Z)
             cv.poly([(p0[0] - 0.4 * s, p0[1]), (p0[0] + 0.4 * s, p0[1]), (p1[0] + 0.3 * s, p1[1]),
                      (p1[0] - 0.3 * s, p1[1])], C('#2a2030'), lab=GROUND, det=0.8)
-            if rng.random() > 0.08:
+            cv.line([p0, p1], 0.5, kind='tick')
+            lit = rng.random() > 0.08
+            cv.anchors.setdefault('plamps', []).append(dict(t=float(t), X=float(X), Z=float(Z), foot=p0, head=p1,
+                                                             pool=(float(px), float(py)), s=float(s), lit=bool(lit)))
+            if lit:
                 a = rng.uniform(0.55, 1.0)
                 col = P['lamp'] if rng.random() < 0.7 else P['lamp_pale']
                 sz = max(1.4, 1.3 * s) * rng.uniform(0.8, 1.25)
-                cv.dab(p1[0], p1[1], sz, sz, rng.uniform(0, np.pi), col, a, Z=Z, kind='lamp')
+                cv.dab(p1[0], p1[1], sz, sz, rng.uniform(0, np.pi), col, a, Z=Z, kind='lamp', role='plamp')
         t += rng.uniform(22, 44)
     # the row of trees between the promenade and the road
     t = ta + 12
@@ -1610,11 +1679,12 @@ def draw(cv, cam, L, rng_seed, sky, tex):
             if p[0] > tip_x and rng.random() > 0.1:
                 col = P['lamp'] if rng.random() < 0.6 else P['lamp_pale']
                 cv.dab(p[0], p[1], rng.uniform(1.4, 2.2), rng.uniform(1.3, 1.8), rng.uniform(0, np.pi), col,
-                       rng.uniform(0.55, 0.95), Z=Z, kind='lamp')
+                       rng.uniform(0.55, 0.95), Z=Z, kind='lamp', role='flamp')
             Z -= rng.uniform(22, 52)
         pts = [cam.p(pud_wl(Z), 0.0, Z) for Z in np.linspace(tip_Z, rZ - 80, 30)]
         top = [(x, y - 1.2) for x, y in pts]
         cv.poly(pts + top[::-1], C('#5a4c66'), lab=PUDONG, det=0.6)
+        cv.line(pts, 0.8)
 
     return bank, pud_wl, tipX
 
@@ -1661,7 +1731,9 @@ def boat(cv, cam, L, rng):
                    rng.uniform(0.15, 0.35), only=WATER, kind='wake')
 
 
-def build(name, ss=2):
+def build(name, ss=2, actors=True):
+    """The colour study for one crop. With actors=False the picture is drawn without what the page moves (the boat):
+    every other random draw is the same, so the rest of the study is unchanged."""
     L = LAYOUTS[name]
     W, H, yh = L['W'], L['H'], L['yh']
     seed = L['seed']
@@ -1677,6 +1749,7 @@ def build(name, ss=2):
     # sky over everything, the land, then the water
     cv.begin()
     cv.poly([(0, 0), (W, 0), (W, yh + 2), (0, yh + 2)], sky, lab=SKY, det=0.0)
+    cv.line([(-20, yh), (W + 20, yh)], 0.5, kind='construct', oid=False)
     lnoise = Field(np.random.default_rng(seed + 4), W, H, 24, 60, 3)
 
     def landfill(yy, xx):
@@ -1703,15 +1776,23 @@ def build(name, ss=2):
     wf = water_fn(L, np.random.default_rng(seed + 2))
     cv.begin()
     cv.poly(water_poly, wf, lab=WATER, det=0.12, ang=0.0, angw=2.5)
+    cv.line(near_edge, 1.0)
+    cv.line([(tip_x, tip_y), (W + 40, r_y)], 0.9)
+    # construction lines: the river's edges run to the vanishing point on the horizon
+    for p in (near_edge[0], cam.p(bank.w(ta, FACADE)[0], 0, bank.w(ta, FACADE)[1])):
+        cv.line([(cam.cx + (p[0] - cam.cx) * 0.12, yh + (p[1] - yh) * 0.12), (p[0], p[1])], 0.35, kind='construct',
+                oid=False)
 
     draw(cv, cam, L, seed + 10, sky, tex)
-    boat(cv, cam, L, np.random.default_rng(seed + 20))
+    if actors:
+        boat(cv, cam, L, np.random.default_rng(seed + 20))
 
     # reflections: the same scene mirrored in the water plane, smeared and broken by ripples
     rc = Canvas(W, H, ss, refl=True)
     rcam = Cam(L, refl=True)
     draw(rc, rcam, L, seed + 10, sky, tex)
-    boat(rc, rcam, L, np.random.default_rng(seed + 20))
+    if actors:
+        boat(rc, rcam, L, np.random.default_rng(seed + 20))
 
     out = finish(cv, rc, L, seed)
     stars(out, L, np.random.default_rng(seed + 30))
@@ -1766,7 +1847,8 @@ def finish(cv, rc, L, seed):
     # soft coverage of the regions whose strokes are kept inside them (anti-aliased edges for the painter)
     cov = {k: down((cv.lab == k).astype(np.float32), ss) for k in (TOWER, BUND, BOAT, WATER, PUDONG, FAR, PUXI)}
     return dict(rgb=np.clip(rgb, 0, 1).astype(np.float32), label=lab, angle=ang, angle_w=angw,
-                detail=det.astype(np.float32), dabs=dabs, layout=L, cov=cov)
+                detail=det.astype(np.float32), dabs=dabs, layout=L, cov=cov, sketch=cv.sk, anchors=cv.anchors,
+                oid=cv.oid, ss=ss)
 
 
 def visible_dabs(cv):
@@ -1807,7 +1889,8 @@ def reflect_dabs(out, L, rng):
     W, H, yh, f, eh = L['W'], L['H'], L['yh'], L['f'], L['eh']
     lab = out['label']
     res = []
-    for d in out['dabs']:
+    for i, d in enumerate(out['dabs']):
+        d['uid'] = i
         res.append(d)
         Z = d['Z']
         if Z is None or d['kind'] == 'wake':
@@ -1830,5 +1913,5 @@ def reflect_dabs(out, L, rng):
             ln = max(3.0, d['wd'] * rng.uniform(2.0, 5.0) + (yy - yh) * 0.02 * rng.uniform(0.5, 2))
             res.append(dict(x=xx, y=yy, len=ln, wd=max(1.1, d['wd'] * 0.6), ang=0.0, col=d['col'] * 0.9,
                             a=d['a'] * rng.uniform(0.25, 0.6) * min(1.0, 0.4 + bright), Z=None, only=WATER,
-                            kind='refl'))
+                            kind='refl', parent=i))
     return res
