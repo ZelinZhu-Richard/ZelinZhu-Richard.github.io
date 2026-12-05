@@ -91,7 +91,7 @@ const staticProblems = await buildStatic('dist');
 const zoomProblems = await buildZoom('dist');
 await buildOg('dist');
 await writeFile('dist/.nojekyll', '');
-const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/art/', '/art/zoom/', '/fun/', '/blog/', ...checkPosts(POSTS).map(postPath), '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
+const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/art/', '/art/zoom/', '/fun/', '/blog/', ...checkPosts(POSTS).map(postPath), '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
 await writeFile('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map(url => `<url><loc>https://zelinzhu-richard.github.io${url}</loc></url>`).join('')}</urlset>\n`);
 await writeFile('dist/robots.txt', 'User-agent: *\nAllow: /\nSitemap: https://zelinzhu-richard.github.io/sitemap.xml\n');
 // Last write: the Colophon's page, file and size counts are only right once everything else is in place.

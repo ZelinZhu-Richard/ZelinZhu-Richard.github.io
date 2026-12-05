@@ -13,6 +13,7 @@ import { SKYFIELD_PRESET_NAMES } from '../workspace/skyfield/skyfield.js';
 import { skillsPage } from '../workspace/skills/page.mjs';
 import { workPage, WORK_COUNTS } from '../workspace/work/page.mjs';
 import { videoPage } from '../workspace/video/page.mjs';
+import { sunflowerPage } from '../workspace/video/sunflower.mjs';
 import { blogIndex, blogPost, checkPosts, postPath } from '../workspace/blog/page.mjs';
 import { POSTS } from '../workspace/blog/posts.mjs';
 import { choicesPage } from '../workspace/choices/page.mjs';
@@ -287,8 +288,8 @@ const portraitFigure = ({ lazy = false } = {}) => `<div class="portrait-plate" d
 </figure>
 </div>`;
 
-// /art/ (04): Richard, All the Way Down (a full-window piece on its own page, /art/zoom/, workspace/zoom), Neon Rain,
-// then a second copy of the About page's living portrait, under a readout of the three. The still links to the piece
+// /art/ (04): Richard, All the Way Down (a full-window piece on its own page, /art/zoom/, workspace/zoom), the two
+// films (Sunflower, Neon Rain), then a second copy of the About page's living portrait, under a readout of the four. The still links to the piece
 // for a pointer only: "Open the piece" below is the one link a keyboard or a screen reader meets.
 const zoomBody = () => `<figure class="shot" data-reveal="rise">
 <span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -299,28 +300,31 @@ const zoomBody = () => `<figure class="shot" data-reveal="rise">
 <p class="chapter-more" data-reveal="rise">${link(ZOOM_PATH, 'Open the piece')}</p>`;
 function artPage() {
   const rain = projectById('neon-rain');
+  const sunflower = projectById('sunflower');
   const dial = n => dialOf('art', n);
   const entries = [
     { id: 'zoom', dial: dial(1), name: ZOOM_TITLE, value: 'Eight scenes in a loop', note: '2026 · Image model, canvas' },
-    projectEntry(dial(2), rain),
-    { id: 'portrait', dial: dial(3), name: 'Living portrait', value: 'Six styles, drawn in code', note: '2026 · JavaScript' },
+    projectEntry(dial(2), sunflower),
+    projectEntry(dial(3), rain),
+    { id: 'portrait', dial: dial(4), name: 'Living portrait', value: 'Six styles, drawn in code', note: '2026 · JavaScript' },
   ];
   return `${pageScale(entries.map(e => ({ id: e.id, n: e.dial, name: e.name })))}
 ${opening({
     id: 'art-title',
     eyebrow: place('art'),
     title: 'Art',
-    lede: 'Things I make to look at: a picture that zooms in for ever, a ten-second noir film, and a portrait of me drawn in code.',
+    lede: 'Things I make to look at: a picture that zooms in for ever, two short films, and a portrait of me drawn in code.',
     art: SCENES.art,
   })}
 ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'art') })}
 ${instrumentChapter(dial(1), 'zoom', escape(ZOOM_TITLE), zoomBody(), { kicker: 'Image model and code, 2026', lead: 'Eight scenes in a loop, each one opening into the next.' })}
-${projectChapter(dial(2), rain)}
-${instrumentChapter(dial(3), 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
+${projectChapter(dial(2), sunflower)}
+${projectChapter(dial(3), rain)}
+${instrumentChapter(dial(4), 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
 <p data-reveal="lines">Between styles every stroke bursts outward as blue, purple and pink ink, then re-forms as the next one. The styles alternate between two selfies, and the second loop swaps them, so each style shows both poses. It is one small JavaScript module with no dependencies, and it loads only when you click.</p>
 <p data-reveal="rise">The same portrait lives on my <a href="/about/">About</a> page.</p>
 ${portraitFigure({ lazy: true })}`, { kicker: 'Code, 2026', lead: 'Click the photo and it turns into me drawn in code.' })}
-${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
+${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
 }
 
 // /about/ (01): who I am (with the portrait and the two quotes I keep), Experience (its tags float as bubbles), the
@@ -513,7 +517,7 @@ function videoParts(html) {
   };
   const pairs = dl => [...dl.matchAll(/<div><dt>([\s\S]*?)<\/dt><dd>([\s\S]*?)<\/dd><\/div>/g)].map(m => [m[1], m[2]]);
   const [, eyebrow, title, deck] = take(/<header class="film-intro">\s*<div>\s*<p class="eyebrow">([\s\S]*?)<\/p>\s*<h1>([^<]*)<\/h1>\s*<\/div>\s*<p class="film-deck">([^<]*)<\/p>\s*<\/header>/, 'its intro');
-  const [player] = take(/<figure class="film-player">[\s\S]*?<\/figure>/, 'the player');
+  const [player] = take(/<figure class="film-player[^"]*">[\s\S]*?<\/figure>/, 'the player');
   const [, specsLabel, specs] = take(/<dl class="film-specs" aria-label="([^"]*)">([\s\S]*?)<\/dl>/, 'the film details');
   const stories = [...html.matchAll(/<section class="film-story[^"]*" aria-labelledby="([\w-]+)">\s*<div>\s*<p class="eyebrow">([^<]*)<\/p>\s*<h2 id="\1">([^<]*)<\/h2>\s*<\/div>\s*<div class="film-copy">\s*<p class="project-lede">([^<]*)<\/p>([\s\S]*?)<\/div>\s*<\/section>/g)]
     .map(([, , kicker, heading, lead, rest]) => ({ kicker, heading, lead, rest: rest.trim() }));
@@ -529,8 +533,9 @@ const videoCopy = rest => rest
   .replace(/<p class="film-question">/g, '<p class="chapter-coda" data-reveal="rise">')
   .replace(/<div class="actions">\s*([\s\S]*?)\s*<\/div>/g, '<p class="chapter-more" data-reveal="rise">$1</p>');
 const specList = (pairs, label) => `<dl class="spec spec--tools" data-reveal="items"${label ? ` aria-label="${label}"` : ''}>${pairs.map(([dt, dd]) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`).join('')}</dl>`;
-function videoShell() {
-  const film = videoParts(videoPage);
+// One shell for both films: Neon Rain (/video/) and Sunflower (/video/sunflower/, workspace/video/sunflower.mjs).
+function videoShell(page = videoPage, titleId = 'neon-rain-title', modifier = '') {
+  const film = videoParts(page);
   const spec = Object.fromEntries(film.specs);
   const ids = ['film', 'making', 'continuity', 'credits'];
   const entries = [
@@ -539,7 +544,7 @@ function videoShell() {
     { id: 'credits', name: 'Credits', value: film.credits.map(([dt]) => dt).join(' · '), note: '' },
   ].map((e, i) => ({ ...e, dial: two(i + 1) }));
   return `${pageScale(entries.map(e => ({ id: e.id, n: e.dial, name: e.name })))}
-${opening({ id: 'neon-rain-title', eyebrow: film.eyebrow, title: film.title, lede: film.deck, art: SCENES.art })}
+${opening({ id: titleId, eyebrow: film.eyebrow, title: film.title, lede: film.deck, art: SCENES.art, modifier })}
 ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'art') })}
 ${instrumentChapter(entries[0].dial, 'film', 'The film', specList(film.specs, film.specsLabel), { after: `<div class="film-frame" data-reveal="rise">
 ${film.player}
@@ -581,7 +586,8 @@ export function pages() {
   return new Map([
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses, with links to their source. His own skills will be added here.',skillsPage,{ stylesheet: '/skills/style.css', ...instrument('page') })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
-    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Neon Rain, a ten-second AI-made noir film; and a living portrait of him drawn in code.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/portrait/portrait.css', script: '/portrait/about.js', ...instrument('art') })],
+    ['video/sunflower/index.html',frame('/video/sunflower/','Sunflower — Video','Sunflower: a 51-second vertical music edit by Richard Zhu, made entirely in code with Blender and three.js, about a masked hero swinging across a city at night.',videoShell(sunflowerPage, 'sunflower-title', 'opening--compact'),{ image: '/video/assets/sunflower-card.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
+    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; and a living portrait of him drawn in code.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/portrait/portrait.css', script: '/portrait/about.js', ...instrument('art') })],
     ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css', ...instrument('blog') })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css', type: 'article', ...instrument('blog') })]),
     ['colophon/index.html',frame('/colophon/','Colophon',COLOPHON_DESCRIPTION,colophonPage(),{ stylesheet: '/colophon/style.css', ...instrument('page') })],

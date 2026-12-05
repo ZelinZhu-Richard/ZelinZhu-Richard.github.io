@@ -673,11 +673,12 @@ test('room: a quarter of a window between chapters on wide screens, and the phon
 const REBUILT = {
   'about/index.html': { hero: 'about', readout: 4, chapters: ['me', 'experience', 'tools', 'more'], section: '01' },
   'projects/index.html': { hero: 'projects', readout: 3, chapters: ['nexus-tensor-alpha', 'equalvoice', 'apex-analysis'], section: '02' },
-  // Art: Richard, All the Way Down (workspace/zoom) first, so three ways in and a readout of them.
-  'art/index.html': { hero: 'art', readout: 3, chapters: ['zoom', 'neon-rain', 'portrait'], section: '04' },
+  // Art: Richard, All the Way Down (workspace/zoom) first, then the two films and the portrait: four ways in.
+  'art/index.html': { hero: 'art', readout: 4, chapters: ['zoom', 'sunflower', 'neon-rain', 'portrait'], section: '04' },
   // Fun's readout keeps its four ways in; Favourite songs (workspace/spotify) is its fifth chapter.
   'fun/index.html': { hero: 'fun', readout: 4, chapters: ['paper-piano', 'gym', 'domain-expansion', 'flash', 'songs'], section: '05' },
   'video/index.html': { hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },
+  'video/sunflower/index.html': { compact: true, hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },
   // workspace/work/page.mjs's body: its index of all the projects is its own (nav.work-index), not a readout.
   'work/index.html': { hero: 'work', readout: 0, chapters: ['quant', 'on-this-site'], section: '' },
   '404.html': { hero: 'lost', readout: 0, chapters: ['lost'], section: '' },
@@ -732,8 +733,9 @@ test('each rebuilt page: its opening beside its hero, a readout where there are 
   for (const [file, want] of Object.entries(REBUILT)) {
     const html = pages().get(file);
     const opening = between(html, '<section class="opening', '\n</section>');
-    assert.match(opening, /^<section class="opening opening--art" aria-labelledby="[\w-]+">\n<div class="opening-text">\n<p class="eyebrow" data-reveal="eyebrow" data-trace="start">/, file);
-    assert.ok(opening.includes(`<div class="hero-art" aria-hidden="true" data-scene data-parallax-top="72">\n<div class="hero-art-in" data-reveal="art">\n${scenePicture(SCENES[want.hero], { eager: true, sizes: HERO_SIZES })}`), `${file}: the ${want.hero} hero, fetched first`);
+    // (Sunflower's one-word title is long for a phone, so its opening is the compact one.)
+    assert.match(opening, want.compact ? /^<section class="opening opening--art opening--compact" aria-labelledby="[\w-]+">\n<div class="opening-text">\n<p class="eyebrow" data-reveal="eyebrow" data-trace="start">/ : /^<section class="opening opening--art" aria-labelledby="[\w-]+">\n<div class="opening-text">\n<p class="eyebrow" data-reveal="eyebrow" data-trace="start">/, file);
+    assert.ok(opening.includes(`<div class="hero-art" aria-hidden="true" data-scene data-parallax-top="72">\n<div class="hero-art-in" data-reveal="art">\n${scenePicture(SCENES[want.hero], { eager: true, sizes: want.compact ? HERO_SIZES_COMPACT : HERO_SIZES })}`), `${file}: the ${want.hero} hero, fetched first`);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${file}: one h1`);
     // The readout links each chapter, in order.
     const readout = html.includes('<nav class="readout"') ? between(html, '<nav class="readout" aria-label="On this page">', '</nav>') : '';
