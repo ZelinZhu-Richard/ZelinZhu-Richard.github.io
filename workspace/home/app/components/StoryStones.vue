@@ -167,7 +167,7 @@ watch(() => [spotifyCard.open, spotifyCard.loaded, spotifyCard.tracks], async ()
 
 watch(hotId, (id, previous) => {
   focusStone(id);
-  if (id && id !== previous) playHover(indexOf.get(id) ?? 0);
+  if (id && id !== previous) playHover(indexOf.get(id) ?? 0, sceneRef.value);
 });
 
 /** @param {PointerEvent} event @param {string} id */

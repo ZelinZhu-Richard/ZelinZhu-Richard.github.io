@@ -14,7 +14,6 @@
 // for a moment under each hover note it dips 2 dB, and 6 dB more around the notes' own band,
 // so the note sits on top.
 import { HOME_GLOBAL } from '../../contract.mjs';
-import { sceneRef } from './useScene.js';
 
 /** localStorage key for the sound preference: 'on' or 'off'. */
 export const SOUND_KEY = 'rz:sound';
@@ -153,15 +152,16 @@ export function disposeMusic() {
 /**
  * The stones' hover sound, when sound is on.
  * @param {number} index stone index, 0..6
+ * @param {any} [scene] the live scene, when there is one (the caller passes it: this module imports nothing that
+ *   needs an install, so the root tests can load it on a machine with no node_modules)
  */
-export function playHover(index) {
+export function playHover(index, scene = null) {
   if (!soundOn()) return;
   const now = Date.now();
   if (now - lastHover < HOVER_GAP_MS) return;
   lastHover = now;
   // The music makes room for the note (a short dip, never louder).
   music?.duck();
-  const scene = /** @type {any} */ (sceneRef.value);
   if (scene && typeof scene.playHover === 'function') {
     try {
       scene.playHover(index);
