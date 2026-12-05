@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { PARTS, stoneHash } from '../workspace/stones/parts.mjs';
+import { PARTS, stoneHash, stoneNav } from '../workspace/stones/parts.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pages } from '../site/pages.mjs';
@@ -48,10 +48,15 @@ test('the menu is the seven sections, and Now and Experiments are gone', async (
   for (const [file, html] of output) assert.ok(!/href="\/(now|experiments)\//.test(html), `${file} links a retired page`);
 });
 
-test('Art has Neon Rain and its own copy of the living portrait; About keeps its portrait', () => {
+test('Art has Sunflower, Neon Rain and its own copy of the living portrait; About keeps its portrait', () => {
   const output = pages();
   const art = output.get('art/index.html');
   assert.ok(art.includes('href="/video/"'));
+  assert.ok(art.includes('href="/video/sunflower/"'));
+  assert.ok(art.indexOf('id="sunflower"') < art.indexOf('id="neon-rain"'));
+  const film = output.get('video/sunflower/index.html');
+  assert.ok(film.includes('src="/video/assets/sunflower.mp4"'));
+  assert.match(stoneNav('/video/sunflower/'), /<a href="\/art\/" aria-current="page">/);
   assert.equal(art.match(/data-portrait-figure/g)?.length, 1);
   assert.match(art, /<section id="portrait"/);
   assert.match(art, /<script type="module" src="\/portrait\/about\.js"><\/script>/);

@@ -9,3 +9,11 @@ Playback uses native browser controls and starts only when the visitor chooses t
 The description is based on Richard’s supplied production notes: GPT Image artwork; GPT-6 Astra Pro and Codex as production partners; 3D-guided motion, layered rendering, depth-aware compositing, procedural effects, and continuity validation. It includes his role and the prototype’s remaining facial-detail and natural-motion limitations. The 240-frame count describes the delivered video, not the number of generation calls.
 
 From the repository root, run `npm test` and `npm run build`. The production verifier checks the page, stylesheet, poster, and video are present.
+
+## Sunflower
+
+`/video/sunflower/` presents Sunflower, a 51-second vertical music edit made in code (Blender plates composited in three.js). Copy lives in `sunflower.mjs`; it shares `style.css`, where `.film-player--vertical` centres the 9:16 player.
+
+`assets/sunflower.mp4` is an H.264 web encode of the 1080 × 1920, 30 fps master (1,521 frames, AAC audio, metadata at the front for progressive playback). `sunflower-poster.jpg` is frame 1050 (the moon leap) at 720 wide, and `sunflower-card.jpg` is a 16:10 crop of the same frame for the Art and Work cards.
+
+The soundtrack is "Sunflower" by Post Malone and Swae Lee, credited on the page and in the film's end card. It is a non-commercial fan edit; the mask is a homage to Spider-Man, with no affiliation with Marvel or Sony.

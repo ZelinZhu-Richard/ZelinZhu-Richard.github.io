@@ -1,6 +1,7 @@
 import { LINKS, ABOUT, EXPERIENCE, PROJECTS, PUBLICATIONS, SKILLS } from './content.mjs';
 import { skillsPage } from '../workspace/skills/page.mjs';
 import { videoPage } from '../workspace/video/page.mjs';
+import { sunflowerPage } from '../workspace/video/sunflower.mjs';
 import { blogIndex, blogPost, checkPosts, postPath } from '../workspace/blog/page.mjs';
 import { POSTS } from '../workspace/blog/posts.mjs';
 import { choicesPage } from '../workspace/choices/page.mjs';
@@ -124,18 +125,19 @@ ${list.map((p, i) => item(p, i + 1)).join('')}
     PROJECTS.filter(p => p.group === 'research'), `${link('/fun/','Fun')}${link('/research/','Research')}${link('/work/','All work')}`);
   const fun = section('Fun', 'Fun', 'Small camera toys that run in your browser. They use your webcam with MediaPipe; nothing is uploaded. Open one and try it.',
     PROJECTS.filter(p => ['paper-piano', 'gym', 'domain-expansion'].includes(p.id)), `${link('/flash/','Flash')}${link('/art/','Art')}${link('/projects/','Projects')}${link('/work/','All work')}`);
-  // Art: Neon Rain, then a second copy of the About page's living portrait (workspace/portrait/about.js binds to it).
+  // Art: Sunflower, Neon Rain, then a second copy of the About page's living portrait (workspace/portrait/about.js binds to it).
   const art = `<section class="work-intro work-intro--section">
 <div>
 <p class="eyebrow">Art</p>
 <h1>Art</h1>
-<p class="lede">Things I make to look at: a ten-second noir film, and a portrait of me drawn in code.</p>
+<p class="lede">Things I make to look at: two short films, and a portrait of me drawn in code.</p>
 </div>
 </section><section class="work-group work-group--site">
-${item(PROJECTS.find(p => p.id === 'neon-rain'), 1)}
+${item(PROJECTS.find(p => p.id === 'sunflower'), 1)}
+${item(PROJECTS.find(p => p.id === 'neon-rain'), 2)}
 </section><section id="portrait" class="art-portrait" aria-labelledby="portrait-title">
 <header class="work-head">
-<p class="work-num">02</p>
+<p class="work-num">03</p>
 <h2 id="portrait-title">Living portrait</h2>
 <p class="work-context">Code, 2026</p>
 </header>
@@ -154,7 +156,7 @@ ${item(PROJECTS.find(p => p.id === 'neon-rain'), 1)}
 </figure>
 </div>
 </section><aside class="related">
-<p>More</p>${link('/video/','Neon Rain')}${link('/fun/','Fun')}${link('/about/','About me')}</aside>`;
+<p>More</p>${link('/video/sunflower/','Sunflower')}${link('/video/','Neon Rain')}${link('/fun/','Fun')}${link('/about/','About me')}</aside>`;
   const posts = checkPosts(POSTS);
   const about = intro('About','Richard Zhu','High school senior. I work on computer science and economics, and do machine learning research at UNC PRIMES.') + `<section class="biography">
 <div>${ABOUT.paragraphs.map(p=>`<p>${escape(p)}</p>`).join('')}<div class="actions">${link(LINKS.resume,'CV (PDF)')}${link('/contacts/','Contact')}</div>
@@ -218,7 +220,8 @@ ${item(PROJECTS.find(p => p.id === 'neon-rain'), 1)}
   return new Map([
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses and creates, with source repositories and notes on design and testing.',skillsPage,{ stylesheet: '/skills/style.css' })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: an agentic AI filmmaking experiment by Richard Zhu, combining GPT Image, computer graphics, and temporal validation into a 10-second sci-fi noir film.',videoPage,{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css' })],
-    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Neon Rain, a ten-second AI-made noir film, and a living portrait of him drawn in code.',art,{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: ['/work/style.css', '/portrait/portrait.css'], script: '/portrait/about.js' })],
+    ['video/sunflower/index.html',frame('/video/sunflower/','Sunflower — Video','Sunflower: a 51-second vertical music edit by Richard Zhu, made entirely in code with Blender and three.js, about a masked hero swinging across a city at night.',sunflowerPage,{ image: '/video/assets/sunflower-card.jpg', stylesheet: '/video/style.css' })],
+    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; and a living portrait of him drawn in code.',art,{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: ['/work/style.css', '/portrait/portrait.css'], script: '/portrait/about.js' })],
     ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css' })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css' })]),
     ['choices/index.html',frame('/choices/','Choices','A personal map of possible next steps.',choicesPage,{ stylesheet: '/choices/style.css', script: '/choices/tree.js', bodyClass: 'choices-page', robots: 'noindex, nofollow', referrer: 'no-referrer' })],
