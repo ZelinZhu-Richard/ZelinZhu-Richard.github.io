@@ -10,7 +10,7 @@ The user requested `/github/stars/` to organize all of ZelinZhu-Richard’s star
 
 ## Stack and constraints
 
-Preserve the existing static Node build, shared portfolio identity, real HTML routes, and local fonts. Add no runtime service or required credential. All implementation lives under workspace. Existing site integration is made in an isolated checkout.
+Preserve the existing static Node build, shared portfolio identity and real HTML routes. Since December 2026 every page here wears the site's night instrument look (site/DESIGN.md) in the site's own frame, with no font to download. Add no runtime service or required credential. All implementation lives under workspace. Existing site integration is made in an isolated checkout.
 
 ## Workflow
 

@@ -44,12 +44,13 @@ for (const [file, path] of [['index.html', '/daily/'], ['eggs/index.html', '/dai
   test(`${path} has the site header, canonical, og:url and description`, async () => {
     const html = await readFile(join(out, 'daily', file), 'utf8');
     assert.ok(!html.includes('<!-- PORTFOLIO_HEADER -->') && !html.includes('<!-- PORTFOLIO_FOOTER -->'));
-    const header = html.match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0];
+    // On the instrument look (DAILY_LOOK) the header carries its reveal hook and the footer is the scene footer.
+    const header = html.match(/<header class="site-header"(?: data-reveal="header")?>[\s\S]*?<\/header>/)?.[0];
     assert.ok(header, 'site header injected');
     assert.match(header, /class="wordmark"/);
-    assert.match(header, /href="\/daily\/" aria-current="page"><span>\d\d<\/span>Daily</);
+    assert.match(header, /href="\/daily\/" aria-current="page"><span aria-hidden="true">\d\d<\/span> Daily</);
     assert.equal((header.match(/aria-current="page"/g) || []).length, 1, 'only Daily is current in the site nav');
-    assert.match(html, /<footer class="site-footer">/);
+    assert.match(html, /<footer class="site-footer(?: site-footer--scene)?">/);
     assert.ok(html.includes(`<link rel="canonical" href="https://zelinzhu-richard.github.io${path}">`));
     assert.ok(html.includes(`<meta property="og:url" content="https://zelinzhu-richard.github.io${path}">`));
     assert.match(html, /<meta name="description" content="[^"]{40,}">/);

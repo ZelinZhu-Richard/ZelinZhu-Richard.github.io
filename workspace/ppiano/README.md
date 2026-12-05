@@ -6,7 +6,7 @@ A browser-local instrument at `/ppiano/`. Gesture Synth follows the controls dem
 
 From the repository root: `npm run dev`, then open `/ppiano/`. `npm test` includes the app tests. Production assets are copied into `dist/ppiano/` by `buildPaperPiano()`. No backend, microphone, account, telemetry, or camera upload is used. Camera access requires HTTPS or localhost. Permission is requested only after Start camera.
 
-All first-party source, dependency artifacts, samples, tests, and project documentation live in this directory. The app uses the existing portfolio fonts. It does not load the captured homepage runtime.
+All first-party source, dependency artifacts, samples, tests, and project documentation live in this directory. The page is on the site's instrument look: `build.mjs` puts the frame every page has (`instrumentPage()` in `site/pages.mjs`: the live sky, the header, the footer scene) round `index.html`, the body of `<main>`, with a compact opening and the headphones as its picture. `style.css` reads only the look's tokens and loads no font. While the camera runs (and in Performance view) the live sky's canvas is taken out of the layout, so it draws nothing and hand tracking keeps its frame rate. It does not load the captured homepage runtime.
 
 ## Start playing
 
@@ -18,7 +18,7 @@ For literal finger counting, choose **Just count · 1–8**. Keep both hands vis
 
 The visible Hand guide shows finger diagrams, actual chord names for the selected key, and the active chord. Hear a chord previews the first chord without a camera. **Original** restores the reference's manual major/minor tilt and right-hand voicing, octave, volume, and filter controls. Original also retains Left only. Start with both index fingers extended and the right thumb tucked.
 
-Starting Gesture Synth opens **Performance view**: the camera fills the available stage, white hand markers and a chord-colored waveform surround the chord label, and settings can be revealed. Exit performance or Escape returns to the regular layout; Stop shuts down the camera. The hand guide initially collapses in phone-sized performance views so it does not obscure the Start control. Paper mode keeps its calibration layout.
+Starting Gesture Synth opens **Performance view**: the camera fills the available stage, white hand markers and a waveform in ink surround the chord label, which is set in aurora while a chord sounds, and settings can be revealed. Exit performance or Escape returns to the regular layout; Stop shuts down the camera. The hand guide initially collapses in phone-sized performance views so it does not obscure the Start control. Paper mode keeps its calibration layout.
 
 ## Architecture
 

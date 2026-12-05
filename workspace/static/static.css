@@ -1,0 +1,125 @@
+/* /static/ (workspace/static/README.md): one narrow column of text in the upper left, over a full-bleed painting.
+   The page loads no other stylesheet, so everything it needs is here: the instrument look's night (#0c0b19), ink and
+   aurora, and its system sans. The painting's drawing and life are life.js's canvas; nothing here moves. */
+:root{
+  color-scheme:dark;
+  --night:#0c0b19;
+  --ink:#ece9e1;
+  --muted:#b6b2c8;
+  --accent:#39f0a6;
+  --underline:rgb(236 233 225 / .55);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  /* The column's place: 8vw from the left, 10vh from the top, room of 12vh below it; on phones 24px, 28px and 60vh. */
+  --side:8vw;
+  --top:10vh;
+  --foot:12vh;
+  /* The night behind the column (main::before): its strength, and how far it fades out beyond the words, above and
+     below (--feather) and to the sides (--feather-x, wide, so its edge never reads as a line over a bright part). */
+  --hold:.64;
+  --feather:40px;
+  --feather-x:120px
+}
+*,*::before,*::after{box-sizing:border-box}
+/* The night behind the column fades out past the window's right edge on narrow windows: never a sideways scroll. */
+html{overflow-x:hidden;background:var(--night);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:400 18px/1.6 var(--sans)}
+
+/* The column: the name, three paragraphs, the sections, the ways to reach me, the way back. Above the painting. */
+main{position:relative;z-index:1;width:min(34rem,100% - 2 * var(--side));margin:0 0 0 var(--side);padding:var(--top) 0 var(--foot)}
+/* Behind the column, and only there, a field of night that moves with the words and fades out beyond them on every
+   side (no box, no edge). With the wash below it holds the text at 7:1 or more over any part of any
+   painting, white included, at any window size and scroll (tests/static.test.mjs). */
+main::before{content:"";position:absolute;z-index:-1;top:calc(var(--top) - var(--feather));bottom:calc(var(--foot) - var(--feather));left:calc(0px - var(--feather-x));right:calc(0px - var(--feather-x));pointer-events:none;background:rgb(12 11 25 / var(--hold));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--feather-x),#000 calc(100% - var(--feather-x)),transparent),linear-gradient(transparent,#000 var(--feather),#000 calc(100% - var(--feather)),transparent);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,transparent,#000 var(--feather-x),#000 calc(100% - var(--feather-x)),transparent),linear-gradient(transparent,#000 var(--feather),#000 calc(100% - var(--feather)),transparent);mask-composite:intersect}
+h1{margin:0 0 22px;font-size:30px;font-weight:500;line-height:1.2;letter-spacing:-.012em}
+p{margin:0 0 1em}
+a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;text-decoration-color:var(--underline)}
+main p a{font-weight:600}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(hover:hover){a:hover{color:var(--accent);text-decoration-color:var(--accent)}}
+.row{margin:28px 0 0}
+.row+.row{margin-top:6px}
+.row ul{display:flex;flex-wrap:wrap;gap:0 18px;margin:0;padding:0;list-style:none}
+.row a,.switch a{display:inline-block;padding:6px 0}
+/* A finger (tablets, landscape phones): every link at least 44px tall (18px at 1.6 plus 18px). */
+@media(pointer:coarse){.row a,.switch a{padding:9px 0}}
+.switch{margin:22px 0 0}
+
+/* The painting: fixed behind everything, covering the window, anchored to its bottom right so its detail stays low
+   and right and the calm upper left stays behind the text. html[data-scene] (the head's switch; "shanghai" in the
+   HTML) shows one: the default is display:none otherwise and, being lazy, never fetched; the other is only added
+   (from its <template>) when it is chosen. */
+.scene{display:none;position:fixed;inset:0;z-index:0;margin:0;pointer-events:none}
+html[data-scene="shanghai"] .scene--shanghai,html[data-scene="aurora"] .scene--aurora{display:block}
+.scene picture{display:block;width:100%;height:100%}
+.scene img{display:block;width:100%;height:100%;object-fit:cover;object-position:100% 100%}
+/* The drawing (life.js): while the head waits for it (html[data-life="opening"], at most 6 s) the painting is held
+   back and the window is its deep indigo ground. life.js's canvas lies exactly over the picture, under the wash, and
+   is shown only once life.js has taken over (without JavaScript, never). */
+html[data-life="opening"] .scene{background:#12112a}
+html[data-life="opening"] .scene img{visibility:hidden}
+.scene canvas{display:none;position:absolute;inset:0;width:100%;height:100%}
+.scene canvas.on{display:block}
+/* A thin night wash over the whole painting, stronger towards the top left: .36 at the left edge, .3 at the column's
+   right edge, fading over the next 22vw to almost nothing, and a little more at the top. */
+.scene::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(180deg,rgb(12 11 25 / .2) 0%,rgb(12 11 25 / 0) 55%),
+  linear-gradient(90deg,rgb(12 11 25 / .36) 0%,rgb(12 11 25 / .3) calc(var(--side) + 34rem),rgb(12 11 25 / .08) calc(var(--side) + 34rem + 22vw),rgb(12 11 25 / .04) 100%)}
+
+/* Its name, small, in the bottom right corner, over a feathered patch of night (no box, no edge) whose full-strength
+   core reaches past both ends of the row; beside it, once life.js runs, two small buttons: "Replay drawing", and
+   "Still picture" (or, when still, the way back to motion). life.js keeps all motion out from under it. */
+.corner{position:fixed;right:24px;bottom:16px;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 18px;margin:0;font-size:12px;line-height:1.4;letter-spacing:.02em;color:var(--muted)}
+.corner::before{content:"";position:absolute;inset:-16px -64px;z-index:-1;background:radial-gradient(farthest-side,rgb(12 11 25 / .84) 72%,rgb(12 11 25 / 0))}
+.caption{margin:0}
+.caption span{display:none}
+.life-controls{display:none;gap:0 14px;margin:0}
+html.life .life-controls{display:flex}
+.life-controls button{margin:0;padding:6px 0;border:0;background:none;font:inherit;letter-spacing:inherit;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;text-decoration-color:var(--underline)}
+.life-controls button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(hover:hover){.life-controls button:hover{color:var(--accent);text-decoration-color:var(--accent)}}
+.life-controls button:active{color:var(--accent);text-decoration-color:var(--accent);text-decoration-thickness:2px}
+/* A finger: each button at least 44px tall (12px at 1.4 plus 28px). */
+@media(pointer:coarse){.life-controls button{padding:14px 0}}
+html[data-scene="shanghai"] .caption--shanghai,html[data-scene="aurora"] .caption--aurora{display:inline}
+
+/* Under 940px the corner, with its buttons about 290px wide, would reach the column's lines (a phone held sideways,
+   a small window): there it ends the column instead, in the flow, over the column's night and its own patch; the
+   caption first, so the buttons, when they come, go after it and nothing moves. */
+@media(max-width:939px){
+  .corner{position:relative;right:auto;bottom:auto;margin-top:18px}
+  .life-controls{order:1}
+}
+
+/* Phones: the phone painting (the <source> under 700px), the column 24px from the edges and as wide as the window
+   allows, the wash from the top down, the night behind the column a little stronger (the column fills most of the
+   window here, over the painting's lower part too), and the caption at the end of the column (above). Below the
+   column, room to scroll the words away and see the whole painting. */
+@media(max-width:699px){
+  :root{--side:24px;--top:28px;--foot:60vh;--hold:.72;--feather:24px;--feather-x:24px}
+  body{font-size:17px}
+  main{width:auto;margin:0;padding:var(--top) max(var(--side),env(safe-area-inset-right)) var(--foot) max(var(--side),env(safe-area-inset-left))}
+  main::before{left:0;right:0}
+  h1{font-size:28px}
+  .row a,.switch a{padding:9px 0}
+  .row ul{column-gap:16px}
+  .scene::after{background:linear-gradient(180deg,rgb(12 11 25 / .3) 0%,rgb(12 11 25 / .16) 70%,rgb(12 11 25 / .08) 100%)}
+  .corner::before{display:none}
+}
+
+/* Tall windows from 700px (a tablet held upright): the phone painting (PHONE in page.mjs), the wide type and column,
+   and room below the column to scroll the words away and see the painting's lower part, where its detail is. */
+@media(min-width:700px) and (max-aspect-ratio:4/5){
+  :root{--foot:48vh}
+}
+
+@media print{
+  .scene,.corner,main::before{display:none!important}
+  html,body{background:#fff;color:#000}
+  a{color:#000;text-decoration-color:#000}
+  main{width:auto;margin:0;padding:0}
+  /* On paper a link is its address: where to write, and where the profiles are. */
+  main a[href^="mailto:"]::after{content:" (" attr(href) ")";font-weight:400}
+  main a[href^="https:"]::after{content:" (" attr(href) ")";font-weight:400;overflow-wrap:anywhere}
+}

@@ -1,13 +1,13 @@
 export const videoPage = `<article class="film-page">
 <header class="film-intro">
 <div>
-<p class="eyebrow">Film experiment · 2026</p>
+<p class="eyebrow"><a href="/art/">Art</a> · Film experiment · 2026</p>
 <h1>Neon Rain</h1>
 </div>
 <p class="film-deck">A ten-second noir clip. I made it from generated stills and 3D motion instead of a text-to-video model.</p>
 </header>
 <figure class="film-player">
-<video controls playsinline preload="none" poster="/video/assets/neon-rain-poster.jpg" width="1920" height="1080" aria-label="Neon Rain, a short film by Richard Zhu" aria-describedby="film-caption">
+<video controls playsinline preload="none" data-poster="/video/assets/neon-rain-poster.webp" width="1920" height="1080" aria-label="Neon Rain, a short film by Richard Zhu" aria-describedby="film-caption">
 <source src="/video/assets/neon-rain.mp4" type="video/mp4">
 Your browser does not support embedded video. <a href="/video/assets/neon-rain.mp4">Download Neon Rain</a> to watch it.
 </video>
@@ -52,5 +52,5 @@ Your browser does not support embedded video. <a href="/video/assets/neon-rain.m
 <div><dt>What I did</dt><dd>Concept, art direction, the character and set specs, the agent workflow, reviewing each pass, and running production.</dd></div>
 <div><dt>Tools</dt><dd>GPT Image, GPT-6 Astra Pro, Codex, Python, ModernGL, FFmpeg, procedural animation, depth-aware compositing, automated checks.</dd></div>
 </dl>
-<aside class="related"><p>More projects</p><a href="/work/">Work</a><a href="/contacts/">Contact</a></aside>
+<aside class="related"><p>More</p><a href="/art/">Art</a><a href="/art/#portrait">Living portrait</a><a href="/work/">All work</a></aside>
 </article>`;

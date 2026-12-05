@@ -482,3 +482,78 @@
 }
 @media(max-width:380px){.hero-stats{grid-template-columns:1fr}}
 .daily .chip-button[aria-pressed="true"]:disabled{opacity:1}
+
+/* =====================================================================================================
+   The instrument look (site/DESIGN.md), when build.mjs's DAILY_LOOK puts html[data-look="instrument"] on the page.
+   Scoped, so the older look above is untouched. The opening is the shared component (portfolio.css); the app's
+   blocks keep their own structure (their headings are rendered by app/), on the instrument's tokens: hairlines in
+   --line and --line-strong instead of ink rules, the graduated scale on top of each block, the system sans.
+   The pet plates, the farm and the rarity and difficulty inks (app/format.js) are the game's own stage and data.
+   ===================================================================================================== */
+/* The body must not become a scroll container (the motion system and the sky listen to the window's scroll). */
+html[data-look="instrument"] body.daily-page{overflow-x:clip}
+html[data-look="instrument"] .daily{padding-bottom:0}
+/* Daily's own two pages, as a small reading on a scale: the current one in aurora. */
+html[data-look="instrument"] .daily-nav{position:relative;gap:0 24px;padding:6px 0 0;font-family:var(--font-ui);font-size:15px}
+html[data-look="instrument"] .daily-nav a{color:var(--muted);border-bottom:1px solid transparent}
+html[data-look="instrument"] .daily-nav [aria-current]{color:var(--ink);border-bottom-color:var(--accent)}
+html[data-look="instrument"] .daily-nav a:hover{color:var(--ink);border-color:var(--line-strong)}
+html[data-look="instrument"] .daily-nav [aria-current]:hover{border-color:var(--accent)}
+/* The opening: the status line under the lede; the four stats follow it as the page's readout. */
+html[data-look="instrument"] .opening .status-slot{margin-top:28px}
+html[data-look="instrument"] .opening .status-line{font-size:13px}
+html[data-look="instrument"] .daily>.hero-stats{position:relative;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 28px;border-color:var(--line-strong)}
+html[data-look="instrument"] .daily>.hero-stats:empty{display:none}
+html[data-look="instrument"] .stat-label{font-size:11.5px;letter-spacing:.12em;color:var(--faint)}
+html[data-look="instrument"] .stat-window{font-weight:500;letter-spacing:-.012em}
+
+/* Lines and surfaces: solid cards, hairlines in the major-tick colour, no hard shadows. */
+html[data-look="instrument"] :is(.panel,.hunger-panel,.pet-card,.finish,.settings-block,.hatchery,.egg-card,.last-opened,.morning-card,.table-wrap,.receipts,.dialog,.pair-panel--merge,.trinket-slots span,.quest-dot,.bar,.tick-box,.food-math .total){border-color:var(--line-strong)}
+/* An unticked tick and a form field have no other edge than this line, so it is --faint (5.8:1 on the card), not a
+   hairline (WCAG 1.4.11 asks 3:1 of a control's boundary); --line-strong stays for decorative hairlines. */
+html[data-look="instrument"] .tick-box{stroke:var(--faint)}
+html[data-look="instrument"] .pet-card{border-top-color:var(--tier)}
+html[data-look="instrument"] .hatchery{border-top-color:var(--tier,var(--line-strong))}
+html[data-look="instrument"] :is(.finish,.dialog,.pick[aria-pressed="true"]){box-shadow:none}
+html[data-look="instrument"] :is(.ladder,.odds-table) thead th{border-bottom-color:var(--line-strong)}
+html[data-look="instrument"] .food-row>*{border-top-color:var(--line-strong)}
+html[data-look="instrument"] :is(.field input,.field select,.dialog input,.tag-pick select){border-color:var(--faint);font-family:var(--font-ui)}
+/* The dialogs dim the night page with the night, not with the older look's warm ink (the literal first, for a
+   ::backdrop that does not inherit the custom properties). */
+html[data-look="instrument"] .dialog::backdrop{background:rgb(12 11 25 / .6);background:color-mix(in srgb,var(--sky-top,#0c0b19) 60%,transparent)}
+html[data-look="instrument"] .check input{accent-color:var(--accent)}
+/* Controls: hairline boxes in the sans; the primary action is marked in aurora, never filled with it. */
+html[data-look="instrument"] :is(.button,.pill-button,.raise-toggle,.chip-button,.mode-chip,.text-button){font-family:var(--font-ui)}
+html[data-look="instrument"] .button{border-color:var(--line-strong);font-size:14.5px}
+html[data-look="instrument"] .button:hover:not(:disabled){border-color:var(--ink);background:var(--card)}
+html[data-look="instrument"] .button--accent{border-color:var(--accent);background:var(--card);color:var(--ink)}
+html[data-look="instrument"] .button--accent:hover:not(:disabled){border-color:var(--accent);background:var(--paper-2);color:var(--accent)}
+html[data-look="instrument"] .pill-button{border-color:var(--line-strong)}
+html[data-look="instrument"] .raise-toggle[aria-expanded="true"]{border-color:var(--accent);background:var(--card);color:var(--ink)}
+html[data-look="instrument"] .mode-chip--owner{border-color:var(--line-strong)}
+html[data-look="instrument"] .text-button{text-decoration-color:var(--accent);text-underline-offset:.24em}
+
+/* Blocks: the graduated scale on top of each (portfolio.css --rule-down), room between them, headings in the
+   instrument's scale. A panel's title is a small heading even though it is an h2. */
+html[data-look="instrument"] :is(.today-grid,.block){position:relative;margin-top:clamp(72px,12vh,140px);padding-top:30px;border-top:0;background:var(--rule-down)}
+html[data-look="instrument"] .block{padding-bottom:0}
+html[data-look="instrument"] .today-grid{padding-bottom:0}
+html[data-look="instrument"] .section-head{gap:8px 28px;margin-bottom:28px}
+html[data-look="instrument"] .section-title--md{font-size:clamp(23px,16px + .85vw,29px);letter-spacing:-.018em}
+html[data-look="instrument"] :is(.panel-title,.sub-title){font-size:clamp(19px,16px + .3vw,21px);font-weight:600;letter-spacing:-.012em}
+html[data-look="instrument"] .dialog h2{font-size:clamp(23px,16px + .85vw,29px);letter-spacing:-.018em}
+html[data-look="instrument"] :is(.mono-label,.eyebrow-mono){font-size:11.5px;letter-spacing:.12em;color:var(--faint)}
+html[data-look="instrument"] .resources{padding:28px 0 0}
+html[data-look="instrument"] :is(.hunger-label,.backpack-name,.how-t,.shop-name,.pick-name,.hatch-title,.last-title,.morning-title){font-weight:500;letter-spacing:-.012em}
+html[data-look="instrument"] .how{border-bottom-color:var(--line)}
+
+@media(max-width:1099px){
+  html[data-look="instrument"] .daily>.hero-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  html[data-look="instrument"] :is(.today-grid,.block){margin-top:64px;padding-top:26px}
+}
+@media(max-width:380px){html[data-look="instrument"] .daily>.hero-stats{grid-template-columns:1fr}}
+@media print{
+  html[data-look="instrument"] :is(.today-grid,.block){background:none;border-top:1px solid var(--line-strong)}
+}

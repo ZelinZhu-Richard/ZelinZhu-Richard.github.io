@@ -60,15 +60,17 @@ test('overlapping bubbles push apart', () => {
   assert.ok(bubbles[0].vx < bubbles[1].vx);
 });
 
-test('About and Research load the bubbles and keep the plain tag list for screen readers', () => {
+test('About loads the bubbles and keeps the plain tag list for screen readers', () => {
   const output = pages();
-  for (const file of ['about/index.html', 'research/index.html']) {
-    const html = output.get(file);
-    assert.match(html, /<link rel="stylesheet" href="\/tag-bubbles\/bubbles\.css">/, file);
-    assert.match(html, /<script type="module" src="\/tag-bubbles\/bubbles\.js"><\/script>/, file);
-    assert.match(html, /<ul class="tags">/, file);
-  }
-  assert.match(output.get('about/index.html'), /<script type="module" src="\/portrait\/about\.js"><\/script>/);
+  const html = output.get('about/index.html');
+  assert.match(html, /<link rel="stylesheet" href="\/tag-bubbles\/bubbles\.css">/);
+  assert.match(html, /<script type="module" src="\/tag-bubbles\/bubbles\.js"><\/script>/);
+  assert.match(html, /<ul class="tags">/);
+  assert.match(html, /<script type="module" src="\/portrait\/about\.js"><\/script>/);
+  // Research moved to the instrument look (site/DESIGN.md), which has no gradient toys: its keywords are a plain list.
+  const research = output.get('research/index.html');
+  assert.doesNotMatch(research, /\/tag-bubbles\//);
+  assert.match(research, /<ul class="keywords" aria-label="Keywords">/);
 });
 
 test('the page script is decoration only, and sound is off until the visitor turns it on', async () => {
@@ -77,4 +79,16 @@ test('the page script is decoration only, and sound is off until the visitor tur
   assert.match(source, /let soundOn = false;/);
   assert.match(source, /prefers-reduced-motion/);
   assert.deepEqual(BUBBLE_FILES.sort(), ['bubbles.css', 'bubbles.js', 'physics.js']);
+});
+
+test('the float runs only while a field is seen and not paused, and never reads layout every frame', async () => {
+  const source = await readFile(new URL('../bubbles.js', import.meta.url), 'utf8');
+  const loop = source.slice(source.indexOf('function frame('), source.indexOf('const watch = new IntersectionObserver'));
+  assert.match(loop, /if \(!running\(\)\) return;/, 'no frame is asked for once nothing can be seen');
+  assert.doesNotMatch(loop, /clientWidth|clientHeight|getBoundingClientRect/, 'sizes are cached, read on resize');
+  assert.match(source, /const running = \(\) => !document\.hidden && !paused\(\) && fields\.some\(f => f\.visible\);/);
+  assert.match(source, /document\.addEventListener\('visibilitychange', sync\);/);
+  assert.match(source, /document\.addEventListener\('motion-held', sync\);/);
+  const css = await readFile(new URL('../bubbles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bubble-field\.is-still \.bubble::before\{animation-play-state:paused\}/, 'the rims stop with it');
 });

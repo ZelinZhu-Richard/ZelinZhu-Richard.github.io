@@ -113,11 +113,11 @@
 .now-course h3{
   margin:0 0 6px
 }
-.experience .now-course .now-note{
+.now-course .now-note{
   margin:0 0 16px;
   color:var(--muted)
 }
-.experience .now-course .now-lines{
+.now-course .now-lines{
   display:flex;
   flex-wrap:wrap;
   gap:6px 32px;
@@ -342,3 +342,38 @@
     opacity:1
   }
 }
+
+/* ---- The page body on the instrument markup (page.mjs): the courses as rows inside their chapter ---- */
+.now-courses{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--line)}
+.now-course{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:24px 0 26px;border-top:1px solid var(--line)}
+.now-course-meta{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+.chapter-body>.now-eyebrow{margin:0 0 20px}
+
+/* ---- The instrument look (site/DESIGN.md): its tokens, the system sans, nothing that blinks or pulses ---- */
+html[data-look="instrument"] .now-currently{margin:28px 0 0;padding:0;border:0;background:none;font-family:var(--font-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+html[data-look="instrument"] .now-currently-label{color:var(--faint)}
+html[data-look="instrument"] .now-caret{animation:none;opacity:1}
+html[data-look="instrument"] .now-eyebrow{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+/* The status is a reading on a label, not a badge: mono caps on a small tick, no box, no fill. */
+html[data-look="instrument"] .now-chip,html[data-look="instrument"] :is(.now-chip--enrolled,.now-chip--sitting-in,.now-chip--auditing,.now-chip--self-study){padding:0;border:0;background:none;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+html[data-look="instrument"] .now-chip::before{content:"";display:inline-block;width:1px;height:10px;margin-right:9px;background:var(--line-strong);vertical-align:-1px}
+html[data-look="instrument"] .now-chip--enrolled::before{background:var(--accent)}
+html[data-look="instrument"] .now-where{font-size:12.5px;color:var(--muted)}
+html[data-look="instrument"] .now-course .now-note{font-size:16.5px;line-height:1.55}
+html[data-look="instrument"] .now-course .now-lines{font-size:13px}
+/* The timeline: a hairline in the major-tick colour, square markers, the next one in aurora (no pulse). */
+html[data-look="instrument"] .now-rail::before{background:var(--line-strong)}
+html[data-look="instrument"] .now-dot{border-color:var(--line-strong);background:var(--paper)}
+html[data-look="instrument"] .now-milestone--done .now-dot{border-color:var(--ink);background:var(--ink)}
+html[data-look="instrument"] .now-milestone--next .now-dot{border-color:var(--accent);background:var(--accent)}
+html[data-look="instrument"] .now-when{font-size:12px;letter-spacing:.06em}
+html[data-look="instrument"] .now-milestone-body p{font-size:16.5px;line-height:1.55}
+html[data-look="instrument"] .now-month[hidden]{display:none}
+html[data-look="instrument"] .now-stats{border-color:var(--line-strong)}
+html[data-look="instrument"] .now-stats dt{font-size:11.5px;letter-spacing:.12em;color:var(--faint)}
+html[data-look="instrument"] .now-stats dd{font-family:var(--font-display);font-weight:500;letter-spacing:-.02em}
+html[data-look="instrument"] .now-month-link{padding:0;border-bottom:0;font-family:var(--font-ui);font-size:15px}
+html[data-look="instrument"] .now-closing{position:relative;margin-top:clamp(120px,22vh,260px);padding-top:30px;border-top:0;background:var(--rule-down);color:var(--faint)}
+@media(max-width:700px){html[data-look="instrument"] .now-closing{margin-top:88px}}
+@media print{html[data-look="instrument"] .now-closing{background:none;border-top:1px solid var(--line-strong)}}
+html[data-look="instrument"] .now-month{padding:30px 0 0}

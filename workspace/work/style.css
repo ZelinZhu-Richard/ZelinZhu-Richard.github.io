@@ -1,33 +1,9 @@
-/* /work/ — builds on the tokens in /portfolio.css. Rules: site/DESIGN.md */
+/* /work/ (workspace/work/page.mjs), which is on the instrument look: the base rules for a project row, which the
+   scoped block below sets in the look's type and spacing. Tokens from /portfolio.css. Rules: site/DESIGN.md */
 
-/* Intro: title on the left, a plain index of projects on the right. */
-.work-intro{
-  display:grid;
-  grid-template-columns:7fr 5fr;
-  gap:40px 8%;
-  align-items:end;
-  padding:72px 0 104px
-}
-.work-intro h1{max-width:9ch}
-.work-intro .lede{margin-bottom:0}
-.work-index ol{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--ink);font-family:var(--font-mono);font-size:14px}
-.work-index li{border-top:1px solid var(--line)}
-.work-index li:first-child{border-top-color:var(--ink)}
+.work-index ol{list-style:none;margin:0;padding:0;font-family:var(--font-mono);font-size:14px}
 .work-index a{display:grid;grid-template-columns:3ch 1fr auto;gap:14px;padding:9px 2px}
 .work-index a span:first-child,.work-index a span:last-child{color:var(--muted)}
-
-/* Groups */
-.work-group{padding-bottom:40px}
-.work-group-head{
-  display:flex;
-  flex-wrap:wrap;
-  align-items:baseline;
-  gap:6px 24px;
-  padding:16px 0 0;
-  border-top:2px solid var(--ink)
-}
-.work-group-title{font-size:15px;font-family:var(--font-mono);letter-spacing:.02em;text-transform:uppercase;margin:0}
-.work-group-head p{margin:0;font-size:16px;color:var(--muted)}
 
 /* One project */
 .work-item{
@@ -37,10 +13,9 @@
   border-top:1px solid var(--line);
   scroll-margin-top:24px
 }
-.work-group-head+.work-item{border-top:0;padding-top:40px}
-.work-head{min-width:0}
+.work-head,.work-body{min-width:0}
 .work-num{font-family:var(--font-mono);font-size:13px;color:var(--muted);margin:0 0 10px}
-.work-head h2{font-size:clamp(32px,3.4vw,48px);margin-bottom:8px}
+.work-head :is(h2,h3){font-size:clamp(32px,3.4vw,48px);line-height:1.05;letter-spacing:-.035em;margin-bottom:8px}
 .work-context{font-family:var(--font-mono);font-size:13px;color:var(--muted);margin:0}
 .work-summary{
   font-family:var(--font-display);
@@ -51,58 +26,55 @@
   max-width:30ch
 }
 .work-desc{max-width:62ch;margin-bottom:22px}
-.work-facts{margin:0;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--ink)}
-.work-facts div{padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}
-.work-facts dt{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.work-facts dd{margin:2px 0 0;font-size:15px;line-height:1.4}
-.work-item .actions{margin-top:22px}
-
-/* Larger projects: name on the left (stays in view), write-up and a real artifact on the right. */
-.work-item--research{grid-template-columns:4fr 8fr;grid-template-areas:"head body" "head media"}
-.work-item--research .work-head{grid-area:head;align-self:start;position:sticky;top:24px}
-.work-item--research .work-body{grid-area:body}
-.work-item--research .work-code{grid-area:media}
-
-.work-code{margin:8px 0 0;border:1px solid var(--line);background:var(--stage);color:var(--on-stage)}
-.work-code figcaption{margin:0;padding:8px 14px;border-bottom:1px solid #ffffff2a;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#c9c5bb}
-.work-code pre{margin:0;padding:18px 16px 20px;overflow-x:auto;font-family:var(--font-mono);font-size:14px;line-height:1.7;tab-size:2}
-
-/* Site experiments: tighter rows, with a screenshot on the right. */
-.work-item--site{grid-template-columns:3fr 5fr 4fr;padding:44px 0}
-.work-item--site .work-head h2{font-size:clamp(28px,2.6vw,38px)}
-.work-item--site .work-summary{font-size:clamp(19px,1.6vw,22px)}
-.work-item--site .work-facts{grid-template-columns:1fr}
-.work-item--site .work-facts div{display:grid;grid-template-columns:7ch 1fr;gap:10px;align-items:baseline}
-.work-item--site .work-facts dd{margin:0}
-.work-shot{margin:4px 0 0;border:1px solid var(--ink);background:var(--card);box-shadow:var(--shadow);align-self:start}
-.work-shot img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top left}
-.work-item--site:nth-of-type(even) .work-shot{transform:rotate(.5deg)}
-.work-item--site:nth-of-type(odd) .work-shot{transform:rotate(-.4deg)}
 
 @media(hover:hover) and (pointer:fine){
   .work-index a:hover span{color:var(--accent)}
 }
 
-@media(max-width:1000px){
-  .work-item--site{grid-template-columns:4fr 8fr;grid-template-areas:"head body" "head shot"}
-  .work-item--site .work-head{grid-area:head}
-  .work-item--site .work-body{grid-area:body}
-  .work-item--site .work-shot{grid-area:shot;max-width:520px}
-}
-@media(max-width:700px){
-  .work-intro{grid-template-columns:1fr;padding:44px 0 64px}
-  .work-item,.work-item--research,.work-item--site{grid-template-columns:1fr;grid-template-areas:none;padding:40px 0}
-  .work-item--research .work-head,.work-item--site .work-head{position:static;grid-area:auto}
-  .work-item--research .work-body,.work-item--research .work-code,.work-item--site .work-body,.work-item--site .work-shot{grid-area:auto}
-  .work-facts{grid-template-columns:1fr}
-  .work-code pre{font-size:13px}
-  .work-item--site .work-shot{transform:none;box-shadow:3px 3px 0 var(--ink)}
-}
-@media(prefers-reduced-motion:reduce){
-  .work-shot{transform:none!important}
-}
+/* =====================================================================================================
+   The instrument look (site/DESIGN.md), for /work/ (workspace/work/page.mjs). Scoped, so a page without
+   html[data-look="instrument"] keeps the rules above. Tokens and type from portfolio.css's instrument block. A row's
+   facts, links, screenshot and code excerpt are the shared project parts (.spec--facts, .chapter-more, .shot,
+   .artifact), styled in portfolio.css as on /projects/; this file sets only the readout and the row around them.
+   ===================================================================================================== */
+/* Every project as a readout of links below the opening: number, name, year. A graduated rule on top. */
+html[data-look="instrument"] .work-index{position:relative;padding-top:28px}
+html[data-look="instrument"] .work-index ol{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0;padding:0;list-style:none;border-bottom:0;font-family:var(--font-ui);font-size:15px}
+html[data-look="instrument"] .work-index li,html[data-look="instrument"] .work-index li:first-child{min-width:0;border-top:0;border-left:1px solid var(--line)}
+html[data-look="instrument"] .work-index li:nth-child(4n+1){border-left:0}
+html[data-look="instrument"] .work-index a{display:flex;flex-direction:column;gap:4px;height:100%;padding:10px 20px 14px}
+html[data-look="instrument"] .work-index li:nth-child(4n+1) a{padding-left:0}
+html[data-look="instrument"] .work-index a span.dial{color:var(--faint)}
+html[data-look="instrument"] .work-index-name{font-family:var(--font-display);font-size:clamp(17px,14px + .35vw,20px);font-weight:500;line-height:1.25;letter-spacing:-.012em;color:var(--ink);transition:color .15s ease}
+html[data-look="instrument"] .work-index a span.work-index-year{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .work-index a:hover .work-index-name{color:var(--accent)}}
 
-/* Section pages (/projects/, /experiments/): a short intro, then the same project rows. */
-.work-intro--section{grid-template-columns:1fr;padding-bottom:56px}
-.work-intro--section h1{max-width:none}
-.work-intro--section+.work-group>.work-item:first-child{border-top:2px solid var(--ink);padding-top:40px}
+/* One project, one dense row inside its group's chapter (the rail holds the group's heading, so the row's own head is
+   not pinned): hairlines between rows; the name as a plate title, the one-liner as a small lead, the write-up muted. */
+html[data-look="instrument"] .work-list{border-bottom:1px solid var(--line)}
+html[data-look="instrument"] .work-list>.work-item,html[data-look="instrument"] .work-list>.work-item--research,html[data-look="instrument"] .work-list>.work-item--site{display:block;padding:36px 0 44px;border-top:1px solid var(--line)}
+html[data-look="instrument"] .work-list .work-head{position:static;margin-bottom:18px}
+html[data-look="instrument"] .work-num{margin-bottom:8px;font-size:11.5px;letter-spacing:.12em;color:var(--faint)}
+html[data-look="instrument"] .work-head :is(h2,h3){margin-bottom:6px;font-size:clamp(23px,16px + .85vw,29px);font-weight:600;line-height:1.2;letter-spacing:-.018em}
+html[data-look="instrument"] .work-context{font-size:12px;letter-spacing:.04em;color:var(--muted)}
+html[data-look="instrument"] .work-summary{max-width:28em;margin-bottom:14px;font-weight:400;font-size:clamp(19px,15px + .5vw,23px);line-height:1.36;letter-spacing:-.012em;color:var(--ink)}
+html[data-look="instrument"] .work-desc{max-width:34em;margin-bottom:24px;font-size:16.5px;line-height:1.6;color:var(--muted)}
+html[data-look="instrument"] .work-list .chapter-more{margin-top:22px}
+html[data-look="instrument"] .work-list>.work-item>:is(.shot,.artifact){max-width:640px;margin:28px 0 0}
+
+@media(max-width:1099px){
+  html[data-look="instrument"] .work-index ol{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}
+  html[data-look="instrument"] .work-index li:nth-child(4n+1){border-left:1px solid var(--line)}
+  html[data-look="instrument"] .work-index li:nth-child(4n+1) a{padding-left:20px}
+  html[data-look="instrument"] .work-index li:nth-child(odd){border-left:0}
+  html[data-look="instrument"] .work-index li:nth-child(odd) a{padding-left:0}
+}
+@media(max-width:560px){
+  html[data-look="instrument"] .work-index ol{grid-template-columns:minmax(0,1fr);row-gap:0}
+  html[data-look="instrument"] .work-index li,html[data-look="instrument"] .work-index li:nth-child(n){border-left:0;border-top:1px solid var(--line)}
+  html[data-look="instrument"] .work-index li:first-child{border-top:0}
+  html[data-look="instrument"] .work-index li:nth-child(n) a{padding:10px 0}
+}
+@media print{
+  html[data-look="instrument"] .work-index{display:none}
+}

@@ -1,146 +1,150 @@
-/* Domain Expansion. Paper page, ink camera stage. Tokens come from /portfolio.css; rules in site/DESIGN.md. */
-.domain-page{--stage-muted:#b4b0a7;--stage-line:#4a4741}
-.domain-page::before{display:none}
-.domain-main{width:min(1240px,92%);margin:0 auto}
+/* Domain Expansion on the instrument look (site/DESIGN.md; build.mjs puts the site's frame round it, DESIGN.md here has
+   the details). The camera sits on the dark stage inside the panel's solid night; the effect picker and the controls
+   are ruled, labels in mono, one accent (aurora) for focus, the live camera and the expanded domain. Overlays on the
+   stage are solid fills with a 1px border. Instrument tokens only, every rule scoped to the look, no font file. */
 
-/* Title */
-.title-row{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:end;gap:20px 6%;padding:48px 0 32px}
-.title-row .eyebrow{margin-bottom:14px}
-.title-row h1{margin:0;font-size:clamp(40px,4.6vw,68px);line-height:1;letter-spacing:-.045em}
-.title-row h1 span{display:block;margin-top:12px;font-family:var(--font-mono),"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.4;letter-spacing:.2em;color:var(--muted)}
-.title-row>p{margin:0;max-width:46ch;font-size:19px;line-height:1.5}
+/* The panel the camera sits on (.app-panel) and the line above it (.app-intro) are portfolio.css's, shared by the four
+   app pages. */
 
-/* Effect picker */
-.domain-page .experience{padding:0;border-top:0}
-.effect-picker{display:flex;align-items:center;gap:18px;padding:0 0 14px}
-.effect-picker>span{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.effect-picker [role="radiogroup"]{display:flex;gap:8px;flex-wrap:wrap}
-.effect-option{position:relative;cursor:pointer}
-.effect-option input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-.effect-option>span{display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 16px;border:1px solid var(--ink);background:var(--card);font-family:var(--font-mono);font-size:13px;line-height:1.3}
-.effect-option input:checked+span{background:var(--ink);color:var(--paper)}
-.effect-option input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
-.effect-option [lang]{font-size:12px}
+/* The title's Chinese name, under it, small (领域展开). On phones the title is set a size smaller than other pages', so
+   "Expansion" fits a 360px window on one line. */
+html[data-look="instrument"] .domain-page .opening h1 .title-aside{display:block;margin-top:.5em;font-family:var(--font-mono);font-size:14px;font-weight:400;line-height:1.4;letter-spacing:.2em;color:var(--muted)}
+@media(max-width:899px){html[data-look="instrument"] .domain-page .opening h1{font-size:clamp(44px,12.5vw,72px)}}
 
-/* Camera stage */
-.arena{position:relative;isolation:isolate;overflow:hidden;background:var(--stage);color:var(--paper);min-height:480px;height:min(64vw,630px);max-height:75svh;border:1px solid var(--ink)}
-#camera{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-#view{position:absolute;inset:0;width:100%;height:100%;visibility:hidden}
-.arena[data-state="live"] #view{visibility:visible}
-.arena-top,.arena-bottom{position:absolute;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:16px;z-index:2;pointer-events:none}
-.arena-top{top:0;padding:16px;justify-content:flex-end}
-.arena-bottom{bottom:0;padding:16px}
-#camera-label,.status,#domain-label{background:var(--stage);border:1px solid var(--stage-line);color:var(--paper);padding:5px 10px;font-family:var(--font-mono);font-size:12px;line-height:1.4}
-#camera-label,#domain-label{letter-spacing:.06em;white-space:nowrap}
-.status{display:flex;gap:10px;align-items:center;font-size:13px}
-.status-dot{width:8px;height:8px;background:var(--faint);flex-shrink:0}
-.arena[data-state="live"] .status-dot{background:var(--paper)}
-.arena[data-active="true"] .status-dot{background:var(--accent)}
-.arena[data-active="true"] #domain-label{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+/* The panel is also what goes fullscreen (.experience, app.js); portfolio.css gives an About section of that name a
+   rule and a padding of its own, which this one does not take. */
+html[data-look="instrument"] .experience.app-panel{border-top:0}
+html[data-look="instrument"] .app-panel [hidden]{display:none!important}
+html[data-look="instrument"] .app-panel :is(button,input){font:inherit}
 
-/* Idle intro on the stage: text left, guide drawing right */
-.intro{position:relative;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);grid-template-rows:1fr auto auto auto auto 1fr;column-gap:6%;height:100%;padding:64px clamp(24px,5vw,72px) 76px;text-align:left}
-.frame-guide{grid-column:2;grid-row:1/-1;align-self:center;width:100%;max-width:380px;justify-self:end}
-.frame-guide svg{display:block;width:100%;height:auto;overflow:visible}
-.intro h2{grid-column:1;grid-row:2;color:var(--paper);font-size:clamp(30px,3.4vw,46px);margin:0 0 16px;max-width:16ch}
-.intro>p{grid-column:1;grid-row:3;margin:0 0 26px;max-width:46ch;font-size:17px;line-height:1.55;color:var(--stage-muted)}
-.intro>.start-trigger{grid-column:1;grid-row:4;justify-self:start}
-.local-note{grid-column:1;grid-row:5;margin-top:14px;font-family:var(--font-mono);font-size:12px;color:var(--stage-muted)}
+/* The effect picker: three native radios drawn as square ruled options; the chosen one is an inverted control. */
+html[data-look="instrument"] .effect-picker{display:flex;align-items:center;gap:18px;padding:0 0 14px}
+html[data-look="instrument"] .effect-picker>span{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] .effect-picker [role="radiogroup"]{display:flex;flex-wrap:wrap;gap:8px}
+html[data-look="instrument"] .effect-option{position:relative;cursor:pointer}
+html[data-look="instrument"] .effect-option input{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+html[data-look="instrument"] .effect-option>span{display:flex;align-items:center;gap:8px;min-height:44px;padding:10px 16px;border:1px solid var(--line-strong);background:var(--inset);font-family:var(--font-mono);font-size:13px;line-height:1.3;color:var(--muted)}
+html[data-look="instrument"] .effect-option input:checked+span{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+html[data-look="instrument"] .effect-option input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
+html[data-look="instrument"] .effect-option [lang]{font-size:12px}
 
-.loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;background:var(--stage);z-index:3;padding:30px clamp(24px,5vw,72px)}
-.loading p{font-family:var(--font-display);font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:22px 0 8px;color:var(--paper)}
-.loading>span:last-child{font-family:var(--font-mono);font-size:13px;color:var(--stage-muted)}
-.loading-mark{width:28px;height:28px;border:1px solid var(--stage-line);border-top-color:var(--paper);border-right-color:var(--paper);animation:turn 1.6s linear infinite}
-@keyframes turn{to{transform:rotate(360deg)}}
-[hidden]{display:none!important}
+/* The camera stage */
+html[data-look="instrument"] .arena{position:relative;isolation:isolate;height:min(64vw,630px);min-height:480px;max-height:75svh;overflow:hidden;border:1px solid var(--line-strong);background:var(--stage);color:var(--on-stage)}
+html[data-look="instrument"] #camera{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+html[data-look="instrument"] #view{position:absolute;inset:0;width:100%;height:100%;visibility:hidden}
+html[data-look="instrument"] .arena[data-state="live"] #view{visibility:visible}
+html[data-look="instrument"] :is(.arena-top,.arena-bottom){position:absolute;left:0;right:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:16px;pointer-events:none}
+html[data-look="instrument"] .arena-top{top:0;justify-content:flex-end;padding:16px}
+html[data-look="instrument"] .arena-bottom{bottom:0;padding:16px}
+html[data-look="instrument"] :is(#camera-label,.status,#domain-label){padding:5px 10px;border:1px solid var(--line-strong);background:var(--stage);font-family:var(--font-mono);font-size:12px;line-height:1.4;color:var(--muted)}
+html[data-look="instrument"] :is(#camera-label,#domain-label){letter-spacing:.08em;white-space:nowrap}
+html[data-look="instrument"] .status{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--on-stage)}
+html[data-look="instrument"] .status-dot{flex-shrink:0;width:8px;height:8px;background:var(--faint)}
+html[data-look="instrument"] .arena[data-state="live"] .status-dot{background:var(--on-stage)}
+html[data-look="instrument"] .arena[data-active="true"] .status-dot{background:var(--accent)}
+html[data-look="instrument"] .arena[data-active="true"] #domain-label{border-color:var(--accent);color:var(--accent)}
 
-/* Buttons */
-.domain-page button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:11px 18px;border:1px solid var(--ink);border-radius:0;background:var(--card);color:var(--ink);font-family:var(--font-mono);font-size:14px;line-height:1.3;transition:transform .12s ease,box-shadow .12s ease}
-.domain-page button.primary{background:var(--ink);color:var(--paper)}
-.domain-page button:disabled{background:var(--paper-2);border-color:var(--line);color:var(--muted);cursor:default}
-.domain-page .intro button.primary{gap:20px;padding:12px 20px;background:var(--paper);border-color:var(--paper);color:var(--ink)}
-.primary svg,.fullscreen svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
-.domain-page button:active:not(:disabled){transform:none;box-shadow:none}
+/* The idle intro on the stage: the words on the left, the line drawing of the hands on the right */
+html[data-look="instrument"] .intro{position:relative;display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);grid-template-rows:1fr auto auto auto auto 1fr;column-gap:6%;height:100%;padding:64px clamp(24px,5vw,72px) 76px;text-align:left}
+html[data-look="instrument"] .frame-guide{grid-column:2;grid-row:1/-1;align-self:center;justify-self:end;width:100%;max-width:380px}
+html[data-look="instrument"] .frame-guide svg{display:block;width:100%;height:auto;overflow:visible}
+html[data-look="instrument"] .intro h2{grid-column:1;grid-row:2;max-width:16ch;margin:0 0 16px;font-size:clamp(30px,3.4vw,46px);line-height:1.08;letter-spacing:-.03em;color:var(--on-stage)}
+html[data-look="instrument"] .intro>p{grid-column:1;grid-row:3;max-width:46ch;margin:0 0 26px;font-size:17px;line-height:1.55;color:var(--muted)}
+html[data-look="instrument"] .intro>.start-trigger{grid-column:1;grid-row:4;justify-self:start}
+html[data-look="instrument"] .local-note{grid-column:1;grid-row:5;margin-top:14px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+
+html[data-look="instrument"] .loading{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:30px clamp(24px,5vw,72px);background:var(--stage)}
+html[data-look="instrument"] .loading p{margin:22px 0 8px;font-family:var(--font-display);font-size:30px;font-weight:600;line-height:1.15;letter-spacing:-.02em;color:var(--on-stage)}
+html[data-look="instrument"] .loading>span:last-child{font-family:var(--font-mono);font-size:13px;color:var(--muted)}
+html[data-look="instrument"] .loading-mark{width:28px;height:28px;border:1px solid var(--line-strong);border-top-color:var(--on-stage);border-right-color:var(--on-stage);animation:domain-turn 1.6s linear infinite}
+@keyframes domain-turn{to{transform:rotate(360deg)}}
+
+/* Buttons: square; the primary one is an inverted control (ink with night text), the others are ruled. */
+html[data-look="instrument"] .app-panel button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:11px 18px;border:1px solid var(--line-strong);border-radius:0;background:var(--inset);color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.3;cursor:pointer}
+html[data-look="instrument"] .app-panel button.primary{border-color:var(--ink);background:var(--ink);color:var(--paper);font-weight:500}
+html[data-look="instrument"] .app-panel button:disabled{border-color:var(--line);background:var(--card);color:var(--muted);cursor:default}
+html[data-look="instrument"] .app-panel .intro button.primary{gap:20px;padding:12px 20px}
+html[data-look="instrument"] .app-panel :is(.primary,.fullscreen) svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.5;stroke-linecap:square;stroke-linejoin:miter}
 @media(hover:hover) and (pointer:fine){
-  .domain-page button:hover:not(:disabled){transform:translate(-2px,-2px);box-shadow:var(--shadow)}
-  .domain-page button.primary:hover:not(:disabled){box-shadow:4px 4px 0 var(--accent)}
-  .effect-option:hover input:not(:checked)+span{background:var(--paper-2)}
-  .help a:hover,.domain-footer a:hover{color:var(--accent);border-color:var(--accent);text-decoration-color:var(--accent)}
+  html[data-look="instrument"] .app-panel button:hover:not(:disabled){border-color:var(--ink)}
+  html[data-look="instrument"] .app-panel button.primary:hover:not(:disabled){border-color:var(--accent)}
+  html[data-look="instrument"] .effect-option:hover input:not(:checked)+span{background:var(--line);color:var(--ink)}
+  html[data-look="instrument"] :is(.help,.below-stage) a:hover{color:var(--accent)}
 }
-.domain-page button:focus-visible,.domain-page input:focus-visible,.domain-page summary:focus-visible,.domain-page a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
-.arena button:focus-visible{outline-color:var(--paper)}
+html[data-look="instrument"] .app-panel :is(button,input,a):focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 
-/* Controls below the stage */
-.control-bar{display:flex;align-items:center;justify-content:space-between;gap:28px;border-bottom:1px solid var(--ink);padding:16px 0}
-.camera-controls{display:flex;gap:10px}
-.pixel-control{display:flex;align-items:center;gap:18px;margin-left:auto}
-.pixel-control label{font-family:var(--font-mono);font-size:13px;color:var(--muted);white-space:nowrap}
-.pixel-control output{display:inline-block;min-width:26px;margin-left:8px;color:var(--ink);font-variant-numeric:tabular-nums}
-.pixel-control input{width:160px;min-height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
-.experience:has(#pixel-control[hidden]) .fullscreen{margin-left:auto}
-.error{font-size:16px;line-height:1.55;color:var(--ink);background:var(--card);border:1px solid var(--danger);border-left-width:4px;padding:14px 18px;margin:16px 0 0;max-width:75ch}
+/* Controls under the stage */
+html[data-look="instrument"] .control-bar{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:16px 0 0}
+html[data-look="instrument"] .camera-controls{display:flex;gap:10px}
+html[data-look="instrument"] .pixel-control{display:flex;align-items:center;gap:18px;margin-left:auto}
+html[data-look="instrument"] .pixel-control label{font-family:var(--font-mono);font-size:13px;white-space:nowrap;color:var(--muted)}
+html[data-look="instrument"] .pixel-control output{display:inline-block;min-width:26px;margin-left:8px;font-variant-numeric:tabular-nums;color:var(--ink)}
+html[data-look="instrument"] .pixel-control input{width:160px;min-height:44px;margin:0;accent-color:var(--accent);cursor:pointer}
+html[data-look="instrument"] .experience:has(#pixel-control[hidden]) .fullscreen{margin-left:auto}
+html[data-look="instrument"] .error{max-width:75ch;margin:16px 0 0;padding:14px 18px;border:1px solid var(--line-strong);border-left:4px solid var(--ink);background:var(--card);font-size:16px;line-height:1.55;color:var(--ink)}
 
-.below-stage{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px 6%;padding:18px 0 56px}
-.below-stage p{margin:0;max-width:60ch;font-size:18px}
-.below-stage>span{font-family:var(--font-mono);font-size:12px;line-height:1.55;color:var(--muted)}
+/* Under the panel, in the reading column: what to do with the chosen effect, the honest note, the help, the links */
+html[data-look="instrument"] .below-stage{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px 6%;padding:24px 0 48px}
+html[data-look="instrument"] .below-stage p{max-width:60ch;margin:0;font-size:18px;color:var(--ink)}
+html[data-look="instrument"] .below-stage>span{font-family:var(--font-mono);font-size:12px;line-height:1.55;color:var(--muted)}
+html[data-look="instrument"] .help{padding:8px 0 10px;background:var(--rule-down)}
+html[data-look="instrument"] .help summary{width:fit-content;padding:14px 0 10px;font-family:var(--font-mono);font-size:14px;color:var(--ink);cursor:pointer}
+html[data-look="instrument"] .help>div{max-width:34em;padding:6px 0 10px;font-size:17px;line-height:1.65;color:var(--muted)}
+html[data-look="instrument"] .help p{margin:0 0 14px}
+html[data-look="instrument"] .help a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
 
-/* Help and footer */
-.help{border-top:1px solid var(--ink);padding:8px 0 10px}
-.help summary{font-family:var(--font-mono);font-size:14px;cursor:pointer;padding:10px 0;width:fit-content}
-.help>div{max-width:68ch;padding:6px 0 10px;font-size:17px;line-height:1.65}
-.help p{margin-bottom:14px}
-.help a,.domain-footer a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:var(--ink)}
-.domain-footer{display:flex;flex-wrap:wrap;gap:12px 28px;font-family:var(--font-mono);font-size:13px;padding:22px 0 32px;border-top:1px solid var(--ink)}
-
-/* Fullscreen keeps controls below the stage, on paper */
-.experience:fullscreen{background:var(--paper);padding:16px;display:flex;flex-direction:column;justify-content:center;width:100%;height:100%}
-.experience:fullscreen .arena{flex:1;height:auto;max-height:none;min-height:0;width:100%}
-.experience:fullscreen .control-bar{flex-shrink:0}
+/* Fullscreen: the panel alone, its controls under the stage that fills the rest */
+html[data-look="instrument"] .experience:fullscreen{display:flex;flex-direction:column;justify-content:center;width:100%;height:100%;margin:0;padding:16px;background:var(--paper)}
+html[data-look="instrument"] .experience:fullscreen .arena{flex:1;width:100%;height:auto;min-height:0;max-height:none}
+html[data-look="instrument"] .experience:fullscreen .control-bar{flex-shrink:0}
+html[data-look="instrument"] .experience:fullscreen>.plate-marks{display:none}
 
 @media(max-width:1000px){
-  .title-row{grid-template-columns:1fr;align-items:start}
-  .arena{height:570px}
-  .intro{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
-  .control-bar{gap:16px}
-  .pixel-control{gap:10px}
-  .pixel-control input{width:120px}
-  .below-stage{grid-template-columns:1fr}
+  html[data-look="instrument"] .arena{height:570px}
+  html[data-look="instrument"] .intro{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  html[data-look="instrument"] .control-bar{gap:16px}
+  html[data-look="instrument"] .pixel-control{gap:10px}
+  html[data-look="instrument"] .pixel-control input{width:120px}
+  html[data-look="instrument"] .below-stage{grid-template-columns:1fr}
 }
 @media(max-width:700px){
-  .domain-main{width:calc(100% - 32px)}
-  .title-row{padding:32px 0 24px}
-  .title-row h1{font-size:40px}
-  .title-row h1 span{font-size:12px;margin-top:10px}
-  .title-row>p{font-size:17px}
-  .effect-picker{display:block}
-  .effect-picker>span{display:block;margin-bottom:8px}
-  .effect-option>span{padding:10px 12px;font-size:12px}
-  .arena{height:580px;min-height:480px;max-height:none}
-  .arena-top,.arena-bottom{padding:12px}
-  #camera-label{font-size:11px}
-  .status{font-size:12px}
-  #domain-label{display:none}
-  .intro{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:40px 20px 64px}
-  .frame-guide{width:250px;max-width:85%;margin:0 0 18px;justify-self:auto}
-  .fire-guide{width:240px}
-  .intro h2{font-size:30px;margin-bottom:12px}
-  .intro>p{font-size:15px;margin-bottom:20px}
-  .local-note{font-size:11px}
-  .control-bar{display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px 0}
-  .camera-controls{gap:8px}
-  .domain-page button{padding:11px 14px}
-  .pixel-control{grid-column:1/-1;grid-row:2;justify-content:space-between;margin:0;width:100%}
-  .pixel-control input{width:60%}
-  .fullscreen{padding:12px!important}
-  .fullscreen span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-  .below-stage{padding:16px 0 40px}
-  .below-stage p{font-size:17px}
-  .domain-footer{font-size:12px}
-  .experience:fullscreen{padding:10px}
+  html[data-look="instrument"] .effect-picker{display:block}
+  html[data-look="instrument"] .effect-picker>span{display:block;margin-bottom:8px}
+  html[data-look="instrument"] .effect-option>span{padding:10px 12px;font-size:12px}
+  html[data-look="instrument"] .arena{height:580px;min-height:480px;max-height:none}
+  html[data-look="instrument"] :is(.arena-top,.arena-bottom){padding:12px}
+  html[data-look="instrument"] #camera-label{font-size:11px}
+  html[data-look="instrument"] .status{font-size:12px}
+  html[data-look="instrument"] #domain-label{display:none}
+  html[data-look="instrument"] .intro{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:40px 20px 64px}
+  html[data-look="instrument"] .frame-guide{justify-self:auto;width:250px;max-width:85%;margin:0 0 18px}
+  html[data-look="instrument"] .fire-guide{width:240px}
+  html[data-look="instrument"] .intro h2{margin-bottom:12px;font-size:30px}
+  html[data-look="instrument"] .intro>p{margin-bottom:20px;font-size:15px}
+  html[data-look="instrument"] .local-note{font-size:11px}
+  html[data-look="instrument"] .control-bar{display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px 0 0}
+  html[data-look="instrument"] .camera-controls{gap:8px}
+  html[data-look="instrument"] .app-panel button{padding:11px 14px}
+  html[data-look="instrument"] .pixel-control{grid-column:1/-1;grid-row:2;justify-content:space-between;width:100%;margin:0}
+  html[data-look="instrument"] .pixel-control input{width:60%}
+  html[data-look="instrument"] .app-panel .fullscreen{padding:12px}
+  html[data-look="instrument"] .fullscreen span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html[data-look="instrument"] .below-stage{padding:16px 0 40px}
+  html[data-look="instrument"] .below-stage p{font-size:17px}
+  html[data-look="instrument"] .experience:fullscreen{padding:10px}
 }
 @media(max-height:600px) and (min-width:701px){
-  .arena{min-height:440px;max-height:none}
-  .intro h2{font-size:34px}
-  .frame-guide{max-width:280px}
+  html[data-look="instrument"] .arena{min-height:440px;max-height:none}
+  html[data-look="instrument"] .intro h2{font-size:34px}
+  html[data-look="instrument"] .frame-guide{max-width:280px}
 }
-@media(prefers-reduced-motion:reduce){.domain-page *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* While the camera is starting or running, the live sky steps aside so hand tracking keeps its frame rate: its canvas
+   is taken out of the layout, which workspace/skyfield reads as off screen (its IntersectionObserver), so it draws
+   nothing at all, and the static CSS sky and the margins' stars stand in. Stop brings it back. */
+html[data-look="instrument"] body:has(#arena:not([data-state="idle"])) .skyfield{display:none}
+html[data-look="instrument"] body:has(#arena:not([data-state="idle"])) .sky-sides{opacity:1}
+
+@media(prefers-reduced-motion:reduce){
+  html[data-look="instrument"] .app-panel *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

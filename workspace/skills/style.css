@@ -1,39 +1,19 @@
-/* /skills/ — paper-and-ink tokens from /portfolio.css (site/DESIGN.md). */
-.skills-intro {
-  padding-bottom: 72px;
-}
+/* /skills/ — tokens from /portfolio.css (site/DESIGN.md). The opening and the chapters are the shared instrument
+   components; this file styles only the skill rows and the jump links, and what they need on the older look. */
 
-/* Heading left, entries right: a 4/6 split, not a card grid. */
-.skill-section {
-  display: grid;
-  grid-template-columns: 1fr 1.5fr;
-  gap: 8%;
-  padding: 48px 0 80px;
-  border-top: 1px solid var(--ink);
-  scroll-margin-top: 32px;
-}
-
-.skill-section h2 {
-  font-size: clamp(30px, 3.4vw, 46px);
-  margin-bottom: 0;
-  text-wrap: balance;
-}
-
+/* One dense row per skill, hairlines between them: the list keeps its density, however long it grows. */
 .skill-list {
   list-style: none;
   padding: 0;
   margin: 0;
   min-width: 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .skill-list li {
-  scroll-margin-top: 32px;
-}
-
-.skill-list li + li {
-  margin-top: 32px;
-  padding-top: 32px;
+  padding: 22px 0 24px;
   border-top: 1px solid var(--line);
+  scroll-margin-top: 32px;
 }
 
 .skill-heading {
@@ -41,11 +21,10 @@
   align-items: baseline;
   gap: 6px 16px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .skill-heading h3 {
-  font-size: 28px;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -56,19 +35,27 @@
 
 .skill-author {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
-.skill-list p,
-.skill-empty {
-  max-width: 65ch;
-  margin-bottom: 0;
+.skill-list p {
+  max-width: 36em;
+  margin: 0;
   color: var(--muted);
 }
 
-.skill-list .actions {
-  margin-top: 20px;
+.skill-list .chapter-more {
+  margin-top: 16px;
+}
+
+/* The jump links under the lede; the chapters scroll into view below the header. */
+.skills-jump {
+  margin-top: 28px;
+}
+
+.chapter[id^="skills-i-"] {
+  scroll-margin-top: 32px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -77,18 +64,27 @@
   }
 }
 
-@media (max-width: 700px) {
-  .skills-intro {
-    padding-bottom: 48px;
-  }
+/* ---- The instrument look (site/DESIGN.md): its tokens, its sans and its type scale ---- */
+html[data-look="instrument"] .skill-author {
+  letter-spacing: .04em;
+  color: var(--faint);
+}
 
-  .skill-section {
-    grid-template-columns: 1fr;
-    gap: 24px;
-    padding: 36px 0 48px;
-  }
+html[data-look="instrument"] .skill-list p {
+  font-size: 16.5px;
+  line-height: 1.55;
+}
 
-  .skill-heading h3 {
-    font-size: 24px;
+html[data-look="instrument"] .skill-list .chapter-more {
+  margin-top: 16px;
+}
+
+html[data-look="instrument"] .skill-heading h3 a {
+  border-bottom: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-look="instrument"] .skill-heading h3 a:hover {
+    color: var(--accent);
   }
 }

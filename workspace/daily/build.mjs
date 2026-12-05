@@ -2,7 +2,9 @@ import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { pages } from '../../site/pages.mjs';
+import { LOOKS, MOTION_BOOT, pages } from '../../site/pages.mjs';
+import { SCENES, opening, two } from '../../site/instrument.mjs';
+import { PARTS } from '../stones/parts.mjs';
 
 const source = fileURLToPath(new URL('.', import.meta.url));
 
@@ -31,24 +33,109 @@ async function copyTree(from, to) {
   }
 }
 
-export function siteChrome() {
-  const work = pages().get('work/index.html');
-  const header = work.match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0];
-  const footer = work.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)?.[0] || '';
-  if (!header || !header.includes('href="/daily/"')) throw new Error('Daily navigation is missing.');
-  const active = header.replaceAll(' aria-current="page"', '').replace('href="/daily/"', 'href="/daily/" aria-current="page"');
-  return { header: active, footer };
+// ---- The page look (site/DESIGN.md) ----
+// Daily builds its own HTML (pages/*.html), so it takes the site's chrome from a page site/pages.mjs renders: the
+// header, the footer and, on the instrument look, what frame() puts in the head and at the top of the body (the
+// motion boot line and module, the live sky's canvas, the margins' sky, the crank, the drawn line). /research/ is
+// the source: it is the approved instrument page, with the scene footer.
+// DAILY_LOOK: 'instrument' puts both Daily pages on it (December 2026). What Daily's own app does on purpose,
+// app/backend.js fetching /daily/snapshot.json and app/cloud.js reading Supabase, whose address app/cloud-config.js
+// holds (workspace/daily/README: Sync), is the one exception tools/verify.mjs makes to its rule that nothing an
+// instrument page runs asks another host. null renders the older look (the same chrome every page had on it and the
+// template's own hero), which the tests still check.
+export const DAILY_LOOK = 'instrument';
+// The opening's illustration on /daily/ (the asset contract in workspace/scenes; Now shares it).
+export const DAILY_HERO = SCENES.daily;
+const CHROME_SOURCE = 'research/index.html';
+const take = (html, pattern, what) => {
+  const found = html.match(pattern)?.[0];
+  if (!found) throw new Error(`Daily: no ${what} in ${CHROME_SOURCE} to share.`);
+  return found;
+};
+
+/** The site header (Daily marked as the current page) and footer, for the given look. */
+export function siteChrome({ look = DAILY_LOOK } = {}) {
+  const page = pages().get(CHROME_SOURCE);
+  const header = take(page, /<header class="site-header"[^>]*>[\s\S]*?<\/header>/, 'site header');
+  if (!header.includes('href="/daily/"')) throw new Error('Daily navigation is missing.');
+  const active = header.replace(/ aria-current="[^"]*"/g, '').replace('href="/daily/"', 'href="/daily/" aria-current="page"');
+  const footer = take(page, /<footer class="site-footer[^"]*"[^>]*>[\s\S]*?<\/footer>/, 'site footer');
+  if (look === 'instrument') return { header: active, footer };
+  // The older look: the same header without the motion system's hooks, and the plain footer (its invitation, the
+  // site index and the last line), as frame() writes for a page without a look.
+  const plain = active.replace(' data-reveal="header"', '').replace(/\n<span class="rule rule--up" aria-hidden="true"><span><\/span><\/span>/, '');
+  const call = take(footer, /<p class="footer-call"[^>]*>[\s\S]*?<\/p>|<p(?: data-parallax="\d+")?>[\s\S]*?<\/p>/, 'footer invitation').replace(/^<p[^>]*>|<\/p>$/g, '');
+  const index = take(footer, /<nav class="footer-index"[\s\S]*?<\/nav>/, 'site index');
+  const bottom = take(footer, /<div class="footer-bottom">[\s\S]*?<\/div>/, 'footer line');
+  return { header: plain, footer: `<footer class="site-footer">\n<p>${call}</p>\n${index}\n${bottom}\n</footer>` };
 }
 
-export async function renderPage(template, path) {
-  const { header, footer } = siteChrome();
-  const html = (await readFile(join(source, template), 'utf8'))
+/** What frame() writes at the top of an instrument page's body, with Daily's own sky preset. */
+export function instrumentBody(preset = 'daily') {
+  const page = pages().get(CHROME_SOURCE);
+  const start = take(page, /<body[^>]*>\n/, 'body').length + page.indexOf('<body');
+  const prefix = page.slice(start, page.indexOf('<a class="skip-link"'));
+  if (!prefix.includes('<canvas class="skyfield"') || !prefix.includes('class="crank"')) throw new Error(`Daily: ${CHROME_SOURCE} no longer starts with the sky and the crank.`);
+  return prefix.replace(/(<canvas class="skyfield" aria-hidden="true" data-preset=")[\w-]+(")/, `$1${preset}$2`);
+}
+
+// The pages' copy stays in their templates (pages/*.html: the hero's eyebrow, title and lede; workspace/og's cards
+// are checked against it). On the instrument look the hero becomes the shared opening (site/instrument.mjs opening()):
+// the page's name as the giant title, its place among the seven in the eyebrow, and the old title as the lede's first
+// sentence. The app's own slots (app/daily.js fills the status line and the four stats) stay, once each; the stats
+// follow the opening as its readout, so the opening keeps one subject. art: the illustration; Eggs, a page of Daily,
+// shows Daily's, as the Neon Rain page shows Art's.
+export const OPENINGS = Object.freeze({
+  'pages/index.html': { title: 'Daily', art: true },
+  'pages/eggs.html': { title: 'Eggs', art: true },
+});
+const DAILY_PART = PARTS.findIndex(p => p.id === 'daily') + 1;
+const HERO = /<section class="hero(?: hero--single)?" aria-labelledby="([\w-]+)">\n<div class="hero-copy">\n<p class="eyebrow-mono">Daily · ([^<]+)<\/p>\n<h1 id="\1">([^<]+)<\/h1>\n<p class="lede">([^<]+)<\/p>(\n<div id="status-line" class="status-slot"><\/div>)?\n<\/div>(\n<div id="hero-stats" class="hero-stats"><\/div>)?\n<\/section>/;
+
+/** A template's hero, read into its parts: { id, label, first, lede, status, stats } (null when there is none). */
+export function readHero(template) {
+  const m = HERO.exec(template);
+  return m && { id: m[1], label: m[2], first: m[3], lede: m[4], status: Boolean(m[5]), stats: Boolean(m[6]), markup: m[0] };
+}
+
+/** The hero as the instrument look's opening. o: OPENINGS[template]. */
+export function dailyOpening(hero, o) {
+  const label = hero.label.charAt(0).toUpperCase() + hero.label.slice(1);
+  return `${opening({
+    id: hero.id,
+    eyebrow: `${two(DAILY_PART)} / ${two(PARTS.length)} · ${label}`,
+    title: o.title,
+    lede: `${hero.first} ${hero.lede}`,
+    after: hero.status ? '<div id="status-line" class="status-slot"></div>' : '',
+    art: o.art ? DAILY_HERO : null,
+  })}${hero.stats ? '\n<div id="hero-stats" class="hero-stats"></div>' : ''}`;
+}
+
+/** A Daily page: its template with the site's chrome, and on the instrument look the head and body hooks too. */
+export async function renderPage(template, path, { look = DAILY_LOOK } = {}) {
+  const { header, footer } = siteChrome({ look });
+  let html = (await readFile(join(source, template), 'utf8'))
     .replace('<!-- PORTFOLIO_HEADER -->', header)
     .replace('<!-- PORTFOLIO_FOOTER -->', footer);
+  if (look === 'instrument') {
+    const hero = readHero(html);
+    if (!hero || !OPENINGS[template]) throw new Error(`Daily page ${template}: its hero is not the shape build.mjs reads (readHero()), or OPENINGS has no entry for it.`);
+    html = html.replace(hero.markup, dailyOpening(hero, OPENINGS[template]));
+    const { theme, ambient } = LOOKS.instrument;
+    html = html
+      .replace('<html lang="en">', '<html lang="en" data-look="instrument">')
+      .replace('<meta name="viewport" content="width=device-width, initial-scale=1">', '<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="color-scheme" content="dark">')
+      .replace(/<meta name="theme-color" content="[^"]*">/, `<meta name="theme-color" content="${theme}">`)
+      .replace('<script src="/portfolio.js" defer></script>', `<script src="/portfolio.js" defer></script>\n${MOTION_BOOT}\n<script type="module" src="/motion/motion.js"></script>`)
+      .replace(/<body class="daily-page">\n/, `<body class="daily-page" data-ambient-background="${ambient}">\n${instrumentBody('daily')}`);
+    if (!html.includes('data-look="instrument"') || !html.includes(MOTION_BOOT) || !html.includes('data-ambient-background="off"')) throw new Error(`Daily page ${template} did not take the instrument look's hooks.`);
+  }
   const canonical = `https://zelinzhu-richard.github.io${path}`;
   if (!html.includes(`<link rel="canonical" href="${canonical}">`) || !html.includes(`<meta property="og:url" content="${canonical}">`)) {
     throw new Error(`Daily page ${template} must carry canonical and og:url for ${canonical}.`);
   }
+  const left = html.match(/<!-- PORTFOLIO_[A-Z]+ -->/);
+  if (left) throw new Error(`Daily page ${template} has a placeholder left: ${left[0]}`);
   return html;
 }
 

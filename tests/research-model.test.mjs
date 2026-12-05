@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createResearchCatalog } from '../workspace/github-stars/research-catalog.mjs';
 import {
-  createResearchCatalog,
   folderUrl,
   folderRepos,
   folderChildren,

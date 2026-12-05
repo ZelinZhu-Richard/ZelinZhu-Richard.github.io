@@ -1,18 +1,60 @@
+// Tests for the blog index and post bodies (../page.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blogIndex, blogPost, checkPosts, formatDate, postPath } from '../page.mjs';
+import { readFile } from 'node:fs/promises';
+import { BLOG_HERO, blogIndex, blogPost, checkPosts, formatDate, postPath } from '../page.mjs';
 import { POSTS } from '../posts.mjs';
 
 const post = (over = {}) => ({ slug: 'first-post', title: 'Tom & <Jerry>', date: '2026-11-12', summary: 'A "short" note.', body: '<p>Hello.</p>', ...over });
+const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 test('the shipped posts are publishable', () => {
   assert.doesNotThrow(() => checkPosts(POSTS));
 });
 
-test('an empty blog says so instead of showing placeholder posts', () => {
+test('an empty blog says so in the chapter lead instead of showing placeholder posts', () => {
   const html = blogIndex([]);
-  assert.match(html, /No posts yet/);
-  assert.doesNotMatch(html, /<ol class="blog-list">/);
+  assert.match(html, /<p class="chapter-lead" data-reveal="rise" data-fill>No posts yet\. The first ones are on the way\.<\/p>/);
+  assert.doesNotMatch(html, /<ol class="blog-list"/);
+});
+
+test('the index opens on the instrument markup: eyebrow, the title, the lede, the feed, the illustration', () => {
+  const html = blogIndex([]);
+  assert.match(html, /^<nav class="page-scale" aria-label="Page scale">[\s\S]*?<a href="#posts"><span class="scale-n">06\.1<\/span> <span class="scale-name">Posts<\/span><\/a>/);
+  assert.ok(html.includes('<section class="opening opening--art" aria-labelledby="blog-title">\n<div class="opening-text">\n<p class="eyebrow" data-reveal="eyebrow" data-trace="start">06 / 07</p>\n<h1 id="blog-title" data-reveal="lines" data-parallax-top="14">Blog</h1>\n<p class="lede" data-reveal="rise" data-fill>Notes on what I’m building and learning, written as I go.</p>\n<p class="blog-feed" data-reveal="rise"><a href="/blog/feed.xml">RSS feed</a></p>\n</div>'));
+  assert.equal(html.split('/blog/feed.xml').length, 2, 'the feed is linked once');
+  // The hero contract: /scenes/blog-hero.webp at 1800x1500 and its small file at 900x750, eager, decorative.
+  assert.deepEqual(BLOG_HERO, { src: '/scenes/blog-hero.webp', sm: '/scenes/blog-hero-sm.webp', width: 1800, height: 1500, smWidth: 900, smHeight: 750 });
+  assert.ok(html.includes('<source media="(max-width: 899px)" srcset="/scenes/blog-hero-sm.webp" width="900" height="750">\n<img src="/scenes/blog-hero.webp" srcset="/scenes/blog-hero-sm.webp 900w, /scenes/blog-hero.webp 1800w" sizes="min(55vw, 108vh - 104px)" alt="" width="1800" height="1500" loading="eager" fetchpriority="high" decoding="async">'));
+  // One chapter, 06.1 Posts, with its rule, giant numeral and pinned heading.
+  assert.ok(html.includes('<section id="posts" class="chapter" aria-labelledby="posts-title" data-trace="stop">\n<span class="rule rule--down" aria-hidden="true" data-reveal="rule"><span></span></span>\n<header class="chapter-rail"><span class="chapter-numeral" aria-hidden="true" data-drift="44">01</span><h2 id="posts-title" data-reveal="lines"><span class="dial" data-count>06.1</span> Posts</h2></header>'));
+  assert.equal(html.split('<h1').length, 2, 'one h1');
+});
+
+test('a post page offers the feed next to the link back', () => {
+  assert.match(blogPost(post()), /<p class="blog-back"><a href="\/blog\/">← All posts<\/a> <span class="blog-feed"><a href="\/blog\/feed\.xml">RSS feed<\/a><\/span><\/p>/);
+});
+
+test('the feed link is styled with the site tokens, and its hover sits behind the hover media query', () => {
+  assert.match(css, /\.blog-feed\{[^}]*font-family:var\(--font-mono\);font-size:13px;color:var\(--muted\)/);
+  assert.match(css, /\.blog-feed a\{[^}]*border-bottom:1px solid var\(--faint\)/, 'a link underline is never the divider colour');
+  assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)\{\.blog-feed a:hover\{color:var\(--accent\)/);
+  assert.equal(css.split('.blog-feed a:hover').length, 2, 'no hover rule outside the media query');
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/i, 'no colour that a token covers');
+});
+
+test('the instrument rules are scoped, use its tokens and sans, and keep to the look (site/DESIGN.md)', () => {
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = plain.indexOf('html[data-look="instrument"]');
+  assert.ok(at > 0, 'there are instrument rules');
+  const instrument = plain.slice(at);
+  // Every rule after the first scoped one is scoped (media blocks hold scoped rules too).
+  for (const [, head] of instrument.matchAll(/(?:^|[{}])([^{}]+)\{/g)) {
+    if (head.trim().startsWith('@')) continue;
+    for (const selector of head.split(/,(?![^(]*\))/)) assert.match(selector.trim(), /^html(?:\.sky-live)?\[data-look="instrument"\]/, selector);
+  }
+  assert.doesNotMatch(instrument, /--amber|--violet|Neoris|Iowan|serif|font-style:italic|box-shadow:(?!none)|text-shadow|backdrop-filter|border-radius/, 'no amber, no serif, no glow');
+  assert.doesNotMatch(instrument, /var\(--font-display\)[^;]*;[^}]*font-weight:[1-4]00/, 'headings stay semibold');
 });
 
 test('posts are listed newest first with escaped titles and links to their pages', () => {
@@ -20,13 +62,21 @@ test('posts are listed newest first with escaped titles and links to their pages
   assert.ok(html.indexOf('/blog/first-post/') < html.indexOf('/blog/older/'));
   assert.match(html, /Tom &amp; &lt;Jerry&gt;/);
   assert.match(html, /<time datetime="2026-11-12">Nov 12, 2026<\/time>/);
+  assert.match(html, /<ol class="blog-list" data-reveal="items">/);
+  assert.match(html, /<h3><a href="\/blog\/first-post\/">Tom &amp; &lt;Jerry&gt;<\/a><\/h3>/, 'post titles are entries under the chapter heading');
+  assert.match(html, /data-fill>Two posts, newest first\.<\/p>/);
+  assert.match(blogIndex([post()]), /data-fill>One post, newest first\.<\/p>/);
   assert.doesNotMatch(html, /No posts yet/);
 });
 
 test('a post page shows its body as written and links back', () => {
   const html = blogPost(post());
-  assert.match(html, /<h1>Tom &amp; &lt;Jerry&gt;<\/h1>/);
+  assert.match(html, /<h1 id="post-title" data-reveal="lines" data-parallax-top="14">Tom &amp; &lt;Jerry&gt;<\/h1>/);
+  assert.match(html, /<section class="opening opening--post" aria-labelledby="post-title">/, 'a post has no illustration: the title is its subject');
+  assert.match(html, /<p class="eyebrow" data-reveal="eyebrow" data-trace="start"><a href="\/blog\/">Blog<\/a> · <time datetime="2026-11-12">Nov 12, 2026<\/time><\/p>/);
+  assert.match(html, /<p class="lede" data-reveal="rise" data-fill>A &quot;short&quot; note\.<\/p>/);
   assert.match(html, /<div class="blog-body"><p>Hello.<\/p><\/div>/);
+  assert.doesNotMatch(html, /\/scenes\//);
   assert.match(html, /href="\/blog\/"/);
   assert.equal(postPath(post()), '/blog/first-post/');
 });

@@ -9,7 +9,7 @@ Rules: PLAN.md. Content and art: CONTENT.md. This file is the contract between t
 | `engine/` | engine | Pure ESM rules. No DOM, no dependencies, no local-time Date getters. Imported by the browser, `node --test`, and later Deno. |
 | `pets/` | art | SVG character renderer + `pets.css`. Pure string output (no DOM needed to render), so it is testable in Node. |
 | `app/` | UI | Browser modules: backend, rendering, interactions, animations. |
-| `pages/` | UI | HTML templates for `/daily/` and `/daily/eggs/` (`<!-- PORTFOLIO_HEADER -->` placeholder filled by build.mjs). |
+| `pages/` | UI | HTML templates for `/daily/` and `/daily/eggs/` (`<!-- PORTFOLIO_HEADER -->` and `<!-- PORTFOLIO_FOOTER -->` filled by build.mjs from `/research/`'s chrome). With `DAILY_LOOK = 'instrument'` in build.mjs (on since December 2026), the pages also take the instrument look's head and body hooks, and the hero becomes the shared opening with Daily's illustration on both pages. `tools/verify.mjs` lets `app/backend.js` and `app/cloud.js` make their requests, and `app/cloud-config.js` name its one Supabase origin, as the only exception to its rule that nothing an instrument page runs asks another host. |
 | `style.css` | UI | Page styles (tokens, fonts, layout). Imports nothing; `pets.css` is linked separately. |
 | `sim/` | engine | `daily_balance_sim.py` (reference only) and `balance.mjs` (hand-run, drives the real engine). |
 | `public/snapshot.json` | owner | Optional published public snapshot (written by "Export public snapshot", committed by hand). In Supabase mode, only the fallback when `daily_public` can't be read. |

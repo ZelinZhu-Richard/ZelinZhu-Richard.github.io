@@ -1,5 +1,7 @@
 # Now — design brief
 
+December 2026: `page.mjs` writes the body on the night-instrument markup (`site/DESIGN.md`, `site/instrument.mjs`): an opening ("Now · updated …", the giant title "Now", the lede starting "Learning in public.", the currently line) beside Daily's illustration, then chapters 01 (the term), 02 (Shipped and next) and 03 (This month, hidden until the strip shows). On that look the chips are mono labels on a tick, not boxes, and the caret does not blink. `/now/` is not built or linked at the moment. The brief below is the older paper-and-ink page.
+
 - **Tokens:** only the paper-and-ink tokens from `/portfolio.css` (see `site/DESIGN.md`): `--paper`, `--paper-2`, `--card`, `--ink`, `--muted`, `--line`, `--accent`, `--font-mono`. No page-local palette.
 - **Accent:** spent on the next milestone (date, filled marker, static frame) and the caret on the currently line. Nothing else on the page is orange.
 - **Type:** Neoris headings with no italic accent word, serif reading text, `--font-mono` for eyebrows, chips, places, dates, the currently line, the course lines, stats and the closing line.

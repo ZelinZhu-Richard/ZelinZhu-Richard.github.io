@@ -19,7 +19,7 @@
   --card:#16151c;
   --ink:#ece9e1;
   --muted:#a8a398;
-  --faint:#7a766d;
+  --faint:#8a867e;
   --line:#2d2b34;
   --accent:#e8743b;
   --accent-soft:#3a2418;
@@ -41,7 +41,7 @@ html[data-theme="paper"]{
   --card:#fbfbf9;
   --ink:#161514;
   --muted:#57544e;
-  --faint:#8a867e;
+  --faint:#696660;
   --line:#d6d3ca;
   --accent:#b93c0b;
   --accent-soft:#f3ddd2;
@@ -57,7 +57,7 @@ html[data-theme="paper"]{
   --font-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:40px}
+html{scroll-behavior:smooth;scroll-padding-top:40px;scrollbar-gutter:stable}
 body{
   margin:0;
   color:var(--ink);
@@ -73,12 +73,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 ::selection{background:var(--ink);color:var(--paper)}
 h1,h2,h3,p,figure{margin-top:0}
 h1,h2,h3{font-family:var(--font-display);font-weight:400;color:var(--ink)}
-h1{font-size:clamp(52px,7vw,104px);line-height:.98;letter-spacing:-.045em;margin-bottom:28px}
+h1{font-size:clamp(46px,30px + 4.6vw,104px);line-height:.98;letter-spacing:-.045em;margin-bottom:28px}
 h2{font-size:clamp(30px,3.4vw,46px);line-height:1.05;letter-spacing:-.035em;margin-bottom:16px}
 h3{font-size:24px;line-height:1.2;letter-spacing:-.02em;margin-bottom:6px}
 /* Older pages put a word in <em> for a serif accent. Now it reads as part of the heading. */
 h1 em,h2 em,h3 em{font-family:inherit;font-style:normal;color:inherit;letter-spacing:inherit}
 em{font-style:italic}
+h1,h2,h3{text-wrap:balance}
+p,li,dd,figcaption{text-wrap:pretty}
+/* A link inside running text is underlined, so it can be told apart from the text around it.
+   It is a text-decoration, not a border: a page that already underlines its links then keeps one line. */
+:where(main) :where(p,figcaption,dd)>a:where(:not([class])),:where(.blog-body) li>a:where(:not([class])){text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em;text-decoration-color:var(--faint)}
+/* Text for screen readers only (for example "opens in a new tab"). */
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* Header */
 .site-header{
@@ -180,11 +187,12 @@ figcaption{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin
 .experience ol{padding:0;list-style:none;margin:36px 0 0}
 .experience ol>li{display:grid;grid-template-columns:3fr 9fr;gap:24px;padding:28px 0;border-top:1px solid var(--line)}
 .experience ol>li>span{font-family:var(--font-mono);font-size:13px;color:var(--muted);padding-top:6px}
+.experience ol>li>div{min-width:0}
 .org{font-family:var(--font-mono);font-size:13px;color:var(--muted);margin-bottom:12px}
 .experience li p{max-width:680px}
 .experience .tags{margin-bottom:0}
 .publications h3{max-width:760px;text-wrap:pretty}
-.publications h3 a{color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
+.publications h3 a{color:inherit;text-decoration:none;border-bottom:1px solid var(--faint)}
 .publications h3 a:hover{color:var(--accent);border-color:var(--accent)}
 .publications h3 a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .skills{padding:56px 0 72px;border-top:1px solid var(--ink)}
@@ -193,26 +201,57 @@ figcaption{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin
 .skills p{margin:0}
 
 /* Research */
-.research{padding:56px 0;max-width:900px;border-top:1px solid var(--ink)}
+.research{padding:56px 0;border-top:1px solid var(--ink)}
+.research>*{max-width:900px}
+
+/* A publication's BibTeX entry, folded away until asked for (workspace/cite). */
+.cite{margin-top:14px;max-width:760px}
+.cite summary{display:inline-block;list-style:none;cursor:pointer;font-family:var(--font-mono);font-size:13px;color:var(--muted);border-bottom:1px solid var(--faint)}
+.cite summary::-webkit-details-marker{display:none}
+.cite summary::before{content:"+ "}
+.cite[open] summary::before{content:"\2212  "}
+.cite-body{position:relative;margin-top:12px;border:1px solid var(--line);background:var(--stage);color:var(--on-stage)}
+.cite pre{margin:0;padding:18px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--font-mono);font-size:13px;line-height:1.65;tab-size:2}
+.cite .copy-button{position:absolute;top:8px;right:8px;background:var(--card)}
+
+/* 404: the address that was asked for, and the nearest real page (workspace/palette/notfound.js). */
+.lost{margin:28px 0 0;font-family:var(--font-mono);font-size:14px;line-height:1.7;color:var(--muted)}
+.lost code{padding:1px 6px;border:1px solid var(--line);background:var(--card);font:inherit;color:var(--ink);overflow-wrap:anywhere}
+.lost a{color:var(--ink);border-bottom:1px solid var(--accent)}
 
 /* Footer */
 .site-footer{
   width:min(1240px,92%);
   margin:96px auto 0;
-  padding:36px 0 32px;
+  padding:40px 0 28px;
   border-top:1px solid var(--ink);
   display:grid;
-  grid-template-columns:7fr 5fr;
-  gap:24px 8%
+  grid-template-columns:5fr 7fr;
+  gap:44px 8%
 }
-.site-footer>p{font-family:var(--font-display);font-size:clamp(26px,3vw,38px);line-height:1.1;letter-spacing:-.03em;margin:0}
+.site-footer>p{font-family:var(--font-display);font-size:clamp(26px,3vw,38px);line-height:1.1;letter-spacing:-.03em;margin:0;max-width:16ch;text-wrap:balance}
 .site-footer>p a{border-bottom:2px solid var(--accent)}
-.footer-bottom{display:flex;flex-direction:column;gap:14px;font-family:var(--font-mono);font-size:13px;color:var(--muted)}
-.footer-bottom>div{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--ink)}
-.footer-bottom a{border-bottom:1px solid var(--line)}
+/* The index: the seven sections, the pages the menu does not show, and other places to find me. */
+.footer-index{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px;font-family:var(--font-mono);font-size:13px;line-height:1.5}
+.footer-index p{margin:0 0 12px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.footer-index ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.footer-index a{border-bottom:1px solid transparent}
+.footer-index .foot-n{margin-right:2px;color:var(--faint)}
+.footer-email{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+/* Left-aligned: the bottom-right corner belongs to the fixed "Pause sharks" button. */
+.footer-bottom{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 32px;padding:20px 190px 0 0;border-top:1px solid var(--line);font-family:var(--font-mono);font-size:13px;color:var(--muted)}
+.footer-bottom a{color:var(--ink);border-bottom:1px solid var(--faint)}
+
+/* Copy buttons (portfolio.js): hidden in the markup, shown where the clipboard works. */
+.copy-button{padding:1px 7px;border:1px solid var(--faint);border-radius:0;background:none;font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--muted)}
+.copy-button[hidden]{display:none}
 
 @media(hover:hover) and (pointer:fine){
   .site-header nav a:hover,.footer-bottom a:hover,.related a:hover{color:var(--accent);border-color:var(--accent)}
+  .footer-index a:hover{color:var(--ink);border-color:var(--ink)}
+  .copy-button:hover{color:var(--ink);border-color:var(--ink)}
+  :where(main) :where(p,figcaption,dd)>a:where(:not([class])):hover,:where(.blog-body) li>a:where(:not([class])):hover{color:var(--accent);text-decoration-color:var(--accent)}
+  .cite summary:hover{color:var(--ink);border-color:var(--ink)}
   .actions a:hover{transform:translate(-2px,-2px);box-shadow:var(--shadow)}
   .actions a:first-child:hover{box-shadow:4px 4px 0 var(--accent)}
 }
@@ -234,9 +273,22 @@ figcaption{font-family:var(--font-mono);font-size:12px;color:var(--muted);margin
   .about-quotes{grid-template-columns:1fr;gap:44px;padding:44px 0 56px}
   .experience ol>li,.skills>div{grid-template-columns:1fr;gap:6px}
   .research{padding:40px 0}
-  .site-footer{grid-template-columns:1fr;margin-top:64px}
-  h1{font-size:clamp(46px,13vw,72px)}
+  .site-footer{grid-template-columns:1fr;gap:36px;margin-top:64px;padding-bottom:76px}
+  .footer-bottom{padding-right:0}
+  .footer-index{grid-template-columns:repeat(2,minmax(0,1fr));font-size:14px}
+  .footer-index ul{gap:10px}
+  .copy-button{padding:5px 10px;font-size:12px}
+  .lost{font-size:13px}
 }
+/* Page to page: a short cross-fade. Only when motion is welcome. The header is not given its own
+   transition name: that would make it a stacking context and put the tablet menu under page content. */
+@media(prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(root){animation:page-out .12s ease both}
+  ::view-transition-new(root){animation:page-in .2s ease both}
+}
+@keyframes page-out{to{opacity:0}}
+@keyframes page-in{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -277,13 +329,13 @@ html[data-theme="paper"]{
 }
 
 /* Site menu: the seven stones, numbered (workspace/stones/parts.mjs). */
-.site-header nav.stone-nav{gap:4px 6px}
-.stone-nav a{display:inline-flex;gap:6px;padding:4px 9px;border:1px solid transparent}
+.site-header nav.stone-nav{gap:4px 2px}
+.site-header nav.stone-nav a{display:inline-flex;gap:6px;padding:4px 8px;border:1px solid transparent}
 .stone-nav a span{color:var(--faint)}
 .site-header nav.stone-nav [aria-current]{color:var(--ink);border-color:var(--ink)}
 .stone-nav [aria-current] span{color:var(--accent)}
 @media(hover:hover) and (pointer:fine){.site-header nav.stone-nav a:hover{color:var(--ink);border-color:var(--line)}}
-@media(max-width:899px){.stone-nav a{padding:4px 0}.site-header nav.stone-nav [aria-current]{border-color:transparent}}
+@media(max-width:899px){.site-header nav.stone-nav{gap:12px}.site-header nav.stone-nav a{padding:4px 0}.site-header nav.stone-nav [aria-current]{border-color:transparent;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}}
 
 /* About: CV, contact, stars and skills, at the end of the page. */
 .about-more{padding:56px 0 24px;border-top:1px solid var(--ink)}
@@ -295,3 +347,1079 @@ html[data-theme="paper"]{
 .about-more em{font-style:normal;color:var(--muted)}
 @media(hover:hover) and (pointer:fine){.about-more a:hover span{color:var(--accent)}}
 @media(max-width:700px){.about-more a{grid-template-columns:1fr;gap:2px}}
+
+/* Printing: ink on white, without the menu or the controls. */
+@media print{
+  :root{color-scheme:light;--paper:#fff;--paper-2:#f2f1ec;--card:#fff;--ink:#161514;--muted:#57544e;--faint:#696660;--line:#d6d3ca;--accent:#b93c0b;--stage:#fff;--on-stage:#161514;--shadow:none}
+  .actions a:first-child{background:none;color:var(--ink)}
+  .work-code figcaption{color:var(--muted);border-bottom-color:var(--line)}
+  body{font-size:11pt}
+  .skip-link,.menu-button,.site-header nav,.palette-button,.stone-next,.footer-index,.copy-button,.related,.bubble-sound{display:none!important}
+  main,.site-header,.site-footer{width:100%}
+  .site-footer{margin-top:32px}
+  .experience ol>li,.work-item,.about-quote,figure{break-inside:avoid}
+  .work-item--research .work-head{position:static}
+  main :is(p,h3)>a[href^="https:"]::after{content:" (" attr(href) ")";font-family:var(--font-mono);font-size:8pt;letter-spacing:0;color:var(--muted);overflow-wrap:anywhere}
+}
+/* Windows high contrast: the current section keeps its box. */
+@media(forced-colors:active){
+  .site-header nav.stone-nav [aria-current]{border-color:CanvasText}
+}
+
+/* =====================================================================================================
+   Instrument look (site/DESIGN.md): the inner pages as the homepage's world, an engraved instrument
+   under a night sky. Opt-in with html[data-look="instrument"] (site/pages.mjs writes it); /research/
+   wears it first. Every rule here is scoped or uses classes only instrument pages have, so the pages
+   still on night and ink above are untouched. tests/look.test.mjs checks the contrast of these tokens.
+   ===================================================================================================== */
+html[data-look="instrument"]{
+  color-scheme:dark;
+  --sky-top:#0c0b19;
+  --sky-mid:#110f27;
+  --sky-bottom:#18153f;
+  --paper:#0e0d1f;
+  --paper-2:#14132c;
+  --card:#14132c;
+  --inset:#09081a;
+  --stage:#09081a;
+  --on-stage:#ece9e1;
+  --ink:#ece9e1;
+  --muted:#b6b2c8;
+  --faint:#938fad;
+  --line:#29264a;
+  --line-strong:#46426e;
+  --accent:#39f0a6;
+  --violet:#7a4dff;
+  --amber:#ffb469;
+  --select:#4b30b8;
+  --dot:rgb(236 233 225 / .08);
+  --haze-green:rgb(57 240 166 / .06);
+  --haze-violet:rgb(122 77 255 / .07);
+  /* The margins' sky (skySides() in site/ornament.mjs): the Milky Way band on the left, the aurora curtain
+     on the right. Gradient hazes like the two above, never over the text column; the look test still checks
+     every text token over their strongest point. */
+  --milkyway:rgb(122 77 255 / .07);
+  --milkyway-edge:rgb(58 48 168 / .045);
+  --milkyway-core:rgb(196 176 255 / .035);
+  --aurora:rgb(64 240 186 / .055);
+  --aurora-high:rgb(122 77 255 / .03);
+  --aurora-glow:rgb(57 220 200 / .02);
+  /* The live sky (workspace/skyfield, html.sky-live): under every quiet zone it sends (motion.js skyBoxes(): the reading
+     column, the opening's words, the header, the page scale, the notes, the footer's invitation) no pixel is brighter
+     than its ceiling, a relative luminance of 0.018. --sky-ceiling is a colour at that luminance (0.0186): the text in
+     the reading column sits on it with no scrim of its own, and the look test checks every text token against it.
+     The header, the page scale and the margin notes keep a soft radial scrim (--scrim) as well, for when the sky has
+     more boxes to keep than its six. */
+  --sky-ceiling:#1c2249;
+  --scrim:rgb(12 11 25 / .4);
+  /* The footer scene's invitation sits over an illustration whose brightest pixel is not known in advance: its scrim
+     is dark enough for --ink to stay above 7:1 even over pure white (the look test checks it). */
+  --scrim-deep:rgb(12 11 25 / .82);
+  --star:236 233 225;
+  --shadow:none;
+  --page:var(--paper);
+  /* The older look's tokens, mapped onto these, so a page module's stylesheet written for night and ink (work/style.css,
+     portrait.css, the tag bubbles, video/style.css) sits on this look with no colour of its own: nothing falls through
+     to the burnt orange. The status colours collapse to the text colours (say the status in words), and the old
+     accent's tint becomes the aurora's. tests/look.test.mjs checks every token those stylesheets read is set here. */
+  --accent-soft:rgb(57 240 166 / .12);
+  --ok:var(--accent);
+  --warn:var(--ink);
+  --danger:var(--ink);
+  /* One plain voice: the system grotesque for headings, reading text and controls; mono for labels and data.
+     Nothing is downloaded. BlinkMacSystemFont is Chrome's name for the Mac system face. */
+  --font-display:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-ui:var(--font-body);
+  --font-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  /* The graduated scale: a hairline with ticks every 8px, longer every 40px, longest every 80px.
+     rule-up stands on its baseline (the header's bottom edge); rule-down hangs from it (a chapter's top). */
+  --rule-up:
+    linear-gradient(var(--line-strong),var(--line-strong)) left bottom/100% 1px no-repeat,
+    repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 80px) left bottom/100% 11px no-repeat,
+    repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 40px) left bottom/100% 7px no-repeat,
+    repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px) left bottom/100% 4px no-repeat;
+  --rule-down:
+    linear-gradient(var(--line-strong),var(--line-strong)) left top/100% 1px no-repeat,
+    repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 80px) left top/100% 11px no-repeat,
+    repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 40px) left top/100% 7px no-repeat,
+    repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px) left top/100% 4px no-repeat;
+  background:var(--paper)
+}
+/* Chart paper: the light variant, for a page that sets data-theme="paper" as well. */
+html[data-look="instrument"][data-theme="paper"]{
+  color-scheme:light;
+  --sky-top:#f3f1e9;
+  --sky-mid:#f3f1e9;
+  --sky-bottom:#f3f1e9;
+  --paper:#f3f1e9;
+  --paper-2:#eae7dc;
+  --card:#fbfaf6;
+  --inset:#eae7dc;
+  --stage:#16142a;
+  --on-stage:#f3f1e9;
+  --ink:#16142a;
+  --muted:#48455d;
+  --faint:#5d5a72;
+  --line:#d6d1c2;
+  --line-strong:#b3ad9c;
+  --accent:#086b4c;
+  --violet:#5a3fd0;
+  --amber:#9a5208;
+  --select:#cfc4ff;
+  --accent-soft:rgb(8 107 76 / .1);
+  --dot:rgb(22 20 42 / .1);
+  --grid:rgb(8 107 76 / .07);
+  --grid-fine:rgb(8 107 76 / .035)
+}
+
+/* The sky: night to indigo, a faint aurora in the top right, a few static stars. One fixed layer, no images.
+   The brighter stars sit in the side gutters; the ones over the text column are too faint to read as a full stop.
+   The body is the page's frame of reference: the drawn line (.trace) is laid over it in document px, and the
+   illustrations that bleed off the right edge are clipped at it (overflow-x:clip, never a scroll container, so
+   the pinned headings still stick; the root's clip keeps the window from panning sideways). */
+html[data-look="instrument"]{overflow-x:clip}
+html[data-look="instrument"] body{position:relative;overflow-x:clip;background:transparent;font-size:18px;line-height:1.6;isolation:isolate}
+html[data-look="instrument"] body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:
+    radial-gradient(circle at 2% 18%,rgb(var(--star) / .5) 0 .9px,transparent 1.5px),
+    radial-gradient(circle at 4% 62%,rgb(var(--star) / .4) 0 .8px,transparent 1.4px),
+    radial-gradient(circle at 3% 88%,rgb(var(--star) / .35) 0 .7px,transparent 1.2px),
+    radial-gradient(circle at 96% 8%,rgb(var(--star) / .55) 0 1px,transparent 1.6px),
+    radial-gradient(circle at 98% 34%,rgb(208 232 255 / .45) 0 .9px,transparent 1.5px),
+    radial-gradient(circle at 95% 57%,rgb(255 222 232 / .4) 0 .9px,transparent 1.5px),
+    radial-gradient(circle at 97% 79%,rgb(var(--star) / .4) 0 .8px,transparent 1.4px),
+    radial-gradient(circle at 93% 94%,rgb(var(--star) / .35) 0 .7px,transparent 1.2px),
+    radial-gradient(circle at 18% 7%,rgb(var(--star) / .25) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 31% 41%,rgb(var(--star) / .2) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 44% 3%,rgb(var(--star) / .3) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 57% 27%,rgb(var(--star) / .22) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 69% 12%,rgb(var(--star) / .28) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 84% 24%,rgb(var(--star) / .3) 0 .7px,transparent 1.2px),
+    radial-gradient(circle at 79% 47%,rgb(var(--star) / .22) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 62% 66%,rgb(var(--star) / .2) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 38% 78%,rgb(var(--star) / .2) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 72% 86%,rgb(var(--star) / .25) 0 .6px,transparent 1.1px),
+    radial-gradient(70% 42% at 96% -6%,var(--haze-green),transparent 72%),
+    radial-gradient(52% 36% at 70% -4%,var(--haze-violet),transparent 74%),
+    linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 48%,var(--sky-bottom) 100%)
+}
+html[data-look="instrument"][data-theme="paper"] body::before{
+  background:
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/40px 40px,
+    linear-gradient(var(--grid) 1px,transparent 1px) 0 0/40px 40px,
+    linear-gradient(90deg,var(--grid-fine) 1px,transparent 1px) 0 0/8px 8px,
+    linear-gradient(var(--grid-fine) 1px,transparent 1px) 0 0/8px 8px,
+    var(--paper)
+}
+/* No ASCII sharks here: data-ambient-background="off" keeps the engine off; the empty canvas goes too. */
+html[data-look="instrument"] #ascii-sharks-background{display:none}
+html[data-look="instrument"] ::selection{background:var(--select);color:#fff}
+html[data-look="instrument"][data-theme="paper"] ::selection{color:var(--ink)}
+
+/* Type: one upright grotesque, set plainly. Headings are semibold and tracked a little tighter as they grow;
+   size and weight carry the hierarchy (title, section, entry, body), mono uppercase marks labels. Italic is
+   left to <em> and genuine emphasis, never decoration. */
+html[data-look="instrument"] :is(h1,h2,h3){font-family:var(--font-display);font-style:normal;font-weight:600;color:var(--ink)}
+html[data-look="instrument"] h1{font-size:clamp(56px,34px + 3.8vw,104px);line-height:.98;letter-spacing:-.042em;margin-bottom:24px}
+html[data-look="instrument"] h2{font-size:clamp(28px,20px + 1.05vw,40px);line-height:1.12;letter-spacing:-.024em;margin-bottom:0}
+html[data-look="instrument"] h3{font-size:clamp(21px,17px + .45vw,24px);line-height:1.25;letter-spacing:-.014em;margin-bottom:6px}
+html[data-look="instrument"] .eyebrow{font-size:12px;letter-spacing:.14em;color:var(--muted)}
+html[data-look="instrument"] :where(main) :where(p,figcaption,dd)>a:where(:not([class])){text-decoration-color:var(--accent);text-underline-offset:.24em;transition:color .15s ease}
+html[data-look="instrument"] :is(a,button,summary,.artifact pre):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Header: the wordmark, the seven sections, Search; a graduated scale underneath.
+   The current section is marked like a reading on the scale: an aurora rule with a tick at its start. */
+html[data-look="instrument"] .site-header{padding:18px 0 24px;border-bottom:0;background:none}
+html[data-look="instrument"] .wordmark{font-family:var(--font-display);font-size:19px;font-weight:600;line-height:1;letter-spacing:-.015em}
+html[data-look="instrument"] .site-header nav.stone-nav{font-family:var(--font-ui);font-size:15px;gap:4px}
+html[data-look="instrument"] .site-header nav.stone-nav a{align-items:baseline;gap:7px;padding:4px 8px 8px;border:0;color:var(--muted);transition:color .15s ease}
+html[data-look="instrument"] .stone-nav a span{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--faint)}
+html[data-look="instrument"] .site-header nav.stone-nav [aria-current]{
+  color:var(--ink);
+  text-decoration:none;
+  background:
+    linear-gradient(var(--accent),var(--accent)) 8px 100%/calc(100% - 16px) 1px no-repeat,
+    linear-gradient(var(--accent),var(--accent)) 8px 100%/1px 6px no-repeat
+}
+html[data-look="instrument"] .stone-nav [aria-current] span{color:var(--accent)}
+html[data-look="instrument"] .menu-button{border:1px solid var(--line-strong);background:transparent;color:var(--ink);font-family:var(--font-ui);font-size:14px;padding:7px 14px}
+html[data-look="instrument"] .menu-button[aria-expanded="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+html[data-look="instrument"] .site-header .palette-button{border-color:var(--line-strong);color:var(--muted);font-family:var(--font-ui);font-size:14px}
+html[data-look="instrument"] .site-header .palette-button:focus-visible{color:var(--ink);border-color:var(--ink)}
+html[data-look="instrument"] .palette{border-color:var(--line-strong);box-shadow:none}
+@media(hover:hover) and (pointer:fine){
+  html[data-look="instrument"] .site-header nav.stone-nav a:hover{color:var(--ink)}
+  html[data-look="instrument"] .stone-nav a:hover span{color:var(--accent)}
+  html[data-look="instrument"] .site-header .palette-button:hover{color:var(--ink);border-color:var(--ink)}
+}
+/* 900 to 1099px: the seven links, the wordmark and Search share one line, so everything sits closer. */
+@media(min-width:900px) and (max-width:1099px){
+  html[data-look="instrument"] .wordmark{font-size:18px}
+  html[data-look="instrument"] .site-header nav.stone-nav{font-size:14px;gap:2px}
+  html[data-look="instrument"] .site-header nav.stone-nav a{gap:5px;padding-inline:6px}
+  html[data-look="instrument"] .site-header nav.stone-nav [aria-current]{background-position:6px 100%,6px 100%;background-size:calc(100% - 12px) 1px,1px 6px}
+}
+@media(max-width:899px){
+  html[data-look="instrument"] .site-header nav.stone-nav a{padding:6px 0 9px}
+  html[data-look="instrument"] .site-header nav.stone-nav [aria-current]{background-position:0 100%,0 100%;background-size:100% 1px,1px 6px}
+}
+@media(min-width:701px) and (max-width:899px){
+  html[data-look="instrument"] .site-header nav{background:var(--card);border-color:var(--line-strong);box-shadow:none}
+}
+
+/* Footer: the scale on top, the invitation as a semibold line, the index in the sans. */
+html[data-look="instrument"] .site-footer{position:relative;margin-top:120px;padding-top:44px;border-top:0;background:none}
+html[data-look="instrument"] .site-footer>p{font-family:var(--font-display);font-size:clamp(24px,14px + 1.3vw,34px);font-weight:600;line-height:1.18;letter-spacing:-.022em;max-width:17ch}
+html[data-look="instrument"] .site-footer>p a{border-bottom:0}
+html[data-look="instrument"] .footer-index{font-family:var(--font-ui);font-size:14.5px}
+html[data-look="instrument"] .footer-index p{font-family:var(--font-mono);letter-spacing:.14em}
+html[data-look="instrument"] .footer-index a{color:var(--muted)}
+html[data-look="instrument"] .footer-index .foot-n{margin-right:6px;font-family:var(--font-mono);font-size:11px}
+html[data-look="instrument"] .footer-bottom{padding-right:0;border-top-color:var(--line);font-size:12px}
+html[data-look="instrument"] .footer-bottom a{border-bottom:0}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .footer-index a:hover{color:var(--ink)}}
+/* The visitor's pause for what moves by itself (motion.js makes it where something does: the sky's drift, the tag
+   bubbles): a quiet text button in the footer's last line; pressed, in ink on an aurora underline. */
+html[data-look="instrument"] .motion-toggle{min-height:24px;padding:4px 0;border:0;background:none;color:var(--muted);font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-strong);text-underline-offset:.24em;cursor:pointer}
+html[data-look="instrument"] .motion-toggle[aria-pressed="true"]{color:var(--ink);text-decoration-color:var(--accent)}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .motion-toggle:hover{color:var(--ink)}}
+/* The corner (frame()'s STATIC_SWITCH, site/DESIGN.md "The corner"): the way to the static page, always on screen and
+   never in the menu, in the plain style of the header's buttons: the sans, a hairline, solid night, no glow. Under
+   1245px it is the link alone in the window's bottom right, a 44px target. From 1245px (where the label fits the margin
+   on one line) it sits in the left margin's foot, in the column of the page scale and below it (the scale's foot is
+   96px above the window's foot at any scroll), clear of the drawn line; from 1280px motion.js puts the visitor's
+   pause above the link (CORNER_GROUP), one group under one hairline. The footer keeps room at its foot, so its last
+   line is never under the corner, and the page keeps room at the window's foot for focus (scroll-padding-bottom), so
+   a control the keyboard reaches is scrolled clear of it. On the app pages it keeps off each app's main action (see
+   below). Hidden with the header (Paper Piano's performance view hides it), outside an element in fullscreen, and in
+   print. */
+html[data-look="instrument"]{scroll-padding-bottom:80px}
+html[data-look="instrument"] .site-corner{position:fixed;z-index:9;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;border:1px solid var(--line-strong);background:var(--paper)}
+html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle){display:flex;align-items:center;min-height:44px;margin:0;padding:6px 14px;border:0;background:none;font-family:var(--font-ui);font-size:13px;font-weight:400;line-height:1.3;letter-spacing:0;text-align:left;text-decoration:none;color:var(--muted)}
+html[data-look="instrument"] .site-corner .motion-toggle+.corner-link{border-top:1px solid var(--line)}
+html[data-look="instrument"] .site-corner .motion-toggle[aria-pressed="true"]{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle):hover{color:var(--ink)}}
+html[data-look="instrument"] .footer-frame{padding-bottom:max(28px,88px + env(safe-area-inset-bottom))}
+@media(min-width:1245px){
+  html[data-look="instrument"]{scroll-padding-bottom:116px}
+  html[data-look="instrument"] .site-corner{right:auto;left:max(var(--g),(100% - var(--column)) / 2 - var(--G) - var(--m));bottom:16px;max-width:calc(var(--m) + var(--G) - 34px)}
+  html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle){min-height:32px;padding:5px 12px;font-size:12.5px}
+  html[data-look="instrument"] .footer-frame{padding-bottom:124px}
+  /* The app pages but Flash: the app's panel runs into both margins here, and its main action (Gym's and Domain
+     Expansion's "Start camera") is at the panel's left, so the corner takes the window's bottom right instead. */
+  html[data-look="instrument"] body:has(.app-panel):not(:has(.panel-footer)) .site-corner{left:auto;right:max(16px,env(safe-area-inset-right))}
+}
+/* A finger on a wide screen (a tablet in landscape): 44px rows; the scale ends higher to clear them (below). */
+@media(min-width:1245px) and (pointer:coarse){
+  html[data-look="instrument"]{scroll-padding-bottom:128px}
+  html[data-look="instrument"] :is(.corner-link,.site-corner .motion-toggle){min-height:44px}
+  html[data-look="instrument"] .scale-track{height:calc(100vh - 190px)}
+  html[data-look="instrument"] .footer-frame{padding-bottom:136px}
+}
+/* Flash: its editor's footer, with Export at its right end, sits at the foot of the station. On phones it is held at
+   the window's foot (position:sticky), so the corner stands above it; from 801px the corner takes the bottom left,
+   over the foot of the card's dark stage, which is kept empty (its 92px padding), until the margin takes it. */
+@media(max-width:800px){
+  html[data-look="instrument"]:has(.panel-footer){scroll-padding-bottom:146px}
+  html[data-look="instrument"] body:has(.panel-footer) .site-corner{bottom:calc(82px + env(safe-area-inset-bottom))}
+  html[data-look="instrument"] body:has(.panel-footer) .footer-frame{padding-bottom:calc(154px + env(safe-area-inset-bottom))}
+}
+@media(min-width:801px) and (max-width:1244px){
+  html[data-look="instrument"] body:has(.panel-footer) .site-corner{right:auto;left:max(16px,env(safe-area-inset-left))}
+}
+
+/* The footer as a scene (frame()'s footerScene, site/DESIGN.md "Scenes"): a full-bleed band with the view from the
+   room's window anchored to its bottom and the invitation set large in its sky, then the index on solid night.
+   The band's top shows the live sky (the image's own top 35% is transparent); its bottom meets the night below.
+   Without the image (portfolio.js: .is-missing) the band is sky with the invitation in it. */
+html[data-look="instrument"] .site-footer.site-footer--scene{display:block;width:auto;margin:clamp(120px,22vh,260px) 0 0;padding:0}
+.footer-scene{position:relative;display:flow-root;height:max(70vh,37.5vw);min-height:440px;max-height:1100px}
+.footer-scene-art{position:absolute;z-index:0;left:0;right:0;bottom:-28px;pointer-events:none}
+.footer-scene-art :is(picture,img){display:block;width:100%;height:auto}
+.footer-call{position:relative;isolation:isolate;width:fit-content;max-width:min(var(--column),13em);margin:clamp(56px,14vh,180px) 0 0 calc((100% - var(--column)) / 2);font-family:var(--font-display);font-size:clamp(34px,14px + 3.4vw,84px);font-weight:600;line-height:1.04;letter-spacing:-.034em;color:var(--ink);text-wrap:balance}
+/* Its scrim: a feathered box exactly behind the words, always on (the illustration may be bright there). The invitation
+   is its own stacking context in every mode (isolation above), so the scrim's z-index:-1 keeps it between the picture
+   and the words even with no transform on the invitation (reduced motion, no script). */
+html[data-look="instrument"]:not([data-theme="paper"]) .footer-call::before{content:"";position:absolute;inset:-120px -200px;z-index:-1;pointer-events:none;background:var(--scrim-deep);-webkit-mask-image:linear-gradient(90deg,transparent,#000 200px,#000 calc(100% - 200px),transparent),linear-gradient(transparent,#000 120px,#000 calc(100% - 120px),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 200px,#000 calc(100% - 200px),transparent),linear-gradient(transparent,#000 120px,#000 calc(100% - 120px),transparent);mask-composite:intersect}
+.footer-base{position:relative;background:var(--sky-top)}
+.footer-frame{position:relative;width:var(--frame);margin:0 auto;padding:44px 0 28px;display:grid;gap:40px}
+html[data-theme="paper"] .footer-scene-art{display:none}
+@media(max-width:899px){
+  .footer-scene{height:min(64vh,560px);min-height:400px}
+  /* Phones: the small file a little wider than the window, so the skyline is not a thin strip. */
+  .footer-scene-art{left:-25%;right:-25%}
+}
+@media(max-width:700px){.footer-frame{padding-bottom:32px}}
+/* Scenes are optional: an image that failed to load is taken out (portfolio.js). */
+[data-scene].is-missing{display:none}
+
+/* The next stone at the end of a section (workspace/stones), in the same language. */
+html[data-look="instrument"] .stone-next{position:relative;margin-top:clamp(120px,22vh,260px);padding-top:30px;border-top:0;background:var(--rule-down)}
+html[data-look="instrument"] .stone-next .next small,html[data-look="instrument"] .stone-next .prev{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] .stone-next .next strong{font-family:var(--font-display);font-size:clamp(36px,16px + 2.6vw,58px);font-weight:600;line-height:1.02;letter-spacing:-.034em}
+html[data-look="instrument"] .stone-next .next em{font-family:var(--font-ui);font-size:15px}
+html[data-look="instrument"] .stone-next .prev{border-bottom-color:var(--line-strong)}
+
+/* A link list in a sentence's place ("All projects →  All work →"). */
+html[data-look="instrument"] .chapter-more{display:flex;flex-wrap:wrap;gap:8px 28px;margin:28px 0 0;font-family:var(--font-ui);font-size:15px}
+
+/* ---- Components (only instrument pages have these classes) ---- */
+
+/* Opening, the hero (opening() in site/pages.mjs): the eyebrow, a title that fills more than half the window, the lede
+   and the interests on the left; the page's illustration (.hero-art, one of the scenes) to the right, bleeding off the
+   window's right edge, its left part behind the title. One subject on the first screen, and room around it: from
+   900px the opening is a window tall, so the readout waits below the fold. */
+.opening{position:relative;display:flex;flex-direction:column;padding:clamp(36px,9vh,104px) 0 clamp(36px,6vh,64px)}
+/* The words are a layer above the illustration (z-index 1 over its 0): positioned boxes with the same z-index paint in
+   document order, and the illustration comes after the words in the markup, so without this it would cover them. */
+.opening-text{position:relative;z-index:1;display:flex;flex-direction:column;flex:1 0 auto;min-width:0}
+.opening .eyebrow{display:flex;align-items:center;gap:12px;margin-bottom:clamp(20px,10px + 1vw,32px)}
+.opening .eyebrow::before{content:"";flex:none;width:28px;height:1px;background:var(--accent)}
+/* The title: about 58% of a 1440px window ("Research", the system sans at 600), tracked tight, set solid. */
+html[data-look="instrument"] .opening h1{width:fit-content;max-width:100%;margin:0 0 clamp(28px,16px + 1.4vw,44px) -.045em;font-size:clamp(72px,15vw,264px);line-height:.84;letter-spacing:-.058em}
+/* The lede: a lead, so larger than body text and in ink; filled in word by word as it is read (data-fill). */
+.opening .lede{max-width:min(25em,100%);margin-bottom:0;font-size:clamp(20px,14px + .72vw,27px);line-height:1.42;letter-spacing:-.006em;color:var(--ink)}
+.interests{margin:28px 0 0;font-family:var(--font-mono);font-size:12px;line-height:1.7;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.interests span{margin-right:12px;color:var(--faint)}
+/* The illustration: three layers (pages.mjs heroArt()): the outer one lags the scroll, the middle one follows a mouse,
+   the picture fades in. Above the sky's canvas (z-index -1) and under the words (z-index 1), faded out on its left so
+   the lede stays on sky. */
+.hero-art{pointer-events:none}
+/* A pool of night behind the object, so a bright aurora in the live sky never washes it out. Feathered, no edge. */
+html.sky-live[data-look="instrument"]:not([data-theme="paper"]) .hero-art-in{background:radial-gradient(closest-side at 56% 54%,rgb(12 11 25 / .82) 52%,transparent)}
+.hero-art :is(.hero-art-in,picture,img){display:block;width:100%;height:auto}
+@media(min-width:900px){
+  /* --hero-w: the picture's width; --hero-bleed: how far it runs past the window's right edge. The title's measure reads
+     both, so a title of two or more words wraps before it reaches the picture's object: it may run at most 30% into the
+     picture, where every hero is still empty (tests/look.test.mjs composites each picture under its page's title). */
+  .opening{--hero-w:min(55vw,108svh - 104px);--hero-bleed:8vw;min-height:max(560px,calc(100svh - 96px))}
+  /* Research's plates reach further into the upper left than the other pictures do, so it sits further off the edge. */
+  .opening--research{--hero-bleed:15vw}
+  html[data-look="instrument"] .opening--art h1{max-width:min(100%,calc(50% + 50vw + var(--hero-bleed) - .7 * var(--hero-w) + .045em))}
+  .opening .lede{max-width:min(25em,64%)}
+  .opening .interests{margin-top:auto;padding-top:40px}
+  .hero-art{position:absolute;z-index:0;top:clamp(40px,11vh,128px);right:calc(50% - 50vw - var(--hero-bleed));width:var(--hero-w);-webkit-mask-image:linear-gradient(90deg,transparent,#000 24%);mask-image:linear-gradient(90deg,transparent,#000 24%)}
+}
+/* Phones and tablets: the illustration first, off the right edge; the eyebrow starts on its foot, where the picture
+   has faded to almost nothing, so the small label keeps 4.5:1 and the title 3:1 over any of the heroes. */
+@media(max-width:899px){
+  .hero-art{order:-1;position:relative;z-index:0;align-self:flex-end;width:min(96vw,640px);margin:0 calc(50% - 50vw - 12vw) max(-10vw,-64px) 0;-webkit-mask-image:linear-gradient(180deg,#000 45%,transparent 80%);mask-image:linear-gradient(180deg,#000 45%,transparent 80%)}
+}
+/* A compact opening (opening()'s modifier opening--compact: the GitHub stars pages, where the list below is the point).
+   The same parts; from 900px a band only as tall as its picture needs, a smaller picture and title, and the title's
+   measure ending 18% into the picture instead of 30%, inside its faded left edge. With opening--folder (a Research
+   Stack folder, whose name is longer) a smaller title still, set a little more open for its two or three lines. Under
+   900px the picture is the same as every page's (a smaller one would lift the eyebrow onto its unfaded part as it lags
+   the scroll), and the title a little smaller (56px on the narrowest phones), a folder's smaller still. The look test
+   composites these titles over their picture as it does every page's. */
+@media(min-width:900px){
+  .opening--compact{--hero-w:min(40vw,74svh - 96px);--hero-bleed:6vw;min-height:calc(clamp(40px,11vh,128px) + var(--hero-w) * 5 / 6 + 16px)}
+  html[data-look="instrument"] .opening--compact h1{font-size:clamp(80px,4px + 7.6vw,156px)}
+  html[data-look="instrument"] .opening--compact.opening--art h1{max-width:min(100%,calc(50% + 50vw + var(--hero-bleed) - .82 * var(--hero-w) + .045em))}
+  .opening--folder{--hero-w:min(34vw,62svh - 80px)}
+  html[data-look="instrument"] .opening--folder h1{font-size:clamp(52px,12px + 4.4vw,108px);line-height:.94}
+}
+@media(max-width:899px){
+  html[data-look="instrument"] .opening--compact h1{font-size:clamp(56px,15vw,72px)}
+  html[data-look="instrument"] .opening--folder h1{font-size:clamp(40px,11vw,64px);line-height:.94}
+}
+/* An app's panel (the pages after a compact opening that hold an app: Flash, Paper Piano, Gym, Domain Expansion). The
+   app sits on solid night, never on the moving sky, with the publication plate's registration marks at its corners;
+   they are static (the panel has no reveal hook), so nothing hides or delays its controls. From 1100px it spans the
+   frame, the reading column and both margins (the header's width), so the stage has room; below that the column is the
+   frame. It is a layer above the opening. .app-intro is the line above it, in the reading column. */
+html[data-look="instrument"] .app-panel{position:relative;z-index:1;margin:0;padding:clamp(16px,2.2vw,32px);background:var(--paper);color:var(--ink);font-family:var(--font-ui);font-size:16px;line-height:1.55}
+@media(min-width:1100px){html[data-look="instrument"] .app-panel{margin-inline:calc(-1 * (var(--m) + var(--G)))}}
+@media(max-width:700px){html[data-look="instrument"] .app-panel{padding:16px 12px}}
+html[data-look="instrument"] .app-intro{max-width:38em;margin:0 0 clamp(20px,3vh,32px);font-size:17px;line-height:1.6;color:var(--muted)}
+/* A trail in the eyebrow's place (instrument.mjs crumbTrail()): the same mono label and dash; the pages above as quiet
+   links, this one in ink. */
+.eyebrow--crumbs ol{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;margin:0;padding:0;list-style:none}
+.eyebrow--crumbs li{display:inline-flex;align-items:baseline}
+.eyebrow--crumbs li>span[aria-hidden]{margin:0 10px;color:var(--faint)}
+html[data-look="instrument"] .eyebrow--crumbs a{padding-block:4px;color:var(--muted);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-strong);text-underline-offset:.3em;transition:color .15s ease}
+html[data-look="instrument"] .eyebrow--crumbs [aria-current]{color:var(--ink)}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] .eyebrow--crumbs a:hover{color:var(--ink);text-decoration-color:var(--accent)}}
+
+/* The orrery (site/ornament.mjs): engraved lines, 1px at any size; violet tilted rings; the amber sun. It marks the
+   readout now, small, so the opening has one subject. */
+.orrery{display:block;width:100%;max-width:360px;height:auto;justify-self:end;overflow:visible}
+.orrery :is(circle,path){fill:none;stroke:var(--line-strong);stroke-width:1;vector-effect:non-scaling-stroke}
+.orrery .o-tick{stroke:var(--faint);opacity:.7}
+.orrery .o-back{stroke-dasharray:2 5}
+.orrery .o-tilt{stroke:var(--violet)}
+.orrery .o-axis{stroke-dasharray:1 5}
+.orrery .o-planet{fill:var(--ink);stroke:none}
+.orrery .o-halo{stroke:var(--amber);opacity:.5}
+.orrery .o-sun{fill:var(--amber);stroke:none}
+
+/* Readout: the page's chapters with one fact each, linked, marked by the orrery on its left. */
+.readout{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 clamp(24px,3vw,48px);padding-top:28px}
+.readout .orrery{width:clamp(76px,6px + 7.4vw,128px);max-width:none;justify-self:start}
+/* Four entries by default; a page with three sets --n on the list (instrument.mjs readout()). */
+.readout ol{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));margin:0;padding:0;list-style:none}
+.readout li{min-width:0;border-left:1px solid var(--line)}
+.readout li:first-child{border-left:0}
+.readout a{display:flex;flex-direction:column;gap:6px;height:100%;padding:4px 22px 6px}
+.readout li:first-child a{padding-left:0}
+.dial{font-family:var(--font-mono);font-size:11.5px;font-style:normal;line-height:1.4;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.readout-value{font-family:var(--font-display);font-size:clamp(18px,15px + .35vw,21px);font-weight:500;line-height:1.25;letter-spacing:-.012em;color:var(--ink);transition:color .15s ease}
+.readout-note{font-family:var(--font-ui);font-size:14px;line-height:1.4;color:var(--muted)}
+@media(hover:hover) and (pointer:fine){.readout a:hover .readout-value{color:var(--accent)}}
+
+/* Chapter: the scale on top, a 4-column rail (numeral and heading) and an 8-column body. A quarter of a window between
+   chapters on wide screens, so each has room (and the drawn line has somewhere to swing). */
+.chapter{position:relative;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:28px 6%;margin-top:clamp(160px,25vh,280px);padding-top:30px}
+.chapter-rail,.chapter-body{min-width:0}
+.chapter-rail{position:relative}
+.chapter-rail h2{text-wrap:balance}
+.chapter-rail .dial{display:block;margin-bottom:16px;font-size:12px;letter-spacing:.14em}
+.chapter-body{max-width:780px}
+/* The giant numeral (pages.mjs chapter()): outlined in the major-tick colour, behind and left of the heading, never
+   read (aria-hidden) and never selected. From 900px it is pinned with the heading and drifts against it. The small
+   mono dial stays for the precise reading. */
+.chapter-numeral{display:block;font-family:var(--font-display);font-size:clamp(92px,4px + 13.4vw,264px);font-weight:300;font-variant-numeric:lining-nums tabular-nums;line-height:.8;letter-spacing:-.05em;white-space:nowrap;color:transparent;-webkit-text-stroke:1px var(--line-strong);pointer-events:none;-webkit-user-select:none;user-select:none}
+@media(min-width:900px){
+  .chapter-numeral{position:sticky;top:24px;height:0;margin-left:-.06em}
+  /* The numeral's box is 0 tall, but its glyphs hang .755em below it and drift up to 44px more: the rail keeps that much
+     room at its foot, so the pinned numeral stops while its glyphs are still inside the rail and never covers what
+     follows the chapter (or the Neon Rain player under its heading). The heading leaves with it. */
+  .chapter-rail{padding-bottom:calc(clamp(92px,4px + 13.4vw,264px) * .76 + 44px)}
+}
+@media(max-width:899px){
+  .chapter-numeral{margin:0 0 -.3em -.04em}
+}
+/* A chapter's lead paragraph: what the chapter holds, larger than body text, filled in as it is read (data-fill). */
+.chapter-lead{max-width:26em;margin:0 0 clamp(40px,20px + 2.4vw,64px);font-family:var(--font-display);font-size:clamp(21px,13px + 1.05vw,30px);font-weight:400;line-height:1.36;letter-spacing:-.012em;color:var(--ink);text-wrap:pretty}
+
+/* Experience: one entry per research role. */
+.roles,.plates{margin:0;padding:0;list-style:none}
+.role+.role,.plate+.plate{margin-top:56px}
+.role-when{margin:0 0 10px;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.role-title{margin:0 0 18px;font-family:var(--font-ui);font-size:15.5px;color:var(--muted)}
+/* Reading measure: about 65 characters of the system sans. */
+.role-desc{max-width:34em;margin:0}
+/* Keywords, set like the labels on a dial: each stands on its own tick, so a wrapped line starts cleanly. */
+.keywords{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin:24px 0 0;padding:0;list-style:none;font-family:var(--font-mono);font-size:11.5px;line-height:1.4;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.keywords li::before{content:"";display:inline-block;width:1px;height:10px;margin-right:9px;background:var(--line-strong);vertical-align:-1px}
+
+/* Publication: a plate. A solid card with the notebook's dot grid, registration marks at its corners. */
+.plate{position:relative;padding:clamp(22px,3.4vw,44px);background-color:var(--card);background-image:radial-gradient(circle,var(--dot) 0 1px,transparent 1.4px);background-size:16px 16px;background-position:8px 8px}
+/* Registration marks: four corner elements (pages.mjs plate()), so each can slide in and lock (Motion below). */
+.plate-marks{position:absolute;inset:-6px;pointer-events:none}
+.plate-marks i{--sx:1;--sy:1;--ox:-1;--oy:-1;--k:0;position:absolute;width:18px;height:18px;transform:scale(var(--sx),var(--sy));background:linear-gradient(var(--faint),var(--faint)) left top/18px 1px no-repeat,linear-gradient(var(--faint),var(--faint)) left top/1px 18px no-repeat}
+.plate-marks i:nth-child(1){left:0;top:0}
+.plate-marks i:nth-child(2){right:0;top:0;--sx:-1;--ox:1;--k:1}
+.plate-marks i:nth-child(3){right:0;bottom:0;--sx:-1;--sy:-1;--ox:1;--oy:1;--k:2}
+.plate-marks i:nth-child(4){left:0;bottom:0;--sy:-1;--oy:1;--k:3}
+.plate-kind{margin:0 0 18px;font-family:var(--font-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.plate .plate-title{max-width:24em;margin:0;font-size:clamp(23px,16px + .85vw,29px);line-height:1.2;letter-spacing:-.018em;text-wrap:balance}
+.plate-subtitle{display:block;margin-top:10px;font-family:var(--font-body);font-size:clamp(17px,15px + .3vw,20px);font-weight:400;line-height:1.45;letter-spacing:0;color:var(--muted);text-wrap:pretty}
+.plate .spec{margin-top:28px}
+.plate-links{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px 28px;margin-top:28px;padding-top:20px;border-top:1px solid var(--line);font-family:var(--font-ui);font-size:15px}
+.plate-links>a{position:relative;text-decoration:none}
+html[data-look="instrument"] .plate-links .cite{margin:0;max-width:none}
+html[data-look="instrument"] .plate-links .cite[open]{flex:1 0 100%}
+html[data-look="instrument"] .cite summary{font-family:var(--font-ui);font-size:15px;color:var(--ink);border-bottom-color:var(--accent)}
+html[data-look="instrument"] .cite-body{background:var(--inset);border-color:var(--line-strong);color:var(--ink)}
+html[data-look="instrument"] .cite pre{padding:20px 18px;font-size:13px}
+html[data-look="instrument"] .cite .copy-button{background:var(--card)}
+
+/* Facts as label and value, like the plate on an instrument's base. */
+.spec{display:grid;gap:10px;margin:0}
+.spec>div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:2px 20px;align-items:baseline}
+.spec dt{font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.spec dd{min-width:0;margin:0;font-family:var(--font-ui);font-size:15.5px;line-height:1.5;color:var(--ink)}
+.spec--tools{gap:0;border-bottom:1px solid var(--line)}
+.spec--tools>div{padding:16px 0;border-top:1px solid var(--line)}
+.spec--tools dd{font-family:var(--font-body);font-size:17px}
+
+/* Where the methods show up: a ledger of projects. The whole row opens the project. */
+.ledger{margin:0;padding:0;list-style:none;border-bottom:1px solid var(--line)}
+.ledger li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 24px;padding:22px 0 24px}
+.ledger-method{grid-column:1/-1;margin:0;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.ledger .ledger-name{margin:0}
+.ledger-name a::after{content:"";position:absolute;inset:0}
+.ledger-name a span{color:var(--accent)}
+.ledger-year{grid-column:2;grid-row:2;margin:0;font-family:var(--font-mono);font-size:12.5px;color:var(--faint)}
+.ledger-note{grid-column:1/-1;margin:0;max-width:36em;font-size:16.5px;line-height:1.55;color:var(--muted)}
+@media(hover:hover) and (pointer:fine){.ledger li:hover .ledger-name a{color:var(--accent)}}
+
+/* The Research Stack, after the tools. */
+.stack-link{max-width:34em;margin:36px 0 0;color:var(--muted)}
+html[data-look="instrument"] .stack-link a{margin-right:10px;font-family:var(--font-display);font-size:clamp(21px,17px + .45vw,24px);font-weight:600;line-height:1.25;letter-spacing:-.014em;color:var(--ink)}
+
+/* ---- The other pages' parts (site/pages.mjs and site/instrument.mjs: About, Projects, Art, Fun, Neon Rain, 404) ---- */
+/* A chapter's kicker: where the thing comes from ("Duke SCAI Hackathon, finalist"), a mono label above the lead. */
+.chapter-kicker{margin:0 0 14px;font-family:var(--font-mono);font-size:12px;line-height:1.5;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+/* Reading text in a chapter keeps the measure, about 65 characters. */
+html[data-look="instrument"] .chapter-body>:is(.project-desc,.bio,p:not([class])){max-width:34em;margin:0 0 1em}
+/* A part's closing thought (the Neon Rain page's question): in ink, on its own hairline. */
+.chapter-coda{max-width:32em;margin:36px 0 0;padding-left:20px;border-left:1px solid var(--line-strong);font-size:clamp(18px,16px + .3vw,20px);line-height:1.5;color:var(--ink)}
+/* A project's facts, ruled like the tools. */
+.spec--facts{gap:0;margin-top:32px;border-bottom:1px solid var(--line)}
+.spec--facts>div{padding:12px 0;border-top:1px solid var(--line)}
+/* A picture of the work on a plate (instrument.mjs shot()): a solid card with registration marks at its corners. */
+.shot{position:relative;margin:0 0 clamp(28px,3vw,40px);padding:10px;background:var(--card)}
+.shot img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:top left}
+/* A code excerpt from a project (its pipeline, what it computes), on the inset like the BibTeX; it scrolls in its own box,
+   which the keyboard can reach (instrument.mjs artifact(): tabindex="0", a named region). On phones its lines wrap. */
+.artifact{margin:clamp(28px,3vw,40px) 0 0;border:1px solid var(--line-strong);background:var(--inset)}
+.artifact figcaption{margin:0;padding:10px 16px;border-bottom:1px solid var(--line);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.artifact pre{margin:0;padding:18px 16px 20px;overflow-x:auto;font-family:var(--font-mono);font-size:13.5px;line-height:1.7;color:var(--ink);tab-size:2}
+@media(max-width:700px){.artifact pre{white-space:pre-wrap;overflow-wrap:anywhere}}
+/* The living portrait on a plate (pages.mjs portraitFigure(); workspace/portrait). The photo has the drawing's box
+   (4:5), so swapping one for the other moves nothing. */
+.portrait-plate{position:relative;width:min(100%,400px);margin-top:clamp(40px,5vw,64px);padding:10px 10px 0;background:var(--card)}
+.portrait-plate [data-portrait-figure]{margin:0}
+.portrait-plate .portrait-trigger img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover}
+/* The two quotes on About, between its first chapters: set like leads, the name below them in mono. */
+html[data-look="instrument"] .about-quotes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px clamp(32px,6vw,96px);margin-top:clamp(120px,20vh,240px);padding:0;border-top:0}
+html[data-look="instrument"] .about-quote p{font-family:var(--font-display);font-size:clamp(22px,14px + 1.2vw,34px);font-weight:400;line-height:1.3;letter-spacing:-.014em;color:var(--ink)}
+html[data-look="instrument"] .about-quote figcaption{margin-top:20px;padding:0;letter-spacing:.06em;color:var(--faint)}
+/* About's Experience: the rows are the chapter's own list (the tag bubbles look for .experience > ol > li), in the
+   body's column; from 900px the rail spans them, so the heading stays pinned the whole way down. */
+html[data-look="instrument"] .chapter.experience{padding:30px 0 0;border-top:0}
+html[data-look="instrument"] .chapter.experience>ol{grid-column:2;min-width:0;max-width:780px;margin:0}
+html[data-look="instrument"] .chapter.experience .chapter-lead{margin-bottom:12px}
+html[data-look="instrument"] .experience ol>li{gap:8px 28px;padding:28px 0 30px;border-top-color:var(--line)}
+html[data-look="instrument"] .experience ol>li>span{font-size:12px;letter-spacing:.06em;color:var(--muted)}
+html[data-look="instrument"] .experience .org{font-size:12px;letter-spacing:.06em}
+html[data-look="instrument"] .experience li p:not(.org){font-size:16.5px;line-height:1.55;color:var(--muted)}
+/* The bubbles' sound switch (bubbles.js puts the h2 and the switch in .bubble-heading): it sits under the heading,
+   and on wide screens the pair is what is pinned. */
+html[data-look="instrument"] .chapter-rail .bubble-heading{display:block}
+html[data-look="instrument"] .chapter-rail .bubble-sound{margin-top:16px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+/* Tags without the bubbles (no script): labels on ticks, as the keywords are. */
+html[data-look="instrument"] .tags{gap:8px 22px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+html[data-look="instrument"] .tags li{padding:0;border:0;background:none}
+html[data-look="instrument"] .tags li::before{content:"";display:inline-block;width:1px;height:10px;margin-right:9px;background:var(--line-strong);vertical-align:-1px}
+/* A list of places to go (pages.mjs indexList(): About's last chapter, 404's sections): one row each, the name set like
+   an entry heading, a line on what is there, an aurora arrow; the whole row is the link. */
+.index-list{margin:0;padding:0;list-style:none;border-bottom:1px solid var(--line)}
+.index-list li{border-top:1px solid var(--line)}
+.index-list a{display:grid;grid-template-columns:minmax(7em,1fr) minmax(0,2fr) auto;align-items:baseline;gap:4px 24px;padding:18px 0 20px}
+.index-name{font-family:var(--font-display);font-size:clamp(20px,16px + .45vw,24px);font-weight:600;line-height:1.25;letter-spacing:-.014em;color:var(--ink);transition:color .15s ease}
+.index-hint{font-size:16px;line-height:1.5;color:var(--muted)}
+.index-go{color:var(--accent)}
+@media(hover:hover) and (pointer:fine){.index-list a:hover .index-name{color:var(--accent)}}
+/* A page's closing links (pages.mjs related(); also Skills' and the Neon Rain page's): the graduated rule above them, a
+   mono label, links in the sans with the aurora underline. */
+html[data-look="instrument"] .related{position:relative;justify-content:flex-start;margin-top:clamp(120px,22vh,260px);padding:30px 0 0;border-top:0;background:var(--rule-down);gap:10px 28px}
+html[data-look="instrument"] .related>p{margin:0 4px 0 0;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] .related a{border-bottom:0;font-family:var(--font-ui);font-size:15px;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
+/* The older pages' buttons (.actions), where a module still writes them: links, not filled boxes. */
+html[data-look="instrument"] .actions{gap:8px 28px}
+html[data-look="instrument"] :is(.actions a,.actions a:first-child){padding:0;border:0;background:none;color:var(--ink);font-family:var(--font-ui);font-size:15px;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
+@media(hover:hover) and (pointer:fine){html[data-look="instrument"] :is(.actions a,.actions a:first-child):hover{transform:none;box-shadow:none;color:var(--accent)}}
+/* 404: the address that was asked for, under the lede (workspace/palette/notfound.js fills it in). */
+html[data-look="instrument"] .opening .lost{margin:28px 0 0;font-size:13px;color:var(--muted)}
+html[data-look="instrument"] .lost code{border-color:var(--line-strong);background:var(--inset)}
+html[data-look="instrument"] .lost a{border-bottom:0;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:.24em}
+/* The Neon Rain page (pages.mjs videoShell(); workspace/video/style.css styles the player): the film spans the column
+   under its chapter's heading and details, in a hairline frame. */
+html[data-look="instrument"] .chapter>.film-frame{grid-column:1/-1;min-width:0}
+html[data-look="instrument"] .film-player video{border-color:var(--line-strong)}
+html[data-look="instrument"] .film-player figcaption{font-size:12px;color:var(--muted)}
+
+@media(max-width:1099px){
+  .readout ol{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}
+  .readout li:nth-child(odd){border-left:0}
+  .readout li:nth-child(odd) a{padding-left:0}
+}
+@media(min-width:900px){
+  html[data-look="instrument"] .chapter.experience>.chapter-rail{grid-row:1/span 2}
+}
+@media(max-width:899px){
+  .chapter{grid-template-columns:minmax(0,1fr);gap:22px;margin-top:120px;padding-top:26px}
+  html[data-look="instrument"] .chapter.experience>ol{grid-column:auto}
+  html[data-look="instrument"] .about-quotes{grid-template-columns:minmax(0,1fr);margin-top:120px}
+}
+@media(max-width:700px){
+  html[data-look="instrument"] body{font-size:17px}
+  html[data-look="instrument"] .wordmark{font-size:22px}
+  html[data-look="instrument"] .site-header{padding:14px 0 20px}
+  html[data-look="instrument"] .site-footer{margin-top:88px;padding-bottom:32px}
+  html[data-look="instrument"] .stone-next{margin-top:88px}
+  html[data-look="instrument"] :is(.related,.about-quotes){margin-top:88px}
+  .opening{padding:8px 0 48px}
+  .chapter{margin-top:88px}
+  /* A place to go: the name and its arrow on one line, what is there below. */
+  .index-list a{grid-template-columns:minmax(0,1fr) auto}
+  .index-hint{grid-column:1;grid-row:2}
+  .index-go{grid-column:2;grid-row:1}
+  .shot{padding:6px}
+}
+/* Phones: the side gutters are 16px, so even gutter stars touch the text. Four faint ones on the right edge. */
+@media(max-width:700px){
+  html[data-look="instrument"]:not([data-theme="paper"]) body::before{background:
+    radial-gradient(circle at 97% 6%,rgb(var(--star) / .4) 0 .8px,transparent 1.4px),
+    radial-gradient(circle at 98% 31%,rgb(var(--star) / .3) 0 .7px,transparent 1.2px),
+    radial-gradient(circle at 97% 58%,rgb(var(--star) / .3) 0 .7px,transparent 1.2px),
+    radial-gradient(circle at 98% 83%,rgb(var(--star) / .25) 0 .6px,transparent 1.1px),
+    radial-gradient(90% 40% at 100% -6%,var(--haze-green),transparent 72%),
+    radial-gradient(70% 34% at 70% -4%,var(--haze-violet),transparent 74%),
+    linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 48%,var(--sky-bottom) 100%)}
+}
+@media(max-width:560px){
+  .plate{padding:22px 20px 24px}
+  .plate .plate-title{font-size:22px;text-wrap:pretty}
+  .readout{grid-template-columns:minmax(0,1fr)}
+  .readout .orrery{width:64px;margin:4px 0 8px -2px}
+  .readout ol{grid-template-columns:minmax(0,1fr);row-gap:0}
+  .readout li{border-left:0;border-top:1px solid var(--line)}
+  .readout li:first-child{border-top:0}
+  .readout li a,.readout li:nth-child(odd) a{padding:12px 0}
+  .spec>div{grid-template-columns:minmax(0,1fr)}
+}
+
+/* ---- Margins: wide screens only (1100px and up) ----
+   The page sits in a frame: a centred text column, and a margin on each side of it. The left margin holds
+   the page scale, the right one drawn notes, and behind both the sky has its own detail. Under 1100px all
+   of it is display:none and the page is the single column above.
+     --g       the frame's edge to the window's edge
+     --m       one margin's width: 88px at 1100, 150 at 1280, 170 at 1440, 225 at 1920, at most 320
+     --G       a margin's inner edge to the text column
+     --column  the text column, at most 1240px; past that the margins and the sky take the extra width */
+.sky-sides,.page-scale,.margin-note{display:none}
+@media(min-width:1100px){
+  html[data-look="instrument"]{
+    --g:clamp(24px,2.5vw,56px);
+    --G:clamp(28px,3vw,64px);
+    --m:calc(88px + (100vw - 1100px) * .35);
+    --column:min(1240px,100% - 2 * (var(--g) + var(--m) + var(--G)));
+    --frame:min(1240px + 2 * (var(--m) + var(--G)),100% - 2 * var(--g))
+  }
+  html[data-look="instrument"] main{position:relative;width:var(--column)}
+  html[data-look="instrument"] :is(.site-header,.site-footer){width:min(1240px + 2 * (var(--m) + var(--G)),100% - 2 * var(--g))}
+  /* The window-wide sky keeps its gradient, hazes and faint field stars; the margins draw their own edges. */
+  html[data-look="instrument"]:not([data-theme="paper"]) body::before{background:
+    radial-gradient(circle at 18% 7%,rgb(var(--star) / .25) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 31% 41%,rgb(var(--star) / .2) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 44% 3%,rgb(var(--star) / .3) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 57% 27%,rgb(var(--star) / .22) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 69% 12%,rgb(var(--star) / .28) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 62% 66%,rgb(var(--star) / .2) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 38% 78%,rgb(var(--star) / .2) 0 .6px,transparent 1.1px),
+    radial-gradient(circle at 72% 86%,rgb(var(--star) / .25) 0 .6px,transparent 1.1px),
+    radial-gradient(70% 42% at 96% -6%,var(--haze-green),transparent 72%),
+    radial-gradient(52% 36% at 70% -4%,var(--haze-violet),transparent 74%),
+    linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 48%,var(--sky-bottom) 100%)}
+
+  /* The sky in the margins (skySides() in site/ornament.mjs): one fixed panel per side, as wide as the space
+     beside the text column. Stars crowd the window's edge; the Milky Way crosses the left, the aurora rises
+     on the right. The mask fades each panel out over its inner half, so nothing reaches the text. */
+  html[data-look="instrument"]:not([data-theme="paper"]) .sky-sides{display:block}
+  .sky-side{position:fixed;top:0;z-index:-1;width:max((100% - 1240px) / 2,var(--g) + var(--m) + var(--G));height:100%;pointer-events:none}
+  .sky-side--left{left:0;-webkit-mask-image:linear-gradient(90deg,#000 46%,transparent 94%);mask-image:linear-gradient(90deg,#000 46%,transparent 94%)}
+  .sky-side--right{right:0;-webkit-mask-image:linear-gradient(270deg,#000 46%,transparent 94%);mask-image:linear-gradient(270deg,#000 46%,transparent 94%)}
+  .sky-side .mw-a{stop-color:var(--milkyway)}
+  .sky-side .mw-b{stop-color:var(--milkyway-edge)}
+  .sky-side .mw-core{stop-color:var(--milkyway-core)}
+  .sky-side .mw-fade{stop-color:rgb(58 48 168 / 0)}
+  .sky-side .au-a{stop-color:var(--aurora)}
+  .sky-side .au-b{stop-color:var(--aurora-high)}
+  .sky-side .au-glow{stop-color:var(--aurora-glow)}
+  .sky-side .au-fade{stop-color:rgb(57 220 200 / 0)}
+
+  /* The page scale (pageScale() in site/ornament.mjs): a graduated scale for the whole page, held in view.
+     Numerals 0 to 100 on the left, ticks every 8px (longer every 40 and 80), and each section's mark, a link,
+     where its section starts. public/portfolio.js places the marks, marks the current one and adds
+     .is-live, which shows the aurora cursor: it reads the scroll, on a CSS scroll timeline where there is one. */
+  html[data-look="instrument"] .page-scale{display:block;position:absolute;top:0;bottom:0;right:calc(100% + var(--G));width:var(--m)}
+  /* Its foot stays 96px above the window's at any scroll, clear of the corner (the 78px header above it at the top
+     of the page, 32px once it sticks); 112px for a finger's 44px corner rows. */
+  .scale-track{position:sticky;top:32px;height:calc(100vh - 174px);container-type:size}
+  .scale-track::before{content:"";position:absolute;top:0;bottom:0;left:35px;width:1px;background:var(--line-strong)}
+  .scale-track::after{content:"";position:absolute;top:0;bottom:0;left:24px;width:11px;background:
+    repeating-linear-gradient(180deg,var(--line-strong) 0 1px,transparent 1px 80px) right top/11px 100% no-repeat,
+    repeating-linear-gradient(180deg,var(--line-strong) 0 1px,transparent 1px 40px) right top/7px 100% no-repeat,
+    repeating-linear-gradient(180deg,var(--line) 0 1px,transparent 1px 8px) right top/4px 100% no-repeat}
+  .scale-numerals{margin:0}
+  .scale-numerals span{position:absolute;left:0;top:calc(var(--at) * 100%);width:20px;transform:translateY(-50%);font-family:var(--font-mono);font-size:10px;line-height:1;text-align:right;color:var(--faint)}
+  .page-scale ol{margin:0;padding:0;list-style:none}
+  .page-scale li{position:absolute;z-index:1;left:28px;right:0;top:calc(var(--at) * 100%);transform:translateY(-50%)}
+  .page-scale a{display:inline-flex;align-items:center;gap:8px;min-height:24px;padding-right:6px;color:var(--muted)}
+  .page-scale a::before{content:"";flex:none;width:15px;height:1px;background:var(--line-strong)}
+  .scale-n{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--faint)}
+  /* A long name ends in an ellipsis 12px short of the reading column (the margin plus its gap, less the tick, the gap
+     and the number before it); the whole name stays the link's text. */
+  .scale-name{max-width:calc(var(--m) + var(--G) - 104px);overflow:hidden;text-overflow:ellipsis;font-family:var(--font-ui);font-size:13px;font-weight:500;white-space:nowrap}
+  .page-scale [aria-current]{color:var(--ink)}
+  .page-scale [aria-current]::before{background:var(--accent)}
+  .page-scale [aria-current] .scale-n{color:var(--accent)}
+  .scale-cursor{display:none;position:absolute;z-index:2;top:0;left:27px;width:0;height:0;margin-top:-4px;border-left:7px solid var(--accent);border-block:4px solid transparent;pointer-events:none}
+  .page-scale.is-live .scale-cursor{display:block;transform:translateY(calc(var(--p,0) * 100cqh))}
+}
+@media(min-width:1100px) and (hover:hover) and (pointer:fine){
+  .page-scale a:hover,.page-scale a:hover .scale-n{color:var(--ink)}
+}
+/* Under 1440px a margin is too narrow for the names: the marks show their numbers, and the names stay as
+   each link's accessible text. */
+@media(min-width:1100px) and (max-width:1439px){
+  .scale-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@supports(animation-timeline:scroll()){
+  @media(min-width:1100px){
+    .page-scale.is-live .scale-cursor{animation-name:scale-read;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block)}
+  }
+}
+@keyframes scale-read{from{transform:translateY(0)}to{transform:translateY(100cqh)}}
+@media(min-width:1280px){
+  html[data-look="instrument"]{--m:clamp(150px,4px + 11.5vw,320px)}
+  /* Notes in the right margin (marginNote() in site/ornament.mjs), level with their chapter's number. */
+  html[data-look="instrument"] .chapter{position:relative}
+  html[data-look="instrument"] .margin-note{display:block;position:absolute;top:30px;left:calc(100% + var(--G));width:min(var(--m),220px);pointer-events:none}
+}
+.note-fig{display:block;width:100%;height:auto;overflow:visible}
+.note-fig :is(path,rect,circle,ellipse){fill:none;stroke:var(--line-strong);stroke-width:1;vector-effect:non-scaling-stroke}
+.note-fig .n-dim{stroke:var(--line)}
+.note-fig .n-mid{stroke:var(--faint);opacity:.7}
+.note-fig .n-dash{stroke-dasharray:2 4}
+.note-fig .n-violet{stroke:var(--violet)}
+.note-fig .n-fill{fill:var(--line);stroke:none}
+.note-fig .n-ink{fill:var(--ink);stroke:none}
+.note-fig .n-ink-dim{fill:var(--faint);stroke:none}
+.note-axis{display:grid;grid-template-columns:repeat(var(--years),minmax(0,1fr));margin:6px 0 0;padding:0 2%;font-family:var(--font-mono);font-size:10px;line-height:1;text-align:center;color:var(--faint)}
+.note-cap{margin:14px 0 0;font-family:var(--font-mono);font-size:11px;line-height:1.55;color:var(--faint);text-wrap:pretty}
+.note-cap span{display:block;margin-bottom:3px;letter-spacing:.14em;text-transform:uppercase}
+
+/* ---- Motion (site/DESIGN.md "Motion"; workspace/motion/motion.js) ----
+   The page is complete without any of it. Start states (hidden, lowered, undrawn) exist only under html.motion,
+   which the head's boot line sets when motion is welcome and takes away again if motion.js does not start;
+   only on screens (print shows everything); and only until the block is revealed (.is-in). Reveals move
+   transform and opacity only, once each. The timings are motion.js TIMING, checked by tests/look.test.mjs. */
+html[data-look="instrument"]{
+  --m-ease:cubic-bezier(.16,1,.3,1);
+  --m-ease-lock:cubic-bezier(.3,1.45,.55,1);
+  --m-ease-roll:cubic-bezier(.7,0,.2,1);
+  --m-ease-plot:cubic-bezier(.45,0,.2,1);
+  --m-rise:520ms;
+  --m-lines:560ms;
+  --m-line-step:50ms;
+  --m-items:440ms;
+  --m-item-step:45ms;
+  --m-rule:600ms;
+  --m-dash:80ms;
+  --m-orrery-step:40ms;
+  --m-marks:560ms;
+  --m-plot:900ms;
+  --m-odo:620ms;
+  --m-odo-step:60ms;
+  --m-art:600ms
+}
+/* The reading column and the frame (header and footer width) under 1100px; wide screens set theirs in the margins
+   block above. (Scoped, so these defaults never override the wide-screen values, which come earlier in this file.)
+   Full-bleed parts (the footer scene) place their contents with them. */
+@media(max-width:1099px){html[data-look="instrument"]{--column:min(1240px,92%);--frame:min(1240px,92%);--G:16px}}
+@media(max-width:700px){html[data-look="instrument"]{--column:calc(100% - 32px);--frame:calc(100% - 32px)}}
+
+/* Graduated rules as elements (pages.mjs rule()): a window over the scale, so they can be drawn. */
+.rule{position:absolute;left:0;right:0;height:11px;overflow:hidden;pointer-events:none}
+.rule>span{position:absolute;inset:0}
+.rule--up{bottom:0}
+.rule--up>span{background:var(--rule-up)}
+.rule--down{top:0}
+.rule--down>span{background:var(--rule-down)}
+.rule--line{top:0;height:1px}
+.rule--line>span{background:var(--line)}
+/* Lines of text in their masks while they rise (motion.js splits them and puts the text back afterwards). */
+.ln{display:block;overflow:hidden;overflow:clip;padding-block:.08em .16em;margin-block:-.08em -.16em}
+.ln-i{display:block}
+/* While a block is split it is a flex column: flex items' margins never collapse, so each mask's negative margins cancel
+   its padding exactly and the block keeps the height it has unsplit (block siblings would collapse -.16em and -.08em
+   into -.16em, and every line gap would grow by .08em until the text is put back). */
+[data-reveal="lines"].is-armed:not(.is-done){display:flex;flex-direction:column}
+/* A paragraph filled in word by word (motion.js): the words it draws are hidden from assistive technology, which reads
+   the original sentence (kept, visually hidden and out of a copied selection, so a copy has the words once). */
+[data-fill]{position:relative}
+.fill-sr{-webkit-user-select:none;user-select:none}
+/* A numeral rolling like an odometer: each digit is a strip from 0 up to its value. */
+.odo{white-space:nowrap}
+.odo-c{display:inline-block;height:1.4em;line-height:1.4em;overflow:hidden;vertical-align:top}
+.odo-s{display:block;white-space:pre}
+/* A label that rolls on hover: two stacked copies; the second is hidden from assistive technology. */
+.roll{position:relative;display:inline-block;overflow:hidden;vertical-align:top}
+.roll-a,.roll-b{display:block}
+.roll-b{position:absolute;left:0;top:100%}
+/* Underlines that sweep: a line under the label (drawn at rest where the link is in a sentence's place). */
+html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-call a,.footer-index a,.stack-link a){position:relative;text-decoration:none}
+html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-call a,.footer-index a,.stack-link a)::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:var(--accent);transform-origin:left;pointer-events:none}
+html[data-look="instrument"] :is(.footer-index a,.stack-link a)::after{transform:scaleX(0)}
+html[data-look="instrument"] :is(.stack-link a,.footer-index a,.site-footer>p a,.footer-call a){display:inline-block}
+/* The crank, the aurora ring and the overlays exist only while motion runs. */
+.crank,.m-ring{display:none}
+.skyfield{position:fixed;inset:0;z-index:-1;display:block;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+.cui-ripple{position:fixed;inset:0;z-index:30;width:100%;height:100%;pointer-events:none}
+.cui-glass{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none}
+html[data-theme="paper"] .skyfield{display:none}
+/* One arrival on instrument pages: the blocks assemble themselves, so the stones' fade of the whole page is off. */
+html[data-look="instrument"].motion.stone-arrive main{animation:none}
+
+/* Section titles stay in view while their chapter scrolls past, where the rail is a column of its own. */
+@media screen and (min-width:900px){
+  html[data-look="instrument"] .chapter-rail h2{position:sticky;top:88px}
+  /* With the tag bubbles' sound switch under it, the heading and the switch are pinned together. */
+  html[data-look="instrument"] .chapter-rail .bubble-heading{position:sticky;top:88px}
+  html[data-look="instrument"] .chapter-rail .bubble-heading h2{position:static}
+}
+
+/* The live sky (html.sky-live, set once workspace/skyfield is running): it fades in over the CSS sky and the static
+   margin stars fade out. The text in <main> (the opening's words, the readout, the chapters, the next-part link, the
+   closing links) has no scrim of its own: it lies inside the sky's quiet zones (motion.js skyBoxes()), where the sky
+   keeps under its ceiling (--sky-ceiling), so nothing is laid over the column and no darker block shows behind it.
+   (Round 4 had a feathered scrim behind every block; on the live sky each still read as a faint rectangle.) The
+   header, the footer without a scene, the page scale and the margin notes keep a soft field: radial, or masked on
+   both axes, never a box with an edge, and none over the hero illustration or the footer scene. Gradients only. */
+html.sky-live .skyfield{opacity:1}
+html[data-look="instrument"] .sky-sides{transition:opacity 1.2s ease}
+html.sky-live .sky-sides{opacity:0}
+html[data-look="instrument"]:not([data-theme="paper"]) :is(.site-header,.site-footer:not(.site-footer--scene))::before{content:"";position:absolute;inset:-14px -24px;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(farthest-side,var(--scrim) 82%,transparent)}
+html[data-look="instrument"]:not([data-theme="paper"]) .margin-note::before{content:"";position:absolute;inset:-28px;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:radial-gradient(farthest-side,var(--scrim) 74%,transparent)}
+/* The page scale's: solid over the scale itself, fading out over 28 to 64px beyond each of its four edges. */
+.scale-scrim{position:absolute;inset:-64px -36px -64px -28px;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease;background:var(--scrim);-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 36px),transparent),linear-gradient(transparent,#000 64px,#000 calc(100% - 64px),transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 36px),transparent),linear-gradient(transparent,#000 64px,#000 calc(100% - 64px),transparent);mask-composite:intersect}
+html[data-theme="paper"] .scale-scrim{display:none}
+/* (Pseudo-elements cannot go inside :is(), so they follow it.) */
+html.sky-live[data-look="instrument"] :is(.site-header,.site-footer,.margin-note)::before,html.sky-live[data-look="instrument"] .scale-scrim{opacity:1}
+
+@media screen and (prefers-reduced-motion:no-preference){
+  /* A block rising into place; the eyebrow's aurora dash draws after its text. */
+  html.motion :is([data-reveal="rise"],[data-reveal="eyebrow"]):not(.is-in){opacity:0;transform:translate3d(0,18px,0)}
+  html.motion :is([data-reveal="rise"],[data-reveal="eyebrow"]):not(.is-done){transition:opacity var(--m-rise) var(--m-ease) var(--d,0ms),transform var(--m-rise) var(--m-ease) var(--d,0ms)}
+  html.motion [data-reveal="eyebrow"]:not(.is-in)::before{transform:scaleX(0)}
+  html.motion [data-reveal="eyebrow"]::before{transform-origin:left}
+  html.motion [data-reveal="eyebrow"]:not(.is-done)::before{transition:transform var(--m-rule) var(--m-ease) calc(var(--d,0ms) + var(--m-dash))}
+
+  /* Lines rising out of their masks, one after another. Hidden until motion.js has split them. */
+  html.motion [data-reveal="lines"]:not(.is-armed):not(.is-in){opacity:0}
+  html.motion [data-reveal="lines"]:not(.is-in) .ln-i{transform:translate3d(0,112%,0)}
+  html.motion [data-reveal="lines"]:not(.is-done) .ln-i{transition:transform var(--m-lines) var(--m-ease) calc(var(--d,0ms) + var(--li,0) * var(--m-line-step))}
+
+  /* A list's items in sequence; a ledger row's hairline draws with its row. */
+  html.motion [data-reveal="items"]:not(.is-in)>*{opacity:0;transform:translate3d(0,14px,0)}
+  html.motion [data-reveal="items"]:not(.is-done)>*{transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--i,0) * var(--m-item-step)),transform var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--i,0) * var(--m-item-step))}
+  html.motion [data-reveal="items"]:not(.is-in)>*>.rule{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="items"]:not(.is-in)>*>.rule>span{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="items"]:not(.is-done)>*>:is(.rule,.rule>span){transition:transform var(--m-rule) var(--m-ease) calc(var(--d,0ms) + var(--i,0) * var(--m-item-step))}
+
+  /* A graduated rule drawing from left to right: the window slides open over the scale, which stays put, so the
+     ticks appear in order. */
+  html.motion [data-reveal="rule"]:not(.is-in){transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="rule"]:not(.is-in)>span{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="header"]:not(.is-in) .rule{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="header"]:not(.is-in) .rule>span{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="footer"]:not(.is-in) .rule{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="footer"]:not(.is-in) .rule>span{transform:translate3d(101%,0,0)}
+  html.motion :is([data-reveal="rule"]:not(.is-done),[data-reveal="rule"]:not(.is-done)>span,[data-reveal="header"]:not(.is-done) .rule,[data-reveal="header"]:not(.is-done) .rule>span,[data-reveal="footer"]:not(.is-done) .rule,[data-reveal="footer"]:not(.is-done) .rule>span){transition:transform var(--m-rule) var(--m-ease) var(--d,0ms)}
+
+  /* The header: its rule draws while the wordmark and the sections drop into place, left to right. */
+  html.motion [data-reveal="header"]:not(.is-in) :is(.wordmark,.stone-nav a,.palette-button,.menu-button){opacity:0;transform:translate3d(0,-8px,0)}
+  html.motion [data-reveal="header"]:not(.is-done) :is(.wordmark,.stone-nav a,.palette-button,.menu-button){transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 35ms),transform var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 35ms)}
+  html.motion .stone-nav a:nth-child(1){--k:1}
+  html.motion .stone-nav a:nth-child(2){--k:2}
+  html.motion .stone-nav a:nth-child(3){--k:3}
+  html.motion .stone-nav a:nth-child(4){--k:4}
+  html.motion .stone-nav a:nth-child(5){--k:5}
+  html.motion .stone-nav a:nth-child(6){--k:6}
+  html.motion .stone-nav a:nth-child(7){--k:7}
+  html.motion .site-header :is(.palette-button,.menu-button){--k:8}
+
+  /* The footer: its rule draws; the invitation, the index columns and the last line come up in turn. The
+     invitation's own transform belongs to its parallax, so it only fades. */
+  html.motion [data-reveal="footer"]:not(.is-in)>p{opacity:0}
+  html.motion [data-reveal="footer"]:not(.is-in) :is(.footer-index>div,.footer-bottom){opacity:0;transform:translate3d(0,16px,0)}
+  html.motion [data-reveal="footer"]:not(.is-done) :is(.footer-index>div,.footer-bottom),html.motion [data-reveal="footer"]:not(.is-done)>p{transition:opacity var(--m-rise) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 90ms),transform var(--m-rise) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 90ms)}
+  html.motion .footer-index>div:nth-child(1){--k:1}
+  html.motion .footer-index>div:nth-child(2){--k:2}
+  html.motion .footer-index>div:nth-child(3){--k:3}
+  html.motion .footer-bottom{--k:4}
+
+  /* The publication plate: it rises, its parts follow, and its registration marks slide in and lock. */
+  html.motion [data-reveal="plate"]:not(.is-in){opacity:0;transform:translate3d(0,24px,0)}
+  html.motion [data-reveal="plate"]:not(.is-done){transition:opacity var(--m-rise) var(--m-ease) var(--d,0ms),transform var(--m-rise) var(--m-ease) var(--d,0ms)}
+  html.motion [data-reveal="plate"]:not(.is-in) :is(.plate-kind,.plate-title,.spec>div,.plate-links){opacity:0;transform:translate3d(0,10px,0)}
+  html.motion [data-reveal="plate"]:not(.is-done) :is(.plate-kind,.plate-title,.spec>div,.plate-links){transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 1ms),transform var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * 1ms)}
+  html.motion .plate-kind{--k:80}
+  html.motion .plate-title{--k:140}
+  html.motion .plate .spec>div:nth-child(1){--k:200}
+  html.motion .plate .spec>div:nth-child(2){--k:250}
+  html.motion .plate .spec>div:nth-child(3){--k:300}
+  html.motion .plate-links{--k:340}
+  html.motion [data-reveal="plate"]:not(.is-in) .plate-marks i{opacity:0;transform:translate3d(calc(var(--ox) * 16px),calc(var(--oy) * 16px),0) scale(var(--sx),var(--sy))}
+  html.motion [data-reveal="plate"]:not(.is-done) .plate-marks i{transition:opacity 200ms linear calc(var(--d,0ms) + 160ms + var(--k) * 60ms),transform var(--m-marks) var(--m-ease-lock) calc(var(--d,0ms) + 160ms + var(--k) * 60ms)}
+
+  /* A margin figure is plotted from left to right; its caption follows. */
+  html.motion [data-reveal="plot"]:not(.is-done) .note-plot{overflow:hidden}
+  html.motion [data-reveal="plot"]:not(.is-in) .note-plot{transform:translate3d(-101%,0,0)}
+  html.motion [data-reveal="plot"]:not(.is-in) .note-plot>div{transform:translate3d(101%,0,0)}
+  html.motion [data-reveal="plot"]:not(.is-done) :is(.note-plot,.note-plot>div){transition:transform var(--m-plot) var(--m-ease-plot) var(--d,0ms)}
+  html.motion [data-reveal="plot"]:not(.is-in) .note-cap{opacity:0}
+  html.motion [data-reveal="plot"]:not(.is-done) .note-cap{transition:opacity 400ms linear calc(var(--d,0ms) + 600ms)}
+
+  /* The orrery assembles: the dial, the sphere, the equator, the ecliptic and the sun in turn (motion.js turns
+     the dial into place and runs the planet along its orbit at the same time). */
+  html.motion [data-reveal="orrery"]:not(.is-in) :is(.o-dial-g,.o-sphere,.o-eq,.o-ecl,.o-halo,.o-sun){opacity:0}
+  html.motion [data-reveal="orrery"]:not(.is-done) :is(.o-dial-g,.o-sphere,.o-eq,.o-ecl,.o-halo,.o-sun){transition:opacity var(--m-items) var(--m-ease) calc(var(--d,0ms) + var(--k,0) * var(--m-orrery-step))}
+  html.motion .orrery .o-sphere{--k:1}
+  html.motion .orrery .o-eq{--k:2}
+  html.motion .orrery .o-ecl{--k:3}
+  html.motion .orrery :is(.o-halo,.o-sun){--k:4}
+
+  /* The hero illustration comes in from the right once its image is decoded (motion.js waits for it, at most 1.2s). */
+  html.motion [data-reveal="art"]:not(.is-in)>picture{opacity:0;transform:translate3d(32px,0,0)}
+  html.motion [data-reveal="art"]:not(.is-done)>picture{transition:opacity var(--m-art) var(--m-ease) var(--d,0ms),transform var(--m-art) var(--m-ease) var(--d,0ms)}
+
+  /* The footer scene: the view rises into the band, then the invitation appears (its transform is its parallax). */
+  html.motion [data-reveal="scene"]:not(.is-in) .footer-scene-art>picture{opacity:0;transform:translate3d(0,28px,0)}
+  html.motion [data-reveal="scene"]:not(.is-done) .footer-scene-art>picture{transition:opacity 900ms var(--m-ease) var(--d,0ms),transform 900ms var(--m-ease) var(--d,0ms)}
+  html.motion [data-reveal="scene"]:not(.is-in) .footer-call{opacity:0}
+  html.motion [data-reveal="scene"]:not(.is-done) .footer-call{transition:opacity var(--m-rise) var(--m-ease) calc(var(--d,0ms) + 240ms)}
+
+  /* Lead paragraphs filled in as they are read (data-fill): motion.js splits them into words and sets each word's
+     --f from 0 (the faint colour) to 1 (ink) as its line crosses from 70% to 40% of the window's height. Scrubbed by
+     the scroll, so reversible; no transition. Only while motion runs: otherwise every word is simply ink. */
+  html.motion [data-fill].is-filling .fw{color:color-mix(in oklab,var(--ink) calc(var(--f,1) * 100%),var(--faint))}
+
+  /* A dial's numerals roll into place as their heading rises. */
+  html.motion .is-in .is-rolling .odo-s{transform:translate3d(0,calc(var(--n) * -1.4em),0);transition:transform var(--m-odo) var(--m-ease) calc(var(--d,0ms) + 80ms + var(--c,0) * var(--m-odo-step))}
+
+  /* The crank: a graduated hairline across the top of the window, lit as far as the reader has come, and a
+     small wheel that the scroll turns, four turns a page. */
+  html.motion .crank{display:block;position:fixed;top:0;left:0;right:0;z-index:29;height:14px;pointer-events:none;container-type:inline-size}
+  .crank-scale{position:absolute;left:0;right:0;top:6px;height:6px;background:
+    linear-gradient(var(--line-strong),var(--line-strong)) left top/100% 1px no-repeat,
+    repeating-linear-gradient(90deg,var(--line-strong) 0 1px,transparent 1px 80px) left top/100% 6px no-repeat,
+    repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px) left top/100% 3px no-repeat}
+  .crank-fill{position:absolute;left:0;right:0;top:6px;height:1px;background:var(--accent);transform-origin:left;transform:scaleX(var(--p,0))}
+  .crank-wheel{position:absolute;top:0;left:0;width:13px;height:13px;border:1px solid var(--line-strong);border-radius:50%;background:var(--sky-top);transform:translate3d(calc(var(--p,0) * (100cqw - 13px)),0,0) rotate(var(--turn,0deg))}
+  .crank-wheel::before{content:"";position:absolute;left:5px;top:1px;width:1px;height:5px;background:var(--accent)}
+
+  /* The page scale: the cursor glides after the scroll, and the current mark's tick lengthens and its number steps out. */
+  .page-scale.is-live .scale-cursor{transition:transform 380ms var(--m-ease)}
+  .page-scale a::before{transform-origin:left;transition:transform 380ms var(--m-ease),background-color .2s ease}
+  .page-scale [aria-current]::before{transform:scaleX(1.6)}
+  .page-scale .scale-n{display:inline-block;transition:transform 380ms var(--m-ease),color .2s ease}
+  .page-scale [aria-current] .scale-n{transform:translate3d(5px,0,0)}
+}
+
+/* Large type lags its scroll a little (parallax), on CSS scroll and view timelines where there are some; motion.js
+   does the same where there are none. data-parallax is the most it moves either way, in px, crossing zero mid-window;
+   data-parallax-top (the title) starts at zero and moves only as the page leaves the top. Each amount is under the
+   space beside it, so nothing it moves can touch its neighbour. */
+[data-parallax-top="14"]{--parallax:14}
+[data-parallax="16"],.stone-next .next{--parallax:16}
+[data-parallax="12"]{--parallax:12}
+/* The hero illustration lags the scroll much more than the title (it is further away), less on small screens; the
+   footer scene a little either way (it reaches 28px below its band, under the solid night, so no gap opens). */
+[data-parallax-top="72"]{--parallax:72}
+[data-parallax="24"]{--parallax:24}
+@media(max-width:899px){.hero-art{--parallax:28}}
+/* A chapter's giant numeral drifts against its pinned heading: at most data-drift px either way across the chapter's
+   own view (its named view timeline, --chapter), crossing zero with the chapter in the middle of the window. */
+[data-drift="44"]{--parallax:44}
+@keyframes m-parallax{from{transform:translate3d(0,calc(var(--parallax,0) * -1px),0)}to{transform:translate3d(0,calc(var(--parallax,0) * 1px),0)}}
+@keyframes m-parallax-top{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,calc(var(--parallax,0) * 1px),0)}}
+@keyframes m-crank-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes m-crank-wheel{from{transform:translate3d(0,0,0) rotate(0deg)}to{transform:translate3d(calc(100cqw - 13px),0,0) rotate(1440deg)}}
+@keyframes m-sweep{0%{transform:scaleX(1);transform-origin:right}45%{transform:scaleX(0);transform-origin:right}46%{transform:scaleX(0);transform-origin:left}100%{transform:scaleX(1);transform-origin:left}}
+@supports(animation-timeline:view()){
+  @media screen and (prefers-reduced-motion:no-preference){
+    html.motion :is([data-parallax],.stone-next .next){animation-name:m-parallax;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:view();animation-range:cover}
+    html.motion [data-parallax-top]{animation-name:m-parallax-top;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block);animation-range:0 100vh}
+    html.motion .crank-fill{animation-name:m-crank-fill;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block)}
+    html.motion .crank-wheel{animation-name:m-crank-wheel;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:scroll(root block)}
+  }
+  @media screen and (min-width:900px) and (prefers-reduced-motion:no-preference){
+    html[data-look="instrument"] .chapter{view-timeline-name:--chapter}
+    html.motion [data-drift]{animation-name:m-parallax;animation-duration:auto;animation-timing-function:linear;animation-fill-mode:both;animation-timeline:--chapter;animation-range:cover}
+  }
+}
+
+/* The drawn line (frame()'s trace; motion.js builds it): one thin orbit trace from the opening's eyebrow down the left
+   gutter to the footer's invitation, looping round each chapter's dial and swinging out into the empty space between
+   chapters. Muted violet, with a small aurora head where it is being drawn; its stroke-dashoffset follows the reading
+   line. Wide enough screens only (900px and up); without motion it is drawn whole and fainter; without the script it
+   has no path and so is not there. Decoration: hidden from assistive technology, never takes the pointer. */
+.trace{display:none;position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+@media screen and (min-width:900px){html[data-look="instrument"] .trace{display:block}}
+.trace-path{fill:none;stroke:var(--violet);stroke-opacity:.62;stroke-width:1;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.trace.is-live .trace-path{stroke-dasharray:1000}
+.trace.is-still .trace-path{stroke-opacity:.34}
+.trace-head{fill:var(--accent)}
+.trace:not(.is-live) .trace-head{display:none}
+
+/* Hover and focus, for a mouse or a pen (on touch the label, underline and card are simply there). */
+@media screen and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  /* Labels roll: the first copy leaves upwards as the second arrives. */
+  .roll-a,.roll-b{transition:transform 420ms var(--m-ease-roll)}
+  .has-roll:hover .roll>span{transform:translate3d(0,-100%,0)}
+  /* Underlines sweep: out to the right, back in from the left; where there is none at rest, it draws in. */
+  html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-call a):hover::after{animation:m-sweep 640ms var(--m-ease-roll)}
+  html[data-look="instrument"] :is(.footer-index a,.stack-link a)::after{transform-origin:right;transition:transform 420ms var(--m-ease)}
+  html[data-look="instrument"] :is(.footer-index a,.stack-link a):hover::after{transform:scaleX(1);transform-origin:left}
+  /* Cards lean a degree towards the pointer (motion.js), easing back when it leaves. */
+  html.motion :is(.plate,.ledger li,.readout li>a){transition:transform 520ms var(--m-ease)}
+  html.motion :is(.plate,.ledger li,.readout li>a).is-leaning{transition:transform 180ms linear}
+  /* The aurora ring that finds interactive things (motion.js moves it). */
+  html.motion .m-ring{display:block;position:fixed;left:0;top:0;z-index:31;width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--accent);border-radius:50%;opacity:0;pointer-events:none}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+  /* The keyboard gets the same roll as the pointer. */
+  .has-roll:focus-visible .roll>span{transform:translate3d(0,-100%,0);transition:transform 420ms var(--m-ease-roll)}
+}
+
+/* Print: ink on white, no sky, the ornament small; external addresses follow their links. */
+@media print{
+  html[data-look="instrument"]{--paper:#fff;--card:#fff;--inset:#f4f4f4;--ink:#111;--muted:#444;--faint:#555;--line:#ccc;--line-strong:#999;--accent:#111;--violet:#666;--amber:#666;--dot:transparent;background:#fff}
+  html[data-look="instrument"] body::before{display:none}
+  html[data-look="instrument"] :is(.sky-sides,.page-scale,.margin-note){display:none}
+  html[data-look="instrument"] :is(main,.site-header,.site-footer){width:100%}
+  html[data-look="instrument"] .site-header,html[data-look="instrument"] .chapter,html[data-look="instrument"] .site-footer{background:none;border-top:1px solid #999}
+  html[data-look="instrument"] .site-header{border-top:0;border-bottom:1px solid #999}
+  .opening{min-height:0;padding:16px 0 24px}
+  html[data-look="instrument"] .opening h1{font-size:54pt}
+  html[data-look="instrument"] :is(.readout,.plate-links .cite,.hero-art,.chapter-numeral,.trace,.footer-scene-art){display:none}
+  .footer-scene{height:auto;min-height:0}
+  .footer-call{margin:24px 0 0;font-size:20pt}
+  html[data-look="instrument"] .footer-call::before{display:none}
+  .footer-base{background:none}
+  .footer-frame{width:100%}
+  .chapter{margin-top:28px;padding-top:16px}
+  .chapter-rail,.plate,.ledger li,.spec>div{break-inside:avoid}
+  .chapter-rail{break-after:avoid}
+  /* The work's own links (a project's site and source, the CV, the Colophon's source) print with their addresses. */
+  html[data-look="instrument"] :is(.plate-links>a,.chapter-more a)[href^="https:"]::after{content:" (" attr(href) ")";position:static;height:auto;background:none;transform:none;font-family:var(--font-mono);font-size:8pt;color:var(--muted);overflow-wrap:anywhere}
+  /* Nothing that moves or glows prints: the live sky, its scrim, the crank, the ring, the Canvas UI overlays. */
+  html[data-look="instrument"] :is(.skyfield,.crank,.m-ring,.cui-ripple,.cui-glass,.rule){display:none!important}
+  html[data-look="instrument"] :is(.motion-toggle,.site-corner){display:none}
+  html[data-look="instrument"] :is(.site-header,.site-footer,.margin-note,.footer-call)::before,html[data-look="instrument"] .scale-scrim{display:none}
+  html[data-look="instrument"] .ledger li{border-top:1px solid #ccc}
+  html[data-look="instrument"] .chapter-rail h2{position:static}
+}
+/* Forced colours drop the drawn scales and the sky: the structure keeps real borders. The page scale keeps
+   its links, on a real border; its cursor and the drawn notes go. */
+@media(forced-colors:active){
+  html[data-look="instrument"] body::before{display:none}
+  html[data-look="instrument"] :is(.sky-sides,.margin-note,.scale-cursor){display:none}
+  html[data-look="instrument"] .scale-track::after{display:none}
+  html[data-look="instrument"] .scale-track::before{background:none;border-left:1px solid CanvasText}
+  html[data-look="instrument"] .page-scale [aria-current]{text-decoration:underline}
+  html[data-look="instrument"] .site-header{border-bottom:1px solid CanvasText}
+  :is(.chapter,.readout,.stone-next,.site-footer):where(html[data-look="instrument"] *){border-top:1px solid CanvasText}
+  .orrery :is(circle,path){stroke:CanvasText}
+  .orrery :is(.o-sun,.o-planet){fill:CanvasText}
+  html[data-look="instrument"] .site-header nav.stone-nav [aria-current]{border-bottom:1px solid CanvasText}
+  /* The drawn rules, the plate's marks, the sky's canvas and scrim, the crank, the ring and the overlays go;
+     ledger rows keep a real border and links a real underline. */
+  html[data-look="instrument"] :is(.skyfield,.crank,.m-ring,.cui-ripple,.cui-glass,.rule,.plate-marks,.trace,.chapter-numeral,.scale-scrim){display:none!important}
+  html[data-look="instrument"] .footer-call::before{display:none}
+  html[data-look="instrument"] .ledger li{border-top:1px solid CanvasText}
+  html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-call a){text-decoration:underline}
+  html[data-look="instrument"] :is(.plate-links>a,.chapter-more a,.footer-bottom a,.site-footer>p a,.footer-call a,.footer-index a,.stack-link a)::after{display:none}
+}

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile,mkdtemp,rm,stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { buildStars } from '../workspace/github-stars/build.mjs';
-import { createResearchCatalog,folderRepos,folderUrl,folderBreadcrumbs } from '../workspace/github-stars/research-model.js';
+import { folderRepos,folderUrl,folderBreadcrumbs } from '../workspace/github-stars/research-model.js';
+import { createResearchCatalog } from '../workspace/github-stars/research-catalog.mjs';
 import { researchRepoRow } from '../workspace/github-stars/research-render.mjs';
 
 const read=path=>readFile(new URL(`../workspace/github-stars/${path}`,import.meta.url),'utf8');

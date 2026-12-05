@@ -1,120 +1,136 @@
-/* GitHub Stars: an open reference shelf, organized by type, then purpose. Paper-and-ink tokens from /portfolio.css (site/DESIGN.md). */
-.stars-page{font-size:16px}
-.stars-page [hidden]{display:none!important}
-.stars-page :is(button,select,a):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.stars-page input{caret-color:var(--accent)}
-.stars-page svg{width:18px;height:18px;flex:none;vertical-align:middle}
-/* Bare buttons. :where() keeps this reset at low specificity so component rules below win without !important. */
-.stars-page :where(button:not(.menu-button):not(.sharks-toggle)){background:none;border:none;border-radius:0;padding:0;color:inherit;font:inherit;cursor:pointer}
-.stars-page a{transition:color .12s ease-out}
+/* GitHub stars and the Research Stack (page.mjs) on the instrument look (site/DESIGN.md; this folder's DESIGN.md): the
+   two views at the opening's foot, the shelf (a graduated rule, a rail beside the list), the collection's controls and
+   its rows. The tokens, the type, the opening, the closing links (.related) and the rows of places to go (.index-list)
+   are portfolio.css's; research.css adds the folder tree. Every rule is scoped to the look. Nothing here is revealed or
+   moves on scroll: the rows are written by the build and rewritten by stars.js and research.js, hundreds of them, and
+   they are simply there (so a jump to an anchor never lands on something hidden). */
+html[data-look="instrument"] .stars-page [hidden]{display:none!important}
+/* Buttons in the list (View all, Show more, Clear search, Reset filters): text in the sans on an aurora underline, like
+   a chapter's links. :where() keeps the reset low, so the parts below win without !important. */
+html[data-look="instrument"] .stars-page :where(.view-pile,.load-more,.search-bar button,.results-summary button,.empty-state button){min-height:44px;padding:6px 0;border:0;border-radius:0;background:none;color:var(--ink);font-family:var(--font-ui);font-size:15px;line-height:1.4;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
 
-/* Intro: title left, plain description right (7/5 split) */
-.stars-intro{display:grid;grid-template-columns:7fr 5fr;align-items:end;gap:48px 6%;padding:72px 0 64px}
-.stars-intro h1{margin:0}
-.intro-copy{max-width:460px;padding-bottom:6px}
-.intro-copy>p:first-child{font-size:22px;line-height:1.45;margin-bottom:14px}
-.intro-copy>p:nth-child(2){color:var(--muted);font-size:16px;line-height:1.6;margin-bottom:22px;max-width:44ch}
-.source-link{display:inline-flex;gap:8px;align-items:center;font-family:var(--font-mono);font-size:14px;border-bottom:1px solid var(--ink);padding-bottom:2px}
-.source-link svg{width:14px;height:14px}
+/* The two views of the collection (research-render.mjs collectionNavigation()): marked like the header's section, an
+   aurora rule with a tick at its start. From 900px they sit at the compact opening's foot. */
+html[data-look="instrument"] .collection-views{display:flex;flex-wrap:wrap;gap:4px 28px;margin:28px 0 0;font-family:var(--font-ui);font-size:15px}
+html[data-look="instrument"] .collection-views a{padding:6px 0 10px;color:var(--muted);transition:color .15s ease}
+html[data-look="instrument"] .collection-views [aria-current]{color:var(--ink);background:linear-gradient(var(--accent),var(--accent)) 0 100%/100% 1px no-repeat,linear-gradient(var(--accent),var(--accent)) 0 100%/1px 6px no-repeat}
+@media(min-width:900px){html[data-look="instrument"] .opening--compact .collection-views{margin-top:auto;padding-top:32px}}
 
-.collection-heading{display:flex;align-items:baseline;justify-content:space-between;gap:20px;border-top:1px solid var(--ink);padding-top:28px}
-.collection-heading h2{font-size:30px;margin:0}
-.collection-heading p{font-family:var(--font-mono);color:var(--muted);font-size:12px;margin:0;font-variant-numeric:tabular-nums}
-.collection-heading p>span{margin:0 8px}
-.collection-note{font-size:15px;color:var(--muted);margin:8px 0 24px;max-width:72ch}
+/* The shelf: the graduated rule on top, then the rail (the type index, or the folder tree) and the list. From 900px the
+   rail is a column of its own, held in view while the list scrolls past (and scrolling by itself when it is taller than
+   the window); under it, one column, the rail first. */
+html[data-look="instrument"] .shelf{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:28px;margin-top:clamp(64px,10vh,120px);padding-top:30px}
+html[data-look="instrument"] :is(.shelf-rail,.shelf-body){min-width:0}
+@media(min-width:900px){
+  html[data-look="instrument"] .shelf{grid-template-columns:minmax(184px,1fr) minmax(0,3.3fr);gap:0 clamp(32px,4vw,64px);align-items:start}
+  html[data-look="instrument"] .shelf-rail{position:sticky;top:24px;max-height:calc(100vh - 48px);margin:-6px 0 0 -6px;padding:6px 6px 24px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+}
+html[data-look="instrument"] .shelf-label{margin:0 0 12px;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+/* The type index: hairline rows, each a short tick that lengthens into aurora for the type being shown. */
+html[data-look="instrument"] #pile-navigation{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+html[data-look="instrument"] .pile-link{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:42px;padding:10px 0 10px 16px;border-bottom:1px solid var(--line);font-family:var(--font-ui);font-size:15px;line-height:1.35;color:var(--muted);transition:color .15s ease}
+html[data-look="instrument"] .pile-link::before{content:"";position:absolute;left:0;top:calc(10px + .7em);width:7px;height:1px;background:var(--line-strong);transform-origin:left;transition:transform .2s ease,background-color .2s ease}
+html[data-look="instrument"] .pile-link[aria-current]{color:var(--ink)}
+html[data-look="instrument"] .pile-link[aria-current]::before{background:var(--accent);transform:scaleX(1.6)}
+html[data-look="instrument"] :is(.pile-link .pile-count,.folder-count){flex:none;font-family:var(--font-mono);font-size:12px;font-weight:400;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--faint)}
+html[data-look="instrument"] .pile-link[aria-current] .pile-count{color:var(--accent)}
+html[data-look="instrument"] .download-link{display:inline-block;margin-top:20px;font-family:var(--font-ui);font-size:14px;color:var(--muted);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--line-strong);text-underline-offset:.24em}
 
-/* Search: one bordered field */
-.search-bar{display:flex;align-items:center;gap:12px;border:1px solid var(--ink);background:var(--card);padding:4px 14px;margin-bottom:32px}
-.search-bar:focus-within{outline:2px solid var(--accent);outline-offset:3px}
-.search-bar>svg{width:20px;height:20px;color:var(--ink)}
-.search-bar input{width:100%;min-width:0;font:inherit;font-size:19px;background:none;border:0;border-radius:0;color:var(--ink);padding:9px 0}
-.search-bar input:focus-visible{outline:none}
-.search-bar input::placeholder{color:var(--muted);opacity:1}
-.search-bar input::-webkit-search-cancel-button{display:none}
-.search-bar button{font-family:var(--font-mono);font-size:13px;white-space:nowrap;min-height:40px;text-decoration:underline;text-underline-offset:4px}
+/* The list's head: its heading and what it holds (mono, tabular), then a short note. */
+html[data-look="instrument"] .collection-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px}
+html[data-look="instrument"] .collection-heading h2{margin:0}
+html[data-look="instrument"] .collection-heading p{margin:0;font-family:var(--font-mono);font-size:12px;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--muted)}
+html[data-look="instrument"] .collection-heading p>span{margin:0 6px}
+html[data-look="instrument"] :is(.collection-note,.research-legend,.research-about){max-width:34em;margin:18px 0 0;font-size:17px;line-height:1.6;color:var(--muted)}
+html[data-look="instrument"] :is(.enhancement-status,.fallback-note,.shelf-note){margin:20px 0 0;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;color:var(--muted)}
 
-/* Type index (left) beside the shelf */
-.shelf-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:56px;align-items:start}
-.pile-index{position:sticky;top:24px;padding:2px 0 32px}
-.index-label{font-family:var(--font-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
-#pile-navigation{display:flex;flex-direction:column;border-top:1px solid var(--line)}
-.pile-link{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:42px;font-family:var(--font-mono);font-size:13px;padding:8px 10px;line-height:1.4;border-bottom:1px solid var(--line)}
-.pile-count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.pile-link[aria-current]{background:var(--ink);color:var(--paper)}
-.pile-link[aria-current] .pile-count{color:var(--paper)}
-.download-link{display:inline-flex;gap:8px;align-items:center;font-family:var(--font-mono);font-size:12px;color:var(--muted);margin:22px 0 0 10px;text-decoration:underline;text-underline-offset:4px}
-.download-link svg{width:12px;height:12px}
+/* Search: one field on a hairline, the focus ring round the whole bar. Filters: native selects on the card colour. */
+html[data-look="instrument"] .search-bar{display:flex;align-items:center;gap:16px;margin:32px 0 0;border-bottom:1px solid var(--line-strong)}
+html[data-look="instrument"] .search-bar:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+html[data-look="instrument"] .search-bar input{flex:1;min-width:0;padding:12px 0;border:0;border-radius:0;background:none;color:var(--ink);font-family:var(--font-ui);font-size:19px;caret-color:var(--accent)}
+html[data-look="instrument"] .search-bar input:focus-visible{outline:none}
+html[data-look="instrument"] .search-bar input::placeholder{color:var(--faint);opacity:1}
+html[data-look="instrument"] .search-bar input::-webkit-search-cancel-button{display:none}
+html[data-look="instrument"] .search-bar button{flex:none;font-size:14px;white-space:nowrap}
+html[data-look="instrument"] .filter-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 24px;margin-top:24px}
+html[data-look="instrument"] .filter-bar label{display:flex;flex-direction:column;gap:6px;min-width:140px;font-family:var(--font-mono);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+html[data-look="instrument"] .filter-bar select{min-height:42px;max-width:240px;padding:8px 10px;border:1px solid var(--line-strong);border-radius:0;background-color:var(--card);color:var(--ink);font-family:var(--font-ui);font-size:15px;letter-spacing:0;text-transform:none;cursor:pointer}
+html[data-look="instrument"] .filter-bar select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+html[data-look="instrument"] .filter-bar .sort-label{margin-left:auto}
+html[data-look="instrument"] .results-summary{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:28px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+html[data-look="instrument"] .results-summary p{margin:0}
+html[data-look="instrument"] .stars-page .results-summary button{min-height:32px;font-size:14px}
 
-/* Filters */
-.filter-bar{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--ink)}
-.filter-bar label{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;flex-direction:column;gap:6px;min-width:120px}
-.filter-bar select{font-family:var(--font-mono);font-size:13px;letter-spacing:0;text-transform:none;color:var(--ink);background:var(--card);border:1px solid var(--ink);border-radius:0;padding:8px 26px 8px 10px;max-width:220px;min-height:40px;cursor:pointer}
-.filter-bar .sort-label{margin-left:auto}
-.results-summary{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:18px 0 26px;font-family:var(--font-mono);color:var(--muted);font-size:12px}
-.results-summary p{margin:0}
-.results-summary button{color:var(--ink);font-family:var(--font-mono);font-size:12px;text-decoration:underline;text-underline-offset:4px;min-height:32px}
+/* A type: its graduated rule, its dial (01 to 07, its place among the types in every view), its name and count. */
+html[data-look="instrument"] .repo-type-group{position:relative;scroll-margin-top:24px;margin-top:clamp(48px,7vh,88px);padding-top:26px;background:var(--rule-down)}
+html[data-look="instrument"] .repo-type-group:first-child{margin-top:16px}
+html[data-look="instrument"] .type-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:10px 24px;margin-bottom:6px}
+html[data-look="instrument"] .type-heading h2{margin:0 0 8px;font-size:clamp(26px,18px + .85vw,34px);line-height:1.12;letter-spacing:-.022em}
+html[data-look="instrument"] .type-heading .dial{display:block;margin-bottom:10px;font-size:12px;letter-spacing:.14em}
+html[data-look="instrument"] :is(.type-heading .type-count,.pile-heading .pile-count){margin-left:6px;font-family:var(--font-mono);font-size:12px;font-weight:400;letter-spacing:0;font-variant-numeric:tabular-nums;color:var(--faint);vertical-align:.2em}
+html[data-look="instrument"] .type-heading p{max-width:36em;margin:0;font-size:16px;line-height:1.55;color:var(--muted)}
+html[data-look="instrument"] .stars-page .view-pile{flex:none;font-size:14px;white-space:nowrap}
+/* A purpose pile inside a type: an entry heading, a line on what is in it. */
+html[data-look="instrument"] .repo-pile{scroll-margin-top:24px;margin-top:30px}
+html[data-look="instrument"] .pile-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 20px;padding-bottom:10px}
+html[data-look="instrument"] .pile-heading h3{margin:0 0 4px;font-size:clamp(19px,16px + .3vw,21px);line-height:1.3;letter-spacing:-.012em}
+html[data-look="instrument"] .pile-heading p{max-width:36em;margin:0;font-size:15px;line-height:1.5;color:var(--muted)}
 
-/* Type groups and purpose piles */
-.repo-type-group{scroll-margin-top:28px;margin-bottom:88px}
-.type-heading{display:flex;gap:24px;align-items:baseline;justify-content:space-between;margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--ink)}
-.type-heading h2{font-size:34px;line-height:1.1;margin:0 0 10px}
-.type-heading h2>span,.pile-heading h3>span{font-family:var(--font-mono);font-size:13px;color:var(--muted);vertical-align:middle;letter-spacing:0;margin-left:10px}
-.type-heading p{font-size:15px;color:var(--muted);margin:0;max-width:60ch}
-.type-heading .view-pile,.pile-heading .view-pile{font-family:var(--font-mono);font-size:12px;color:var(--ink);white-space:nowrap;min-height:44px;text-decoration:underline;text-underline-offset:4px}
-.type-purpose-list{padding-left:22px;border-left:1px solid var(--line)}
-.repo-pile{scroll-margin-top:28px;margin-bottom:56px}
-.pile-heading{display:flex;gap:20px;align-items:baseline;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line)}
-.pile-heading h3{font-size:22px;line-height:1.2;margin:0 0 8px}
-.pile-heading h3>span{font-size:12px}
-.pile-heading p{font-size:14px;color:var(--muted);margin:0;max-width:62ch}
-
-/* Repository rows */
-.repo-list{list-style:none;padding:0;margin:0}
-.repo-row{display:flex;gap:18px;justify-content:space-between;padding:22px 0;border-bottom:1px solid var(--line)}
-.repo-copy{min-width:0;flex:1}
-.repo-name{display:inline;font-family:var(--font-display);color:var(--ink);font-size:18px;letter-spacing:-.01em;line-height:1.4;overflow-wrap:anywhere;text-decoration-thickness:1px;text-underline-offset:4px}
-.repo-owner{color:var(--muted)}
-.repo-name svg{width:13px;height:13px;margin-left:6px;color:var(--muted)}
-.repo-copy>p{font-size:15px;color:var(--muted);line-height:1.6;max-width:72ch;margin:8px 0 12px;overflow-wrap:anywhere}
-.repo-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-family:var(--font-mono);color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-.repo-stars{display:inline-flex;align-items:center;gap:5px}
-.repo-stars svg{width:12px;height:12px}
-.repo-topic{color:var(--muted)}
-.archived{color:var(--warn)}
-.repo-type{flex:none;text-align:right;max-width:130px;font-family:var(--font-mono);color:var(--ink);font-size:11px;line-height:1.4;margin-top:4px;padding:3px 7px;border:1px solid var(--line);background:var(--card);align-self:flex-start}
-.stars-page .load-more{display:block;width:100%;min-height:46px;margin:20px 0;padding:10px 14px;border:1px solid var(--ink);background:var(--card);color:var(--ink);text-align:left;font-family:var(--font-mono);font-size:13px;transition:transform .12s ease,box-shadow .12s ease}
-.load-more span{color:var(--muted);margin-left:6px}
-
-.empty-state{padding:44px 0 84px}
-.empty-state h2{font-size:32px}
-.empty-state p{color:var(--muted)}
-.empty-state button{font-family:var(--font-mono);font-size:14px;text-decoration:underline;text-underline-offset:4px;min-height:44px}
-.enhancement-status,.fallback-note{padding:12px 0 24px;font-family:var(--font-mono);color:var(--muted);font-size:13px}
-
-.collection-footer{border-top:1px solid var(--ink);padding:40px 0 64px;display:flex;justify-content:space-between;align-items:baseline;gap:24px}
-.collection-footer>p{font-family:var(--font-display);font-size:30px;line-height:1.15;letter-spacing:-.025em;margin:0}
-.collection-footer>a{font-family:var(--font-mono);font-size:14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--ink)}
-.collection-footer>a svg{width:14px;height:14px}
-.stars-footer{width:min(1240px,92%);margin:0 auto;padding:30px 0 32px;display:flex;align-items:center;gap:30px;border-top:1px solid var(--ink);font-family:var(--font-mono)}
-.stars-footer .wordmark{margin-right:auto}
-.stars-footer p{font-size:13px;color:var(--muted);margin:0}
-.stars-footer>a:last-child{display:flex;align-items:center;gap:8px;font-size:13px;border-bottom:1px solid var(--ink)}
-.stars-footer>a:last-child svg{width:13px;height:13px}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-#collection{scroll-margin-top:24px}
+/* A repository: one ledger row on a hairline. Its owner and name (the link, ↗ in aurora), what it is, then mono facts;
+   its type as a plain label on the right. No boxes, no badges, no icons. */
+html[data-look="instrument"] .repo-list{margin:0;padding:0;list-style:none;border-bottom:1px solid var(--line)}
+html[data-look="instrument"] .repo-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px 24px;padding:16px 0 18px;border-top:1px solid var(--line)}
+html[data-look="instrument"] .repo-copy{min-width:0}
+html[data-look="instrument"] .repo-name{font-family:var(--font-display);font-size:17.5px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere;transition:color .15s ease}
+html[data-look="instrument"] .repo-owner{font-weight:400;color:var(--muted)}
+html[data-look="instrument"] .repo-name .out{font-weight:400;color:var(--accent)}
+html[data-look="instrument"] .repo-copy>p{max-width:40em;margin:6px 0 0;font-size:15.5px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+html[data-look="instrument"] .repo-copy>.repo-meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-family:var(--font-mono);font-size:12px;line-height:1.5;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--faint)}
+html[data-look="instrument"] .repo-meta .archived{color:var(--ink)}
+html[data-look="instrument"] .repo-type{max-width:11em;padding-top:4px;font-family:var(--font-mono);font-size:11.5px;line-height:1.4;letter-spacing:.06em;text-align:right;color:var(--muted)}
+html[data-look="instrument"] .stars-page .load-more{display:block;margin-top:12px}
+html[data-look="instrument"] .load-more span{color:var(--muted)}
+html[data-look="instrument"] .empty-state{padding:40px 0 64px}
+html[data-look="instrument"] .empty-state :is(h2,h3){margin:0 0 10px;font-size:clamp(21px,17px + .45vw,24px)}
+html[data-look="instrument"] .empty-state p{max-width:34em;margin:0 0 8px;font-size:16px;color:var(--muted)}
 
 @media(hover:hover) and (pointer:fine){
-  .stars-page a:hover{color:var(--accent)}
-  .pile-link:not([aria-current]):hover,.tree-link:not([aria-current]):hover{background:var(--paper-2);color:var(--ink)}
-  .stars-page .pile-link[aria-current]:hover,.stars-page .tree-link[aria-current]:hover{color:var(--paper)}
-  .repo-name:hover{text-decoration:underline}
-  .stars-page .load-more:hover{transform:translate(-2px,-2px);box-shadow:var(--shadow)}
+  html[data-look="instrument"] :is(.collection-views a,.pile-link,.download-link):hover{color:var(--ink)}
+  html[data-look="instrument"] .repo-name:hover{color:var(--accent)}
+  html[data-look="instrument"] .stars-page :is(.view-pile,.load-more,.search-bar button,.results-summary button,.empty-state button):hover{color:var(--accent)}
 }
-.stars-page .load-more:active{transform:none;box-shadow:none}
 
-@media(max-width:1180px){.shelf-layout{gap:32px;grid-template-columns:200px minmax(0,1fr)}.stars-intro{gap:36px 5%}.repo-topic{display:none}}
-@media(max-width:800px){.stars-intro{grid-template-columns:1fr;padding:44px 0 48px;gap:24px}.intro-copy{max-width:none}.intro-copy>p:first-child{font-size:20px}.intro-copy>p:nth-child(2){font-size:15px}.shelf-layout{grid-template-columns:1fr;gap:28px}.pile-index{position:static;padding:0;min-width:0}#pile-navigation{flex-direction:row;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding:2px 2px 10px;border-top:0;scrollbar-width:thin;scrollbar-color:var(--muted) var(--paper-2)}.pile-link{flex:none;border:1px solid var(--ink);gap:14px;padding:9px 12px}.download-link{display:none}.index-label{margin-bottom:8px}.collection-heading p{max-width:220px;text-align:right;line-height:1.6}.filter-bar{gap:14px}.search-bar{margin-bottom:22px}.repo-pile{margin-bottom:42px}.repo-name{font-size:17px}}
-@media(max-width:700px){.stars-footer{width:calc(100% - 32px)}}
-@media(max-width:520px){.collection-heading{padding-top:22px;align-items:start}.collection-heading h2{font-size:24px;white-space:nowrap}.collection-heading p{font-size:11px;max-width:170px}.collection-heading p>span{margin:0 3px}.collection-note{font-size:14px;margin:12px 0 20px}.search-bar{gap:10px;padding:2px 10px}.search-bar input{font-size:16px}.search-bar button{font-size:12px}.filter-bar{gap:14px 12px}.filter-bar label{min-width:0;flex:1;max-width:50%}.filter-bar select{max-width:100%;width:100%;font-size:12px;padding-left:8px}.filter-bar .sort-label{margin-left:0;flex-basis:100%;max-width:none;flex-direction:row;align-items:center;gap:12px}.filter-bar .sort-label select{width:auto;min-width:180px}.results-summary{font-size:11px;padding:18px 0 24px}.pile-heading{gap:10px}.pile-heading h3{font-size:20px}.pile-heading p{font-size:13px}.repo-row{gap:10px;padding:20px 0}.repo-name{font-size:16px}.repo-type{font-size:10px;max-width:86px;padding:3px 5px}.repo-copy>p{font-size:14px}.repo-meta{font-size:11px;gap:6px 14px}.collection-footer{align-items:start;flex-direction:column;padding:30px 0 42px;gap:18px}.collection-footer>p{font-size:26px}.stars-footer{flex-wrap:wrap;gap:14px 18px}.stars-footer .wordmark{width:100%;margin:0}.stars-footer p{margin-right:auto}}
-@media(max-width:520px){.type-heading{gap:12px;margin-bottom:22px}.type-heading h2{font-size:27px}.type-heading p{font-size:14px}.type-heading .view-pile,.pile-heading .view-pile{font-size:11px}.type-purpose-list{padding-left:12px}.repo-type-group{margin-bottom:56px}}
-@media(prefers-reduced-motion:reduce){.stars-page{scroll-behavior:auto}.stars-page *{transition:none!important;animation:none!important}}
+/* Under 900px: the type index is one row that scrolls sideways (the current type underlined in aurora, on the hairline
+   under the row). A scrolling box clips at its padding, so it keeps 6px of it all round for a link's focus ring (3px
+   out, 2px wide), and as much negative margin, so nothing moves; the hairline is drawn in the bottom padding, right
+   under the links, where its border was. */
+@media(max-width:899px){
+  html[data-look="instrument"] #pile-navigation{flex-direction:row;gap:0 22px;margin:-6px;padding:6px;overflow-x:auto;border-top:0;background:linear-gradient(var(--line),var(--line)) left 0 bottom 5px/100% 1px no-repeat;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+  html[data-look="instrument"] .pile-link{flex:none;gap:8px;min-height:44px;padding:10px 0 12px;border-bottom:0}
+  html[data-look="instrument"] .pile-link::before{display:none}
+  html[data-look="instrument"] .pile-link[aria-current]{background:linear-gradient(var(--accent),var(--accent)) 0 100%/100% 1px no-repeat}
+  html[data-look="instrument"] .shelf-rail .download-link{display:none}
+}
+/* Phones: a row's type label goes under its facts; the filters share a line, sorting gets its own. */
+@media(max-width:700px){
+  html[data-look="instrument"] .repo-row{grid-template-columns:minmax(0,1fr)}
+  html[data-look="instrument"] .repo-type{max-width:none;padding-top:0;text-align:left}
+  html[data-look="instrument"] :is(.type-heading,.pile-heading){flex-direction:column;align-items:flex-start}
+  html[data-look="instrument"] .search-bar input{font-size:17px}
+  html[data-look="instrument"] .filter-bar{gap:14px 12px}
+  html[data-look="instrument"] .filter-bar label{flex:1 1 40%;min-width:0}
+  html[data-look="instrument"] .filter-bar select{width:100%;max-width:none}
+  html[data-look="instrument"] .filter-bar .sort-label{flex-basis:100%;margin-left:0}
+}
+/* For the release after the instrument look only (then remove): rows written by the last release's render.mjs, which a
+   visitor's browser may hold for ten minutes (GitHub Pages' cache), or in a page from it, carry its icons and its
+   .sr-only words. Kept small and hidden like ours, so they never show as loose text or full-size icons. */
+html[data-look="instrument"] .stars-page .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+html[data-look="instrument"] .stars-page .repo-row svg{width:12px;height:12px;margin-left:4px;vertical-align:middle}
+
+/* Print: the list as it is, without the controls. */
+@media print{
+  html[data-look="instrument"] :is(.collection-views,.shelf-rail,.search-bar,.filter-bar,.results-summary button,.view-pile,.load-more){display:none!important}
+  html[data-look="instrument"] .shelf{display:block;margin-top:24px}
+  html[data-look="instrument"] .repo-row{break-inside:avoid}
+}

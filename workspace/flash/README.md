@@ -1,6 +1,6 @@
 # Flash — holographic card station
 
-`/flash/` is a standalone browser-local card designer. The existing site build calls `buildFlash()` to copy this directory's runtime files into `dist/flash/`. It does not load the homepage's Nuxt or Three.js runtime.
+`/flash/` is a browser-local card designer. The site build calls `buildFlash()` to copy this directory's runtime files into `dist/flash/` and write the page: the site's instrument frame (`instrumentPage()` in `site/pages.mjs`: the live sky, the header, a compact opening with the fanned index cards, the footer scene) round `index.html`, the body of `<main>`. `editor.css` sets the designer on the look's tokens; `card.css`, which every downloaded card embeds, is the card's own and stays as it is. It does not load the homepage's Nuxt or Three.js runtime.
 
 - `renderer.js` and `card.css` define the shared card and aurora. The exporter embeds these same functions, CSS, and the local font into one offline HTML file.
 - `state.js` defines defaults, bounded settings, and the version 1 settings interchange format (`format: "flash-card"`, `version: 1`, `card: {...}`). Uploaded raster textures are embedded as data URLs.

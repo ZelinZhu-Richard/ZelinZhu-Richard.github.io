@@ -5,6 +5,7 @@ import { pages } from '../site/pages.mjs';
 import { filterRepos, groupRepos, groupByType, stateFromSearch, searchFromState } from '../workspace/github-stars/model.js';
 import { renderTypeGroups } from '../workspace/github-stars/render.mjs';
 import { buildStars } from '../workspace/github-stars/build.mjs';
+import { withHomeIndex } from '../workspace/home/build.mjs';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
@@ -56,7 +57,8 @@ test('type and purpose drill-down controls stay scoped and progressive limits ap
   assert.equal([...overview.matchAll(/class="repo-row"/g)].length,2);
   assert.match(overview,/data-type="library" data-open-type="true"/);
   assert.match(overview,/data-type="library" data-purpose="agents" data-open-purpose="true"/);
-  assert.match(overview,/<h2 id="type-heading-library">Libraries &amp; frameworks/);
+  // A type's heading opens with its dial: its place among the catalog's types, the same in every filtered view.
+  assert.match(overview,/<h2 id="type-heading-library"><span class="dial">01<\/span> Libraries &amp; frameworks <span class="type-count">40<\/span><\/h2>/);
   assert.match(overview,/<h3 id="type-library-pile-agents-heading">AI agents &amp; coding/);
   const detail = renderTypeGroups(groups,types,{limits:{agents:18}});
   assert.equal([...detail.matchAll(/class="repo-row"/g)].length,30);
@@ -93,21 +95,42 @@ test('static route includes every repo without JavaScript and excludes authoring
   assert.match(html,/https:\/\/zelinzhu-richard.github.io\/github\/stars\//);
   assert.match(html,/enhancement-status[^>]*hidden/);
   assert.equal([...html.matchAll(/class="repo-type-group"/g)].length,catalog.types.length);
-  assert.match(html,/<h2 id="type-heading-application">Applications/);
+  assert.match(html,/<h2 id="type-heading-application"><span class="dial">01<\/span> Applications <span class="type-count">\d+<\/span><\/h2>/);
   assert.match(html,/<h3 id="type-application-pile-[^"]+-heading">/);
+  // The type index links every type's section, and the dials number the types in the catalog's order.
+  for(const [i,type] of catalog.types.entries()) {
+    assert.ok(html.includes(`<a class="pile-link" href="#type-${type.id}" data-type="${type.id}">`),type.id);
+    assert.ok(html.includes(`<h2 id="type-heading-${type.id}"><span class="dial">${String(i+1).padStart(2,'0')}</span>`),type.id);
+  }
+  // The browser's half ships; the build-only modules (the page's frame, the catalog's checks) and the authoring data do not.
   const files=await readdir(resolve(target,'github/stars'));
-  for(const file of ['index.html','model.js','render.mjs','stars.css','stars.js','stars.json','research']) assert.ok(files.includes(file));
-  assert.ok(!files.some(file=>/^(?:data|scripts|tests|research-stack\.json|research-essentials\.json)$/.test(file)));
+  for(const file of ['index.html','model.js','render.mjs','stars.css','stars.js','stars.json','research','research.js','research-model.js','research-render.mjs','research.css','research.json']) assert.ok(files.includes(file),file);
+  assert.ok(!files.some(file=>/^(?:data|scripts|tests|page\.mjs|build\.mjs|research-build\.mjs|research-catalog\.mjs|research-stack\.json|research-essentials\.json)$/.test(file)),files.join(', '));
   assert.match(html,/href="\/github\/stars\/research\/"/);
+  // Rows on the instrument look: no icons, no badge boxes; a link that leaves the site says so.
+  assert.doesNotMatch(html.slice(html.indexOf('<main')),/<svg(?! class="sky-side)/,'no icons in the page');
+  assert.equal([...html.matchAll(/class="repo-name" href="https:\/\/github\.com\/[^"]+" target="_blank" rel="noopener noreferrer">[\s\S]*?<span class="visually-hidden"> \(opens in a new tab\)<\/span><\/a>/g)].length,catalog.total);
+  // Hundreds of rows: none waits for a reveal (motion.js), so nothing costs per-row work on scroll and nothing is hidden
+  // after a jump to an anchor; stars.js rewrites the list with the same markup.
+  assert.doesNotMatch(html.slice(html.indexOf('<div id="repository-results">'),html.indexOf('<aside class="related"')),/<[^>]*\sdata-(?:reveal|fill|parallax)(?=[\s=>])/);
 });
 
-test('star library is linked from About and both captured homepage menus', async () => {
-  // The site menu is the seven stones; Stars sits at the bottom of About.
-  assert.match(pages().get('about/index.html'), /<section class="about-more"[\s\S]*href="\/github\/stars\/"/);
-  assert.match(await read('public/index.html'), /href="\/github\/stars\/"/);
-  const runtime = await read('public/_nuxt/CbdjwYMp.js');
-  assert.match(runtime, /to:"\/github\/stars\/"/);
-  assert.match(runtime, /link:"\/github\/stars\/",text:"Stars"/);
+test('star library is linked from About and from the site index on the homepage and Contact page', async () => {
+  // The site menu is the seven stones; Stars sits at the bottom of About, in its last chapter, "More about me".
+  const about = pages().get('about/index.html');
+  const more = about.slice(about.indexOf('<section id="more" class="chapter"'), about.indexOf('</section>', about.indexOf('<section id="more" class="chapter"')));
+  assert.match(more, /<h2 id="more-title"[^>]*>[\s\S]*More about me<\/h2>/);
+  assert.match(more, /<a href="\/github\/stars\/"><span class="index-name">Stars<\/span>/);
+  // The homepage's own menu is the seven sections; the build adds the site index (workspace/palette/index.mjs) to both pages.
+  const { indexItem, siteIndex } = await import('../workspace/palette/index.mjs');
+  assert.equal(indexItem('/github/stars/').title, 'GitHub stars');
+  assert.equal(indexItem('/github/stars/research/').title, 'Research Stack');
+  for (const [file, path] of [['index.html', '/'], ['contacts/index.html', '/contacts/']]) {
+    const built = withHomeIndex(await read(`workspace/home/release/${file}`), siteIndex(), path);
+    const nav = built.slice(built.indexOf('<nav id="home-index"'));
+    assert.match(nav, /<a href="\/github\/stars\/">GitHub stars<\/a>/, file);
+    assert.match(nav, /<a href="\/github\/stars\/research\/">Research Stack<\/a>/, file);
+  }
 });
 
 test('saved public star collection is complete, uniquely classified and safe to link', async () => {

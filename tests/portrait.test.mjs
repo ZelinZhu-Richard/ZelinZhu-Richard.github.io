@@ -37,7 +37,8 @@ test('About page photo opens the living portrait', () => {
   assert.match(html, /<figure data-portrait-figure>\s*<button type="button" class="portrait-trigger" aria-label="[^"]+">/);
   assert.match(html, /<script type="module" src="\/portrait\/about\.js"><\/script>/);
   assert.match(html, /<link rel="stylesheet" href="\/portrait\/portrait\.css">/);
-  assert.match(html, /<img src="\/richard\.jpg" alt="" width="800" height="1000">/, 'the photo stays the no-JS fallback');
+  // The file's own size (507x800; the plate crops it to 4:5), fetched only when it comes near (it is below the fold).
+  assert.match(html, /<img src="\/richard\.jpg" alt="" width="507" height="800" loading="lazy" decoding="async">/, 'the photo stays the no-JS fallback');
 });
 
 // Codex review on PR #8: closing the portrait while it was still loading left a renderer mounted on the

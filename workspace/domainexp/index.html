@@ -1,100 +1,72 @@
-<!doctype html>
-<html lang="en" data-theme="paper">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Domain Expansion — Richard Zhu</title>
-  <meta name="description" content="A webcam hand-tracking toy. Frame a window with your thumbs and index fingers to pixelate it, cast a fireball from an open palm, or release 尘遁 with both palms. Runs in the browser.">
-  <link rel="canonical" href="https://zelinzhu-richard.github.io/domainexp/">
-  <meta property="og:title" content="Domain Expansion — Richard Zhu">
-  <meta property="og:description" content="Three hand-tracked webcam effects that run in the browser: Domain Expansion, Fireball / 火球 and Dust Release / 尘遁.">
-  <meta property="og:url" content="https://zelinzhu-richard.github.io/domainexp/">
-  <meta property="og:type" content="website">
-  <meta property="og:image" content="https://zelinzhu-richard.github.io/richard.jpg">
-  <meta name="theme-color" content="#f4f3ee">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/portfolio.css">
-  <link rel="stylesheet" href="./style.css">
-  <script src="/portfolio.js" defer></script>
-  <script type="module" src="./app.js"></script>
-</head>
-<body class="domain-page">
-  <a class="skip-link" href="#main">Skip to the camera</a>
-  <!-- PORTFOLIO_HEADER -->
-  <main id="main" class="domain-main">
-    <div class="title-row">
-      <div class="title-block">
-        <p class="eyebrow">Webcam experiment · MediaPipe Hands · runs in your browser</p>
-        <h1>Domain Expansion<span lang="zh-Hans">领域展开</span></h1>
+<!-- The body of /domainexp/ (the markup of <main>): build.mjs puts the opening at APP_OPENING and the site's frame round
+     it (site/pages.mjs instrumentPage()). The ids, .experience (what goes fullscreen) and .start-trigger are what app.js
+     looks up; #title-copy is rewritten for each effect, so it stays out of the opening's lede. -->
+<!-- APP_OPENING -->
+<p id="title-copy" class="app-intro">Hold up both hands and make an L with each thumb and index finger. Everything inside the rectangle turns to pixels.</p>
+<section class="experience app-panel" aria-label="Domain Expansion camera experience">
+<span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  <div class="effect-picker"><span id="effect-label">Effect</span><div role="radiogroup" aria-labelledby="effect-label">
+    <label class="effect-option"><input type="radio" name="effect" value="domain" checked><span>Domain Expansion</span></label>
+    <label class="effect-option"><input type="radio" name="effect" value="fireball"><span>Fireball <span lang="zh-Hans">火球</span></span></label>
+    <label class="effect-option"><input type="radio" name="effect" value="dust"><span>Dust Release <span lang="zh-Hans">尘遁</span></span></label>
+  </div></div>
+  <div class="arena" id="arena" data-state="idle">
+    <video id="camera" muted playsinline aria-hidden="true"></video>
+    <canvas id="view" aria-label="Mirrored webcam with a pixelated window between your thumbs and index fingers"></canvas>
+    <div class="arena-top" aria-hidden="true"><span id="camera-label">CAMERA OFF</span></div>
+    <div class="intro" id="intro">
+      <div class="frame-guide" id="domain-guide" aria-hidden="true">
+        <svg viewBox="0 0 560 240" fill="none">
+          <defs>
+            <pattern id="pixels" width="24" height="24" patternUnits="userSpaceOnUse"><path fill="#ece9e1" fill-opacity=".06" d="M0 0h24v24H0z"/><path fill="#ece9e1" fill-opacity=".16" d="M0 0h12v12H0zM12 12h12v12H12z"/></pattern>
+          </defs>
+          <path d="M183 55H377V185H183Z" fill="url(#pixels)" stroke="#ece9e1" stroke-width="1.5"/>
+          <g stroke="#b6b2c8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M130 218l-13-24c-4-8-8-18-8-30v-44c0-13 16-13 16 0v22-36c0-13 16-13 16 0v32-45c0-13 16-13 16 0v38-65c0-17 23-17 23 0v83l37 20c12 7 3 25-9 19l-37-14-5 44"/>
+            <path d="M430 22l13 24c4 8 8 18 8 30v44c0 13-16 13-16 0V98v36c0 13-16 13-16 0v-32 45c0 13-16 13-16 0v-38 65c0 17-23 17-23 0V91l-37-20c-12-7-3-25 9-19l37 14 5-44"/>
+          </g>
+          <g fill="#ece9e1"><path d="M179 51h8v8h-8zM373 51h8v8h-8zM179 181h8v8h-8zM373 181h8v8h-8z"/></g>
+        </svg>
       </div>
-      <p id="title-copy">Hold up both hands and make an L with each thumb and index finger. Everything inside the rectangle turns to pixels.</p>
+      <div class="frame-guide fire-guide" id="fire-guide" aria-hidden="true" hidden>
+        <svg viewBox="0 0 560 240" fill="none">
+          <g stroke="#b6b2c8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M250 212l-48-52-37-36m85 88-26-79-10-54-6-38m42 171 7-85 0-65-1-37m-6 187 35-77 13-54 5-39m-53 170 61-56 24-39 16-33M202 160l22-27 33-6 28 8 26 21"/>
+          </g>
+          <g fill="#ece9e1"><path d="M161 120h8v8h-8zM204 37h8v8h-8zM252 21h8v8h-8zM299 38h8v8h-8zM347 80h8v8h-8z"/></g>
+          <circle cx="258" cy="155" r="44" stroke="#ece9e1" stroke-width="1.5" stroke-dasharray="4 5"/>
+          <circle cx="258" cy="155" r="20" fill="#ece9e1"/>
+          <path d="M303 143l57-31m-13-5 13 5-4 13" stroke="#ece9e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="frame-guide dust-guide" id="dust-guide" aria-hidden="true" hidden>
+        <svg viewBox="0 0 560 240" fill="none">
+          <g stroke="#b6b2c8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M132 213l31-43 39-25 57 25m-127 43 42-76 37-53 47-20m-126 149-13-73 7-56 14-36m-8 165-36-66-5-51 3-35m38 152-55-48-19-39-6-30M119 140l44 30 11-33"/>
+            <path d="M428 213l-31-43-39-25-57 25m127 43-42-76-37-53-47-20m126 149 13-73-7-56-14-36m8 165 36-66 5-51-3-35m-38 152 55-48 19-39 6-30M441 140l-44 30-11-33"/>
+          </g>
+          <g stroke="#ece9e1" stroke-width="1.5"><path d="M250 98h55v56h-55zM265 83h55v56h-55zM250 98l15-15m40 15 15-15m-15 71 15-15m-70 15 15-15"/></g>
+          <g fill="#ece9e1"><path d="M254 60h8v8h-8zM298 60h8v8h-8zM255 166h8v8h-8zM297 166h8v8h-8z"/></g>
+          <path d="M267 64h26m-26 106h26" stroke="#b6b2c8" stroke-dasharray="3 4" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <h2><span id="intro-lead">Frame a window</span> <span id="intro-emphasis">with both hands.</span></h2>
+      <p id="intro-instruction">Start the camera and show both palms. An outline appears on each finger. Spread your thumbs and index fingers apart: the four fingertips become the corners of the window.</p>
+      <button class="primary start-trigger" id="intro-start" type="button">Start camera <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button>
+      <span class="local-note">Video is processed in this browser. It is never uploaded or recorded.</span>
     </div>
-    <section class="experience" aria-label="Domain Expansion camera experience">
-      <div class="effect-picker"><span id="effect-label">Effect</span><div role="radiogroup" aria-labelledby="effect-label">
-        <label class="effect-option"><input type="radio" name="effect" value="domain" checked><span>Domain Expansion</span></label>
-        <label class="effect-option"><input type="radio" name="effect" value="fireball"><span>Fireball <span lang="zh-Hans">火球</span></span></label>
-        <label class="effect-option"><input type="radio" name="effect" value="dust"><span>Dust Release <span lang="zh-Hans">尘遁</span></span></label>
-      </div></div>
-      <div class="arena" id="arena" data-state="idle">
-        <video id="camera" muted playsinline aria-hidden="true"></video>
-        <canvas id="view" aria-label="Mirrored webcam with a pixelated window between your thumbs and index fingers"></canvas>
-        <div class="arena-top" aria-hidden="true"><span id="camera-label">CAMERA OFF</span></div>
-        <div class="intro" id="intro">
-          <div class="frame-guide" id="domain-guide" aria-hidden="true">
-            <svg viewBox="0 0 560 240" fill="none">
-              <defs>
-                <pattern id="pixels" width="24" height="24" patternUnits="userSpaceOnUse"><path fill="#f4f3ee" fill-opacity=".06" d="M0 0h24v24H0z"/><path fill="#f4f3ee" fill-opacity=".16" d="M0 0h12v12H0zM12 12h12v12H12z"/></pattern>
-              </defs>
-              <path d="M183 55H377V185H183Z" fill="url(#pixels)" stroke="#f4f3ee" stroke-width="1.5"/>
-              <g stroke="#b4b0a7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M130 218l-13-24c-4-8-8-18-8-30v-44c0-13 16-13 16 0v22-36c0-13 16-13 16 0v32-45c0-13 16-13 16 0v38-65c0-17 23-17 23 0v83l37 20c12 7 3 25-9 19l-37-14-5 44"/>
-                <path d="M430 22l13 24c4 8 8 18 8 30v44c0 13-16 13-16 0V98v36c0 13-16 13-16 0v-32 45c0 13-16 13-16 0v-38 65c0 17-23 17-23 0V91l-37-20c-12-7-3-25 9-19l37 14 5-44"/>
-              </g>
-              <g fill="#f4f3ee"><path d="M179 51h8v8h-8zM373 51h8v8h-8zM179 181h8v8h-8zM373 181h8v8h-8z"/></g>
-            </svg>
-          </div>
-          <div class="frame-guide fire-guide" id="fire-guide" aria-hidden="true" hidden>
-            <svg viewBox="0 0 560 240" fill="none">
-              <g stroke="#b4b0a7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M250 212l-48-52-37-36m85 88-26-79-10-54-6-38m42 171 7-85 0-65-1-37m-6 187 35-77 13-54 5-39m-53 170 61-56 24-39 16-33M202 160l22-27 33-6 28 8 26 21"/>
-              </g>
-              <g fill="#f4f3ee"><path d="M161 120h8v8h-8zM204 37h8v8h-8zM252 21h8v8h-8zM299 38h8v8h-8zM347 80h8v8h-8z"/></g>
-              <circle cx="258" cy="155" r="44" stroke="#f4f3ee" stroke-width="1.5" stroke-dasharray="4 5"/>
-              <circle cx="258" cy="155" r="20" fill="#b93c0b"/>
-              <path d="M303 143l57-31m-13-5 13 5-4 13" stroke="#f4f3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <div class="frame-guide dust-guide" id="dust-guide" aria-hidden="true" hidden>
-            <svg viewBox="0 0 560 240" fill="none">
-              <g stroke="#b4b0a7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M132 213l31-43 39-25 57 25m-127 43 42-76 37-53 47-20m-126 149-13-73 7-56 14-36m-8 165-36-66-5-51 3-35m38 152-55-48-19-39-6-30M119 140l44 30 11-33"/>
-                <path d="M428 213l-31-43-39-25-57 25m127 43-42-76-37-53-47-20m126 149 13-73-7-56-14-36m8 165 36-66 5-51-3-35m-38 152 55-48 19-39 6-30M441 140l-44 30-11-33"/>
-              </g>
-              <g stroke="#f4f3ee" stroke-width="1.5"><path d="M250 98h55v56h-55zM265 83h55v56h-55zM250 98l15-15m40 15 15-15m-15 71 15-15m-70 15 15-15"/></g>
-              <g fill="#f4f3ee"><path d="M254 60h8v8h-8zM298 60h8v8h-8zM255 166h8v8h-8zM297 166h8v8h-8z"/></g>
-              <path d="M267 64h26m-26 106h26" stroke="#b4b0a7" stroke-dasharray="3 4" stroke-width="1.5"/>
-            </svg>
-          </div>
-          <h2><span id="intro-lead">Frame a window</span> <span id="intro-emphasis">with both hands.</span></h2>
-          <p id="intro-instruction">Start the camera and show both palms. An outline appears on each finger. Spread your thumbs and index fingers apart: the four fingertips become the corners of the window.</p>
-          <button class="primary start-trigger" id="intro-start" type="button">Start camera <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button>
-          <span class="local-note">Video is processed in this browser. It is never uploaded or recorded.</span>
-        </div>
-        <div class="loading" id="loading" hidden><span class="loading-mark" aria-hidden="true"></span><p id="loading-text">Opening camera…</p><span>Press Stop below the camera to cancel.</span></div>
-        <div class="arena-bottom"><div class="status"><span class="status-dot" aria-hidden="true"></span><span id="status" role="status" aria-live="polite">Press Start camera to begin</span></div><span id="domain-label" aria-hidden="true">DOMAIN · 2 HANDS</span></div>
-      </div>
-      <div class="control-bar">
-        <div class="camera-controls"><button type="button" id="start" class="primary start-trigger">Start camera</button><button type="button" id="stop" disabled>Stop</button></div>
-        <div class="pixel-control" id="pixel-control"><label for="pixel-size">Pixel size <output id="pixel-value" for="pixel-size">16</output></label><input type="range" id="pixel-size" min="6" max="40" step="1" value="16"></div>
-        <button type="button" id="fullscreen" class="fullscreen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Fullscreen</span></button>
-      </div>
-      <p class="error" id="error" role="alert" hidden></p>
-    </section>
-    <div class="below-stage"><p id="effect-instruction">Move your hands to resize the window. Lower either hand and the pixels go away.</p><span>This is a toy, not a privacy filter. When tracking loses a hand, the plain camera image shows.</span></div>
-    <details class="help" id="dust-help" hidden><summary>How to release 尘遁</summary><div><p>Face both open palms toward the camera. Bring your left and right thumb tips close together, and do the same with your index fingertips. Leave a window between the thumb pair and the index pair. A small gap is fine; touching is not required.</p><p>Hold the seal briefly. A white cube charges between your fingers and flies toward you, then breaks into dust. Separate your hands, then form the seal again to repeat. The gap tolerance scales with your hand size on screen; no exact distance in centimetres is measured.</p><p>Keep both palms at a similar distance from the camera and all four fingertips visible. If the seal is not recognised, follow the prompt along the bottom of the camera view. With reduced motion on, the cube stays still and fades, with no flight or particles.</p><p>Everything runs in this browser. Nothing is recorded or uploaded, and there is no microphone or sound. Switching effects keeps the same camera; Stop or leaving the tab turns it off.</p></div></details>
-    <details class="help" id="fire-help" hidden><summary>How to cast a fireball</summary><div><p>Show one open palm toward the camera and keep it visible for a moment. A fireball launches from your palm toward you. Close your hand briefly, then reopen it to cast again. Each hand casts on its own.</p><p>Keep your fingers visible and use even lighting. There is a short cooldown between casts. With reduced motion on, the fireball becomes a still glow that fades, with no flying embers.</p><p>Camera images stay in this browser. Nothing is recorded or uploaded, and no microphone is requested. Switching tabs turns the camera off; press Start camera to resume. Tracking uses the same local MediaPipe model as Domain Expansion.</p></div></details>
-    <details class="help" id="domain-help"><summary>How to frame the window</summary><div><p>Show your palms and look for the violet finger outlines. Gold dots mark your thumbs and index fingers. Spread those four fingertips apart to make a window; your fingers can stay relaxed. Turn one hand upside down for a wider frame.</p><p>If only one outline appears, bring the other hand fully into view. Bright, even lighting helps. Crossed or overlapping hands can hide fingertips; separate them and the window comes back. No outlines? Move your hands closer to the camera, or Stop and start again.</p><p>Camera images are processed in this browser. Nothing is recorded or uploaded, and no microphone is requested. Switching tabs turns the camera off; press Start camera to resume.</p><p>Hand tracking uses <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker" target="_blank" rel="noopener noreferrer">MediaPipe</a> · <a href="./vendor/MEDIAPIPE-LICENSE.txt">Apache 2.0 license</a>.</p></div></details>
-    <footer class="domain-footer"><a href="/work/">More experiments by Richard Zhu</a><a href="https://github.com/ZelinZhu-Richard/ZelinZhu-Richard.github.io/tree/main/workspace/domainexp" target="_blank" rel="noopener noreferrer">View source</a></footer>
-  </main>
-</body>
-</html>
+    <div class="loading" id="loading" hidden><span class="loading-mark" aria-hidden="true"></span><p id="loading-text">Opening camera…</p><span>Press Stop below the camera to cancel.</span></div>
+    <div class="arena-bottom"><div class="status"><span class="status-dot" aria-hidden="true"></span><span id="status" role="status" aria-live="polite">Press Start camera to begin</span></div><span id="domain-label" aria-hidden="true">DOMAIN · 2 HANDS</span></div>
+  </div>
+  <div class="control-bar">
+    <div class="camera-controls"><button type="button" id="start" class="primary start-trigger">Start camera</button><button type="button" id="stop" disabled>Stop</button></div>
+    <div class="pixel-control" id="pixel-control"><label for="pixel-size">Pixel size <output id="pixel-value" for="pixel-size">16</output></label><input type="range" id="pixel-size" min="6" max="40" step="1" value="16"></div>
+    <button type="button" id="fullscreen" class="fullscreen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Fullscreen</span></button>
+  </div>
+  <p class="error" id="error" role="alert" hidden></p>
+</section>
+<div class="below-stage"><p id="effect-instruction">Move your hands to resize the window. Lower either hand and the pixels go away.</p><span>This is a toy, not a privacy filter. When tracking loses a hand, the plain camera image shows.</span></div>
+<details class="help" id="dust-help" hidden><summary>How to release <span lang="zh-Hans">尘遁</span></summary><div><p>Face both open palms toward the camera. Bring your left and right thumb tips close together, and do the same with your index fingertips. Leave a window between the thumb pair and the index pair. A small gap is fine; touching is not required.</p><p>Hold the seal briefly. A white cube charges between your fingers and flies toward you, then breaks into dust. Separate your hands, then form the seal again to repeat. The gap tolerance scales with your hand size on screen; no exact distance in centimetres is measured.</p><p>Keep both palms at a similar distance from the camera and all four fingertips visible. If the seal is not recognised, follow the prompt along the bottom of the camera view. With reduced motion on, the cube stays still and fades, with no flight or particles.</p><p>Everything runs in this browser. Nothing is recorded or uploaded, and there is no microphone or sound. Switching effects keeps the same camera; Stop or leaving the tab turns it off.</p></div></details>
+<details class="help" id="fire-help" hidden><summary>How to cast a fireball</summary><div><p>Show one open palm toward the camera and keep it visible for a moment. A fireball launches from your palm toward you. Close your hand briefly, then reopen it to cast again. Each hand casts on its own.</p><p>Keep your fingers visible and use even lighting. There is a short cooldown between casts. With reduced motion on, the fireball becomes a still glow that fades, with no flying embers.</p><p>Camera images stay in this browser. Nothing is recorded or uploaded, and no microphone is requested. Switching tabs turns the camera off; press Start camera to resume. Tracking uses the same local MediaPipe model as Domain Expansion.</p></div></details>
+<details class="help" id="domain-help"><summary>How to frame the window</summary><div><p>Show your palms and look for the violet finger outlines. Gold dots mark your thumbs and index fingers. Spread those four fingertips apart to make a window; your fingers can stay relaxed. Turn one hand upside down for a wider frame.</p><p>If only one outline appears, bring the other hand fully into view. Bright, even lighting helps. Crossed or overlapping hands can hide fingertips; separate them and the window comes back. No outlines? Move your hands closer to the camera, or Stop and start again.</p><p>Camera images are processed in this browser. Nothing is recorded or uploaded, and no microphone is requested. Switching tabs turns the camera off; press Start camera to resume.</p><p>Hand tracking uses <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker" target="_blank" rel="noopener noreferrer">MediaPipe <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a> · <a href="/domainexp/vendor/MEDIAPIPE-LICENSE.txt">Apache 2.0 license</a>.</p></div></details>
+<aside class="related app-credits" aria-label="More from Domain Expansion"><p>More</p><a href="/work/">More experiments by Richard Zhu <span aria-hidden="true">→</span></a><a href="https://github.com/ZelinZhu-Richard/ZelinZhu-Richard.github.io/tree/main/workspace/domainexp" target="_blank" rel="noopener noreferrer">View source <span aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a></aside>

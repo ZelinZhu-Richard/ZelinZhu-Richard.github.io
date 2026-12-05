@@ -4,6 +4,13 @@ The final `buildSharkBackground()` step in `tools/build.mjs` adds the same
 viewport-sized decorative canvas to every generated HTML page, including the
 standalone experiments and Polaris Playbook. `tools/verify.mjs` enforces coverage.
 
+Since December 2026 no page in the site index runs it: every one of them is on the
+night instrument look (`site/DESIGN.md`), which opts out with
+`body[data-ambient-background="off"]` (the engine is never fetched and its canvas is
+hidden), and the homepage and Contact page have their own sky (`html[data-home]`).
+The files and the build step stay, because `tools/verify.mjs` requires them on every
+page and the pages outside the index still use them.
+
 Run `npm run build` from this site snapshot, then `npm run preview`.
 
 `background.css` preserves the existing purple surface, with quieter motion on
