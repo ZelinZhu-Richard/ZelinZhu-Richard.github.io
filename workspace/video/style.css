@@ -36,6 +36,10 @@
   color: var(--muted);
 }
 .film-player figcaption span:last-child { white-space: nowrap; }
+/* Sunflower is vertical (1080 × 1920): a phone-shaped player, centred. */
+.film-player--vertical { max-width: 440px; margin: 0 auto; }
+.film-player--vertical video { aspect-ratio: 9 / 16; max-height: 82vh; width: auto; max-width: 100%; margin: 0 auto; }
+.film-player--vertical figcaption { flex-direction: column; gap: 6px; }
 .film-specs {
   display: grid;
   grid-template-columns: 2fr 1fr 2fr 2fr;
