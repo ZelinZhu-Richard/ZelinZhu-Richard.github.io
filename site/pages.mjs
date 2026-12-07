@@ -15,7 +15,7 @@ import { workPage, WORK_COUNTS } from '../workspace/work/page.mjs';
 import { videoPage } from '../workspace/video/page.mjs';
 import { sunflowerPage } from '../workspace/video/sunflower.mjs';
 import { blogIndex, blogPost, checkPosts, postPath } from '../workspace/blog/page.mjs';
-import { POSTS } from '../workspace/blog/posts.mjs';
+import { POSTS } from '../workspace/blog/entries.mjs';
 import { choicesPage } from '../workspace/choices/page.mjs';
 import { PARTS, stoneNav } from '../workspace/stones/parts.mjs';
 import { indexGroup, indexItem } from '../workspace/palette/index.mjs';

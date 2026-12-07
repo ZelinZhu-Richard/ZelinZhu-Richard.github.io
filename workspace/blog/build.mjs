@@ -3,7 +3,7 @@ import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { blogFeed } from './feed.mjs';
-import { POSTS } from './posts.mjs';
+import { POSTS } from './entries.mjs';
 
 const source = fileURLToPath(new URL('.', import.meta.url));
 

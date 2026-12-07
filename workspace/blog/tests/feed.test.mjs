@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { FEED_DESCRIPTION, FEED_PATH, absoluteLinks, blogFeed, pubDate } from '../feed.mjs';
 import { BLOG_FILES, buildBlog } from '../build.mjs';
 import { blogIndex, blogPost } from '../page.mjs';
-import { POSTS } from '../posts.mjs';
+import { POSTS } from '../entries.mjs';
 
 const SITE = 'https://zelinzhu-richard.github.io';
 const post = (over = {}) => ({ slug: 'first-post', title: 'Tom & <Jerry>', date: '2026-11-12', summary: 'A "short" note.', body: '<p>Hello.</p>', ...over });
