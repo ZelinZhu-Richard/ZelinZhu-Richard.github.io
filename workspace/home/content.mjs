@@ -76,7 +76,7 @@ const CONTACT_LINKS = [
  */
 
 /**
- * The solar system (§19): one planet per stone, in stone order, the constellation creature
+ * The solar system (§18): one planet per stone, in stone order, the constellation creature
  * that hatches from it, and its moons, which are the section's subpages. Moons are public
  * pages the site already lists (workspace/palette/index.mjs siteIndex(); tests/content.test.mjs
  * checks), never an unlisted page, and never read from the blog dynamically. Daily has none.

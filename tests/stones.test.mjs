@@ -76,7 +76,8 @@ test('the homepage and Contact page are left as the release built them; the sect
 
 test('the homepage links each stone to its section page, in order', async () => {
   const html = await readFile(join(RELEASE_DIR, 'index.html'), 'utf8');
-  const stones = [...html.matchAll(/<a class="stone-link" href="([^"]+)" data-stone="([^"]+)">/g)].map(m => [m[2], m[1]]);
+  // the stones are the solar system's planets now (StorySolar.vue's prerendered list)
+  const stones = [...html.matchAll(/<a class="solar-link" href="([^"]+)" data-body="([^"]+)">/g)].map(m => [m[2], m[1]]);
   assert.deepEqual(stones, PARTS.map(p => [p.id, p.href]));
   assert.doesNotMatch(html, /#to-/, 'no hash hand-off: the stones are real links');
 });

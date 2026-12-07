@@ -1,4 +1,4 @@
-// The solar system inside the orrery's centre globe (§19): the sun and one planet per stone,
+// The solar system inside the centre globe of the instrument on the desk (§18): the sun and one planet per stone,
 // in solar units with the sun at the origin and the ecliptic on y = 0. Pure: no three, no
 // DOM, no clock; the act passes the clock in.
 //

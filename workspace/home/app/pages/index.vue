@@ -1,6 +1,6 @@
 <script setup>
 // The story: one <section> per schedule section (utils/schedule.js), in scroll order:
-// the hero, the 17 text beats, the seven stones, the solar system, the coda. useStoryMotion turns scroll
+// the hero, the 17 text beats, the solar system, the coda. useStoryMotion turns scroll
 // into scene progress and, with the scene, stages the text over it (.is-staged); without
 // JavaScript or WebGL it is a plain, readable page.
 import { ref } from 'vue';
@@ -26,7 +26,6 @@ useStoryMotion(story);
     <div ref="story" class="story" :class="{ 'is-staged': storyState.staged }">
       <template v-for="section in sections" :key="section.id">
         <StoryHero v-if="section.kind === 'hero'" :section="section" />
-        <StoryStones v-else-if="section.kind === 'stones'" :section="section" />
         <StorySolar v-else-if="section.kind === 'solar'" :section="section" />
         <StoryCoda v-else-if="section.kind === 'coda'" :section="section" />
         <StoryBeat v-else :section="section" />

@@ -50,11 +50,11 @@ export const REVISION = THREE.REVISION;
 const SEED = 7;
 const NIGHT = '#100f15';
 /** Act ids, in story order, and their modules. */
-const FACTORIES = Object.freeze({ plate: createPlateAct, gears: createGearsAct, room: createRoomAct, space: createSpaceAct, solar: createSolarAct });
+const FACTORIES = Object.freeze({ plate: createPlateAct, gears: createGearsAct, room: createRoomAct, solar: createSolarAct, space: createSpaceAct });
 const ACT_IDS = Object.freeze(Object.keys(FACTORIES));
 const SPANS = actSpans();
 /** Where a warm-up render of each act looks (programs compile and textures upload off screen). */
-const WARM_U = Object.freeze({ plate: 3.3, gears: 6.5, room: 11.6, space: 18.4, solar: 19.3 });
+const WARM_U = Object.freeze({ plate: 3.3, gears: 6.5, room: 11.6, space: 19.4, solar: 18.3 });
 
 /** After the last input (scroll, pointer, focus), every animation frame is drawn for this long. */
 const ACTIVE_MS = 2500;
@@ -278,7 +278,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
   /** @type {Set<any>} */
   const timers = new Set();
   const renderErrors = new Set();
-  // the solar system (§19): the visitor's orbit, dives, zoom and the hatch clock
+  // the solar system (§18): the visitor's orbit, dives, zoom and the hatch clock
   const solar = createSolarControl({ hatchSeconds: HATCH_SECONDS, reducedMotion: !live, hatched: !!state.hatched });
   /** frame.solar: the controller's state with the hover the act should show */
   const solarFrame = { ...solar.state, hover: /** @type {string | null} */ (null) };
@@ -480,22 +480,27 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     return ready;
   }
 
-  /** The dissolve's params this frame: its iris centres on the instrument where the space act draws it. */
+  /** The dissolve's params this frame: its iris centres on the instrument where the space act draws it (unused by the story since 2026-12-07, kept for the kind). */
   const dissolve = { ...TRANSITION_PARAMS.dissolve, focus: [0, 0], focusR: 0 };
-  /** The iris's params this frame: centred on the orrery's centre globe; the space act is always outside. */
-  const iris = { ...TRANSITION_PARAMS.iris, focus: [0, 0], focusR: 0.2, side: 1 };
+  /**
+   * The iris's params this frame: centred on the instrument's centre globe, on the desk (into
+   * the solar system) or afloat (out of it, for the coda). The act that holds the globe is
+   * always outside, and hands over the mask of its rings in front of the globe.
+   */
+  const iris = { ...TRANSITION_PARAMS.iris, focus: [0, 0], focusR: 0.2, side: 1, mask: /** @type {any} */ (null) };
   /** @param {string} kind */
   function transitionParams(kind) {
     if (kind === 'iris') {
-      const si = actIndex('space');
-      const space = si >= 0 ? acts.get('space') : null;
-      const at = space && space.ready && typeof space.act.globeFocus === 'function' ? space.act.globeFocus(F, cameraOf(si)) : null;
+      const gi = F.acts.findIndex(a => a.id !== 'solar');
+      const owner = gi >= 0 ? acts.get(F.acts[gi].id) : null;
+      const at = owner && owner.ready && typeof owner.act.globeFocus === 'function' ? owner.act.globeFocus(F, cameraOf(gi)) : null;
       if (at) {
         iris.focus[0] = at.x;
         iris.focus[1] = at.y;
         iris.focusR = at.r;
       }
-      iris.side = si === 0 ? 1 : -1;
+      iris.mask = at && at.mask ? at.mask : null;
+      iris.side = gi === 0 ? 1 : -1;
       return iris;
     }
     if (kind !== 'dissolve') return /** @type {any} */ (TRANSITION_PARAMS)[kind];
@@ -789,6 +794,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     W.acts[0] = { id: e.id, weight: 1 };
     W.acts.length = 1;
     W.transition = null;
+    W.warm = true; // acts that draw extra passes only in a transition draw them here too
     W.cameraB = null;
     timeline.cameraInto(W.camera, e.id, u, vp, aspect);
     W.pointer = { x: 0, y: 0, active: false };

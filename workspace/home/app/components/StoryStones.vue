@@ -1,5 +1,7 @@
 <script setup>
-// Section 18: the seven stones, as real links to the seven sections of the site.
+// Not on the page since 2026-12-07: index.vue no longer renders it (the orrery section went;
+// the room goes straight into the solar system). Kept until the owner OKs deleting it.
+// Was section 18: the seven stones, as real links to the seven sections of the site.
 // - Placed: while the engine reports sphere positions ('stones:screen'), each link sits on
 //   its sphere with a number, a title and a hairline leader, positioned by utils/stones.js.
 // - List: otherwise (no WebGL, the stub, no positions yet) they are a tidy numbered list.

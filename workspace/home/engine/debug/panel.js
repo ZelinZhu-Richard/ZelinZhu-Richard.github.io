@@ -39,7 +39,7 @@ const f = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : '-');
  * Mounts the panel. Returns { element, update(), setU(u), dispose() }.
  * @param {PanelOptions} options
  */
-export function createDebugPanel({ scene, document: doc = globalThis.document, onScrub, sections = [], uMax = 21, every = 250 }) {
+export function createDebugPanel({ scene, document: doc = globalThis.document, onScrub, sections = [], uMax = 20, every = 250 }) {
   if (!doc) throw new TypeError('createDebugPanel: a document is required');
   const style = doc.createElement('style');
   style.textContent = CSS;

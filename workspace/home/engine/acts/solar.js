@@ -1,6 +1,7 @@
-// Act 5, the solar system (§19): what the orrery's centre globe holds. The space act's long
-// lens closes on the globe and this act opens out of it (engine/post 'iris'): the sun, and
-// one planet per stone swinging out to its orbit (`solar` 0..1), over the same galaxy sky.
+// The solar system (§18): what the centre globe of the instrument on the desk holds. The
+// room act's camera closes on that globe and this act opens out of it (engine/post 'iris');
+// the space act takes over through the same globe for the coda. The sun, and one planet
+// per stone swinging out to its orbit (`solar` 0..1), over the same galaxy sky.
 // The visitor can look round (drag to orbit) and dive to a planet, whose moons are its
 // section's subpages; later the planets hatch into constellation creatures, which take
 // their places. The stage keeps that state (engine/core/solar.js) and hands it over as
@@ -11,14 +12,14 @@
 //
 // World: solar units (./solar/bodies.js), the sun at the origin, the ecliptic on y = 0.
 // Driven by frame.params: solar, explore, galaxy; frame.u (orbit angles turn with the
-// story, as the crank turned the orrery); frame.solar ({ yaw, pitch, hover, dive: { id, k },
+// story, as the crank turns the instrument); frame.solar ({ yaw, pitch, hover, dive: { id, k },
 // zoom, hatch: { t, started, done } }) when the stage supplies it; ctx.moons (each stone's
 // subpages, { id, href }[]).
 
 import { BODIES, SUN_RADIUS, bodyOf, bodyPosition, bodyRadius, creatureRadius, openAmount } from './solar/bodies.js';
 import { createPlanet, createSun } from './solar/planets.js';
-import { MOON_VIEW, createMoon, moonRadius, moonViewPosition } from './solar/moons.js';
-import { creatureOf } from './solar/creatures.js';
+import { MOON_FIGURE, MOON_VIEW, createMoon, moonFigurePosition, moonRadius, moonViewPosition } from './solar/moons.js';
+import { creatureOf, figureExtent } from './solar/creatures.js';
 import { createConstellation } from './solar/constellation.js';
 import { HATCH_SECONDS, hatchAt, hatchScene } from './solar/hatch.js';
 import { PITCH_LIMIT, ZOOM } from '../core/solar.js';
@@ -29,6 +30,7 @@ import { createRenderInto } from './shared/render.js';
 import { MIN_HIT, pickFrom } from './shared/stones.js';
 import { clearShot } from './solar/shot.js';
 import { orbitPose } from '../choreo/rig.mjs';
+import { HATCH_U } from '../timeline/schedule.js';
 
 // ------------------------------------------------------------------ knobs ---
 
@@ -54,6 +56,15 @@ export const DIVE_FRAME = Object.freeze({
   land: { fill: 0.34, side: 0.85, lift: 0 },
   port: { fill: 0.18, side: 0, lift: 2.4 },
 });
+/**
+ * The same for a creature, in creature radii (its figure reaches about one): its moons ring
+ * the figure from outside (MOON_FIGURE), so the figure sits in the middle of the frame left
+ * of the panel, or of the space above the sheet, with room round it for the ring and labels.
+ */
+export const CREATURE_FRAME = Object.freeze({
+  land: { fill: 0.36, side: 1.55, lift: 0 },
+  port: { fill: 0.28, side: 0, lift: 1.12 },
+});
 /** A dive's approach direction: this much of the camera's own side, this much of the sun's, and never below this height. */
 const DIVE_APPROACH = Object.freeze({ camera: 0.6, sun: 0.55, minY: 0.2 });
 /** The hover rim on a body: full under the pointer, a trace on the body a dive is at. */
@@ -62,7 +73,7 @@ const HOT = Object.freeze({ hover: 1, dived: 0.12 });
 const FLASH = Object.freeze([0.62, 0.58, 0.78]);
 /** The sky quiets while the creatures form: from, to (hatch seconds) and by how much. */
 const HATCH_SKY = Object.freeze([3.2, 5.6, 0.68]);
-/** The galaxy and nebula behind the system (kept below the orrery's so the planets and labels read), and how much more a dive dims them. */
+/** The galaxy and nebula behind the system (kept below the space act's so the planets and labels read), and how much more a dive dims them. */
 const SKY_LEVEL = Object.freeze({ galaxy: 0.64, nebula: 0.36, dive: 0.3 });
 /** A creature's figure spans about twice this (creature units) times its creatureRadius. */
 const CREATURE_FILL = 0.95;
@@ -79,8 +90,13 @@ const SUN_GLOW = 1.6;
  * and a little corona, `clear` radii) out of the frame.
  */
 const SUN_DIVE = Object.freeze({ scale: 0.55, level: 0.35, clear: 1.1 });
-/** In a creature dive the other creatures dim to this, so the one dived to holds the shot. */
-const OTHERS_DIVE = 0.22;
+/**
+ * In a creature dive the other creatures dim to `level`, so the one dived to holds the shot;
+ * any nearer the camera than it go altogether: gone below `near[0]` of its depth, fading
+ * back in up to `near[1]` (a creature on an inner orbit can lie between the camera and an
+ * outer one, large and close).
+ */
+const OTHERS_DIVE = Object.freeze({ level: 0.22, near: Object.freeze([0.62, 0.92]) });
 
 // --------------------------------------------------------------------- act ---
 
@@ -122,6 +138,8 @@ export function createSolarAct(ctx) {
   let moonClock = 0;
   const mpos = [0, 0, 0];
   const axes = { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1] };
+  /** The ellipse a creature's moons ride (figureRing writes it). */
+  const ring = { cx: 0, cy: 0, ex: 1, ey: 1 };
   /** Idle orbit clock (s): stops while a body is hovered or dived to, and under reduced motion. */
   let clock = 0;
   let lastTime = NaN;
@@ -238,9 +256,26 @@ export function createSolarAct(ctx) {
     const p = (frame && frame.params) || {};
     return bodyRadius(b, p.solar ?? 1);
   }
-  /** The radius moons orbit round (the planet's, or the creature's). @param {import('./solar/bodies.js').Body} b @param {any} frame */
-  function moonBase(b, frame) {
-    return hatched(frame) ? creatureRadius(b) * 0.62 : b.radius;
+  /** World units per creature unit for a body's figure (it grows with the system's opening). @param {import('./solar/bodies.js').Body} b @param {any} frame */
+  function figureScale(b, frame) {
+    const solar = clamp01(((frame && frame.params) || {}).solar ?? 1);
+    return creatureRadius(b) * CREATURE_FILL * (0.35 + 0.65 * openAmount(solar, b));
+  }
+  /** The ellipse a creature's moons ride, clear of its figure (world units on the figure's plane). @param {import('./solar/bodies.js').Body} b @param {any} frame */
+  function figureRing(b, frame) {
+    const f = figureExtent(creatureOf(b.id));
+    const s = figureScale(b, frame);
+    const gap = creatureRadius(b) * MOON_FIGURE.gap;
+    ring.cx = f.cx * s;
+    ring.cy = f.cy * s;
+    ring.ex = f.hx * s + gap;
+    ring.ey = f.hy * s + gap;
+    return ring;
+  }
+  /** How a dive frames a body: the planet's frame, or the creature's (DIVE_FRAME, CREATURE_FRAME). @param {any} frame */
+  function diveFrame(frame) {
+    const vp = frame.viewport === 'port' ? 'port' : 'land';
+    return hatched(frame) ? CREATURE_FRAME[vp] : DIVE_FRAME[vp];
   }
 
   /**
@@ -283,8 +318,8 @@ export function createSolarAct(ctx) {
     if (k > 0) {
       const b = bodyOf(dive.id);
       bodyPosition(b, at(frame), pos);
-      const D = DIVE_FRAME[frame.viewport === 'port' ? 'port' : 'land'];
-      const R = hatched(frame) ? creatureRadius(b) * 0.8 : bodyRadius(b, p.solar ?? 1) * Math.max(1, b.ring * 0.62);
+      const D = diveFrame(frame);
+      const R = hatched(frame) ? creatureRadius(b) : bodyRadius(b, p.solar ?? 1) * Math.max(1, b.ring * 0.62);
       const zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, Number.isFinite(s.zoom) ? s.zoom : 1));
       const want = R / (D.fill * Math.tan((camera.fov * DEG) / 2)) / zoom;
       v.set(pos[0], pos[1], pos[2]);
@@ -355,7 +390,7 @@ export function createSolarAct(ctx) {
   /** @param {any} frame */
   function at(frame) {
     const p = (frame && frame.params) || {};
-    return { u: Number.isFinite(frame && frame.u) ? frame.u : 19.5, clock, solar: p.solar ?? 1 };
+    return { u: Number.isFinite(frame && frame.u) ? frame.u : HATCH_U, clock, solar: p.solar ?? 1 };
   }
 
   /** @param {any} frame @param {number} time */
@@ -392,7 +427,13 @@ export function createSolarAct(ctx) {
     flash = th >= 0 && th < HATCH_SECONDS ? sceneFx.flash : 0;
     const si = interaction(frame);
     const divedTo = si && si.dive && si.dive.id ? si.dive.id : null;
-    const others = 1 - (1 - OTHERS_DIVE) * diveK(frame);
+    const dk = diveK(frame);
+    const cam = cameraAxes(use);
+    let divedDepth = 0;
+    if (divedTo) {
+      bodyPosition(bodyOf(divedTo), A, pos);
+      divedDepth = depthOf(pos, use, cam);
+    }
     BODIES.forEach((b, i) => {
       const planet = planets.get(b.id);
       if (!planet) return;
@@ -414,7 +455,7 @@ export function createSolarAct(ctx) {
       if (!on) return;
       c.holder.position.set(pos[0], pos[1], pos[2]);
       c.holder.quaternion.copy(use.quaternion);
-      c.figure.update({ position: [0, 0, 0], scale: creatureRadius(b) * CREATURE_FILL * (0.35 + 0.65 * openAmount(solar, b)), facing: 0, form: egg.form, time, hot: h, morph: egg.morph, level: divedTo && divedTo !== b.id ? others : 1 });
+      c.figure.update({ position: [0, 0, 0], scale: figureScale(b, frame), facing: 0, form: egg.form, time, hot: h, morph: egg.morph, level: divedTo && divedTo !== b.id ? othersLevel(depthOf(pos, use, cam), divedDepth, dk) : 1 });
     });
     poseMoons(frame, use);
     // the orbit lines belong to the system: a dive lets them go
@@ -430,6 +471,25 @@ export function createSolarAct(ctx) {
   }
 
   /**
+   * How far in front of the camera a world point is, along its view.
+   * @param {ArrayLike<number>} p @param {any} use @param {{ forward: number[] }} cam cameraAxes(use)
+   */
+  function depthOf(p, use, cam) {
+    const m = use.matrixWorld.elements;
+    return (p[0] - m[12]) * cam.forward[0] + (p[1] - m[13]) * cam.forward[1] + (p[2] - m[14]) * cam.forward[2];
+  }
+
+  /**
+   * Another creature's light in a dive: dimmed, and gone when it is nearer the camera than the
+   * creature dived to (OTHERS_DIVE).
+   * @param {number} depth its depth @param {number} divedDepth the dived-to body's @param {number} dk the dive, eased 0..1
+   */
+  function othersLevel(depth, divedDepth, dk) {
+    const ahead = divedDepth > 1e-6 ? 1 - smoothstep(OTHERS_DIVE.near[0], OTHERS_DIVE.near[1], depth / divedDepth) : 0;
+    return 1 - dk * (1 - OTHERS_DIVE.level * (1 - ahead));
+  }
+
+  /**
    * The camera's world axes, for the moons' ring (moonViewPosition).
    * @param {any} use the camera
    */
@@ -441,9 +501,15 @@ export function createSolarAct(ctx) {
     return axes;
   }
 
-  /** @param {any} frame @param {any} use @param {number} i @param {number} count @param {number} base @param {number} ring */
-  function moonAt(frame, use, i, count, base, ring) {
-    return moonViewPosition(i, count, base, ring, moonClock, cameraAxes(use), frame.viewport === 'port' ? MOON_VIEW.port : MOON_VIEW.land, mpos);
+  /**
+   * Where moon `i` of `count` is, relative to body `b`, into mpos: on the ring turned toward
+   * the camera round a planet, or on the ellipse round a creature's figure.
+   * @param {any} frame @param {any} use @param {import('./solar/bodies.js').Body} b @param {number} i @param {number} count
+   */
+  function moonAt(frame, use, b, i, count) {
+    const cam = cameraAxes(use);
+    if (hatched(frame)) return moonFigurePosition(i, count, figureRing(b, frame), moonClock, cam, mpos);
+    return moonViewPosition(i, count, b.radius, b.ring, moonClock, cam, frame.viewport === 'port' ? MOON_VIEW.port : MOON_VIEW.land, mpos);
   }
 
   /** The dived-to body's moons: placed round it, faded in as the dive lands. @param {any} frame @param {any} use */
@@ -460,10 +526,8 @@ export function createSolarAct(ctx) {
       }
       const b = bodyOf(id);
       bodyPosition(b, A, pos);
-      const base = moonBase(b, frame);
-      const ring = hatched(frame) ? 0 : b.ring;
       list.forEach((m, i) => {
-        moonAt(frame, use, i, list.length, base, ring);
+        moonAt(frame, use, b, i, list.length);
         m.mesh.update({
           position: [pos[0] + mpos[0], pos[1] + mpos[1], pos[2] + mpos[2]],
           radius: moonRadius(i, b.radius) * (0.6 + 0.4 * on),
@@ -551,10 +615,8 @@ export function createSolarAct(ctx) {
       const list = moons.get(dive.id) || [];
       const b = bodyOf(dive.id);
       bodyPosition(b, A, pos);
-      const base = moonBase(b, frame);
-      const ring = hatched(frame) ? 0 : b.ring;
       list.forEach((m, i) => {
-        moonAt(frame, use, i, list.length, base, ring);
+        moonAt(frame, use, b, i, list.length);
         v.set(pos[0] + mpos[0], pos[1] + mpos[1], pos[2] + mpos[2]);
         const q = project(moonRadius(i, b.radius));
         out.push({ id: m.id, kind: 'moon', body: dive.id, x: q.x, y: q.y, r: q.r, radius: q.r, hit: Math.max(q.r * 1.6 + 6, minHit), depth: q.depth, visible: q.front });

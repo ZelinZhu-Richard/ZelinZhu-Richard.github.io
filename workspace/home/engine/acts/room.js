@@ -1,8 +1,9 @@
 // The room act, sections 9 to 17 (STORYBOARD.md Act 3, ROOM.md): Richard's lab-bedroom
 // at 3 a.m. False space (lights off: only the window's stars, the instrument's small
 // spheres and dust read), the desk lamp warms and the room comes up, the tour of the
-// desk and the four objects, the lamp clicks off, and the composer dissolves the room
-// into space. Port of the live viewer sketches/room/ (main.js, room.js, reflect.js;
+// desk and the four objects, and a long lens closing on the instrument's centre globe,
+// out of which the composer opens the solar system (engine/post 'iris', centred by
+// globeFocus()). Port of the live viewer sketches/room/ (main.js, room.js, reflect.js;
 // checked in a browser at about 100 draw calls) onto the engine's shared modules.
 //
 // Implements the Act interface of engine/ARCHITECTURE.md:
@@ -10,6 +11,7 @@
 //   await act.load(onProgress)        manifest -> one GLB (desktop or phone textures by tier) -> materials -> uploads
 //   act.render(frame, camera, target, time)
 //   act.setTier(t) / act.resize(cssW, cssH, dpr) / act.pick() -> null / act.stonesScreen() -> [] / act.dispose()
+//   act.globeFocus(frame, camera) -> the centre globe on screen, for the iris
 // Extras: act.anchors (the room's Anchor_* nodes; anchors.instrument = { position, yaw,
 // scale, ... } in the choreography's ROOM_INSTRUMENT form), act.finish (suggested
 // post.finish() options for room frames), act.setQuietZone(ndcRect), act.tune(look),
@@ -47,7 +49,7 @@ import { rngFor as defaultRngFor } from '../core/rng.js';
 import { createSky } from '../sky/index.js';
 import { buildReveal } from '../instrument/pose.js';
 import { clampTier } from '../quality/tiers.js';
-import { BASE } from '../instrument/layout.js';
+import { ARMILLARY, BASE } from '../instrument/layout.js';
 import { SKY_PRESETS } from '../sky/presets.js';
 import { LAYERS, MASKS, roomTier, chooseSet, manifestProblems, lightLevels, filament, createLook, instrumentFrame, ANCHOR_DEFAULTS, FINISH } from './room/classify.js';
 import { loadRoomGltf, prepareRoom, createContactShadow } from './room/assets.js';
@@ -55,6 +57,7 @@ import { createReflections } from './room/reflect.js';
 import { createDust } from './room/dust.js';
 import { createInstrumentRig, roomBuild } from './room/instrument.js';
 import { ensureBuilt } from './shared/lease.js';
+import { createGlobeMask } from './shared/globe-mask.js';
 
 const NEAR = 0.05;
 const FAR = 150;
@@ -130,6 +133,11 @@ export function createRoomAct(ctx) {
 
   // ----------------------------------------------------------------- state ---
   const css = { w: 0, h: 0, dpr: 1 };
+  /** Scratch for globeFocus(). */
+  const focusAt = new THREE.Vector3();
+  /** The rings in front of the centre globe, drawn during the iris into the solar system. */
+  const globeMask = createGlobeMask(THREE, renderer);
+  let maskDrawn = false;
   /** @type {ReturnType<typeof prepareRoom> | null} */
   let room = null;
   let ready = false;
@@ -466,6 +474,14 @@ export function createRoomAct(ctx) {
     if (R.floor) R.floor.uniforms.uInvRes.value.set(1 / tw, 1 / th);
     renderer.setRenderTarget(target);
     renderer.render(scene, roomCam);
+    // 5. during the iris into the globe: what of the instrument is in front of the globe
+    // (drawn in the stage's warm-up too, so its programs compile before the iris)
+    maskDrawn = false;
+    const iris = !!(frame && frame.transition && frame.transition.kind === 'iris');
+    if (root && (iris || (frame && frame.warm))) {
+      globeMask.render(root, roomCam, at.centre, ARMILLARY.globeR * at.scale, tw, th);
+      maskDrawn = iris;
+    }
 
     last.outside = outside;
     last.floor = floor;
@@ -508,6 +524,26 @@ export function createRoomAct(ctx) {
     },
     stonesScreen() {
       return [];
+    },
+    /**
+     * Where the instrument's centre globe is on screen in this frame, for the iris into the
+     * solar system at the end of §17: NDC x, y (y up) and its radius as a fraction of the
+     * screen height, and the mask of the rings in front of it if this frame drew one
+     * (acts/shared/globe-mask.js). Null if it is behind the camera.
+     * @param {FrameState | null | undefined} frame @param {any} [camera]
+     * @returns {{ x: number, y: number, r: number, mask: any } | null}
+     */
+    globeFocus(frame, camera) {
+      if (disposed || !frame) return null;
+      placeCamera(cameraFor(frame, camera), css.w > 0 && css.h > 0 ? css.w / css.h : 1.6);
+      const c = at.centre;
+      focusAt.set(c[0], c[1], c[2]).applyMatrix4(roomCam.matrixWorldInverse);
+      const depth = -focusAt.z;
+      if (!(depth > 1e-3)) return null;
+      const r = (ARMILLARY.globeR * at.scale * roomCam.projectionMatrix.elements[5]) / depth / 2;
+      focusAt.set(c[0], c[1], c[2]).project(roomCam);
+      if (!Number.isFinite(focusAt.x) || !Number.isFinite(focusAt.y)) return null;
+      return { x: focusAt.x, y: focusAt.y, r: Math.min(r, 2), mask: maskDrawn ? globeMask.texture : null };
     },
     /**
      * The room's anchors (room metres, Y up). instrument = where the instrument stands:
@@ -582,6 +618,7 @@ export function createRoomAct(ctx) {
       if (room) room.dispose();
       room = null;
       outRT.dispose();
+      globeMask.dispose();
       refl.dispose();
       dust.dispose();
       sky.dispose();

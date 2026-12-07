@@ -1,14 +1,19 @@
-// Act 4, real space (sections 17-18 and the coda, §20, and the /contacts/ page). The room goes
-// dark round the instrument (engine/post 'dissolve') and the instrument floats
-// out into the galaxy. Its brass fades to the engraved line look, the seven
-// arms swing out to the ending layout and the seven spheres are the site's
-// stones: pickable, hoverable (the arm swings forward and its hoop turns
-// aurora green), and reported on screen for the DOM labels. In contact mode
-// the rings close into one sealed sphere. The sky sways very slightly and the
-// camera shifts a little with the pointer; neither happens under reduced
-// motion. At the end of §18 a long lens closes on the armillary's centre globe and the
-// solar act opens out of it (engine/post 'iris', centred by globeFocus()); the coda pulls
-// back out of it.
+// Act 4, real space: the coda (§19) and the /contacts/ page. The camera comes back out of the
+// solar system through the centre globe of the instrument afloat in the galaxy (engine/post
+// 'iris', centred by globeFocus()), pulls back, and in contact mode the rings close into
+// one sealed sphere. The instrument is drawn in its engraved line look, its seven arms out
+// in the ending layout; the seven spheres are the site's stones and stay pickable and
+// hoverable (the arm swings forward and its hoop turns aurora green). The sky sways very
+// slightly and the camera shifts a little with the pointer; neither happens under reduced
+// motion.
+//
+// Until 2026-12-07 this act also played §17-18: the room dissolved round the instrument
+// (engine/post 'dissolve'), it floated out into the galaxy, brass fading to engraving, and
+// its labelled spheres were the orrery page. The story now goes from the instrument on the
+// desk straight into the solar system (acts/room.js globeFocus()), so this act is first
+// seen at the coda. The approach machinery below (the registered window sky, the dissolve
+// focus, the brass and arms ramps) is kept and still driven by the same params; every ramp
+// it reads has finished before the coda, so the coda sees the ending's sky and layout.
 //
 // The sky is one sky from the window to the ending. Through the dissolve it is
 // the room window's own sky, registered: the same stars, band and aurora as
@@ -22,14 +27,14 @@
 // stars come up where no label goes.
 //
 // World: instrument units, the instrument at its own origin (the room act's
-// dissolve keys are this camera mapped onto the desk). Driven by
+// push into the desk globe is this act's globe key mapped onto the desk). Driven by
 // frame.params: brass, arms, contact, crank, galaxy, aurora, build;
 // frame.pointer ({ x, y } in NDC, y up) if the engine supplies it; the hovered
 // stone from setHover(id) or frame.hover.
 
 import { BEATS, ROOM_INSTRUMENT } from '../choreo/choreography.mjs';
 import { orbitPose } from '../choreo/rig.mjs';
-import { beatOpacity } from '../timeline/schedule.js';
+import { CODA_U, beatOpacity } from '../timeline/schedule.js';
 import { CODA_QUIET_U } from '../core/director.js';
 import { ARMILLARY, FINAL_VIEWS, STONES } from '../instrument/layout.js';
 import { tierSettings } from '../quality/tiers.js';
@@ -39,6 +44,7 @@ import { createRenderInto } from './shared/render.js';
 import { createLease, ensureBuilt } from './shared/lease.js';
 import { instrumentBuild } from './shared/build.js';
 import { createStoneProjector, pickFrom } from './shared/stones.js';
+import { createGlobeMask } from './shared/globe-mask.js';
 
 // ------------------------------------------------------------------ knobs ---
 
@@ -69,9 +75,9 @@ const SWAY_AXIS = (() => {
 /** Pointer parallax: how far the camera trucks at the screen's edge, as a fraction of its distance. */
 const PARALLAX = 0.006;
 /**
- * u over which the sky turns from the window's (registered) to the ending's composition:
- * after the dissolve has taken the room away (engine/core/director.js TRANSITION_PARAMS),
- * done as the labels come up.
+ * u over which the sky turns from the window's (registered) to the ending's composition.
+ * It was timed to the old dissolve (§17-18); it now finishes before the act is first seen
+ * (the coda), which therefore always gets the ending's sky.
  */
 export const SKY_HANDOVER = Object.freeze([17.84, 18.28]);
 /**
@@ -115,11 +121,11 @@ export const ENDING_SKY = Object.freeze({
   }),
 });
 /**
- * u over which the nebula fades: as the long lens closes on the centre globe (it would swell
- * across the frame), and so it is gone for the coda (it would sit behind the sealed sphere).
+ * u over which the nebula fades, so it is gone for the coda (it would sit behind the sealed
+ * sphere). Like SKY_HANDOVER it finishes before the act is first seen.
  */
-const NEBULA_OUT = Object.freeze([18.56, 18.8]);
-/** The instrument as the dissolve's iris sees it: a sphere round its middle (instrument units). */
+export const NEBULA_OUT = Object.freeze([18.56, 18.8]);
+/** The instrument as the (now unused) dissolve's iris saw it: a sphere round its middle (instrument units). */
 const FOCUS = Object.freeze({ centre: Object.freeze([0, 2.75, 0]), radius: 3.1 });
 
 // --------------------------------------------------------------------- sky ---
@@ -156,7 +162,7 @@ export function windowSkyOf(sky) {
 
 /** 0 while the sky is the window's, 1 once it is the ending's. @param {number} u */
 export function skyHandover(u) {
-  return smoothstep(SKY_HANDOVER[0], SKY_HANDOVER[1], Number.isFinite(u) ? u : 18);
+  return smoothstep(SKY_HANDOVER[0], SKY_HANDOVER[1], Number.isFinite(u) ? u : CODA_U);
 }
 
 /**
@@ -267,6 +273,9 @@ export function createSpaceAct(ctx) {
   let lastSway = NaN;
   let lastTurn = NaN;
   const focusAt = new THREE.Vector3();
+  /** The rings in front of the centre globe, drawn during the iris out of the solar system. */
+  const globeMask = ctx.renderer ? createGlobeMask(THREE, ctx.renderer) : null;
+  let maskDrawn = false;
   const right = [0, 0, 0];
   const up = [0, 0, 0];
   const keyDir = [0, 0, 0];
@@ -416,7 +425,7 @@ export function createSpaceAct(ctx) {
     if (!sky) return;
     const p = frame.params || {};
     const vp = frame.viewport === 'port' ? 'port' : 'land';
-    const u = Number.isFinite(frame.u) ? frame.u : 18;
+    const u = Number.isFinite(frame.u) ? frame.u : CODA_U;
     composeSky(vp, aspect);
     const s = endingSkyAt(u, time, reduced);
     const g = clamp01(p.galaxy ?? 1);
@@ -515,6 +524,16 @@ export function createSpaceAct(ctx) {
           measure(frame, use);
         }
         renderInto(renderer, target, scene, use, NIGHT);
+        // during the iris out of the globe: what of the instrument is in front of the globe
+        // (drawn in the stage's warm-up too, so its programs compile before the iris)
+        maskDrawn = false;
+        const iris = !!(frame.transition && frame.transition.kind === 'iris');
+        if (globeMask && inst && lease && lease.held && (iris || frame.warm)) {
+          const w = target ? target.width : Math.round((css.width || 1) * (css.dpr || 1));
+          const h = target ? target.height : Math.round((css.height || 1) * (css.dpr || 1));
+          globeMask.render(inst.object3D, use, ARMILLARY.c, ARMILLARY.globeR, w, h);
+          maskDrawn = iris;
+        }
       } finally {
         if (lease && lease.held) lease.release();
       }
@@ -552,7 +571,8 @@ export function createSpaceAct(ctx) {
     },
     /**
      * Where the instrument is on screen in this frame, for the dissolve's iris (the stage
-     * passes it to engine/post): NDC x, y (y up) of its middle and its radius as a fraction
+     * passes it to engine/post; no transition in the story uses the dissolve since
+     * 2026-12-07): NDC x, y (y up) of its middle and its radius as a fraction
      * of the screen height. The room draws the same instrument in the same place (its
      * camera is this one mapped onto the desk), so this is where it is in both images.
      * @param {any} frame
@@ -572,8 +592,8 @@ export function createSpaceAct(ctx) {
       return { x: focusAt.x, y: focusAt.y, r: Math.min(r, 1) };
     },
     /**
-     * Where the armillary's centre globe is on screen in this frame, for the iris into and
-     * out of the solar system: NDC x, y (y up) and its radius as a fraction of the screen
+     * Where the armillary's centre globe is on screen in this frame, for the iris out of the
+     * solar system into the coda: NDC x, y (y up) and its radius as a fraction of the screen
      * height. Null if it is behind the camera.
      * @param {any} frame
      * @param {any} cam
@@ -589,7 +609,7 @@ export function createSpaceAct(ctx) {
       const r = (ARMILLARY.globeR * use.projectionMatrix.elements[5]) / depth / 2;
       focusAt.set(c[0], c[1], c[2]).project(use);
       if (!Number.isFinite(focusAt.x) || !Number.isFinite(focusAt.y)) return null;
-      return { x: focusAt.x, y: focusAt.y, r: Math.min(r, 2) };
+      return { x: focusAt.x, y: focusAt.y, r: Math.min(r, 2), mask: maskDrawn && globeMask ? globeMask.texture : null };
     },
     /** Suggested film-finish options (the stage may ignore them): the galaxy core and spike stars glow from 0.7. */
     finishHints() {
@@ -600,6 +620,7 @@ export function createSpaceAct(ctx) {
       disposed = true;
       if (lease && lease.held) lease.release();
       if (sky) sky.dispose();
+      if (globeMask) globeMask.dispose();
       scene.clear();
     },
   };

@@ -66,12 +66,14 @@ export { SHADERS, COMPOSE_KINDS, QUIET_N, gaussTaps } from './shaders.js';
  *   comes up; lum: linear luminance of the lead's dark and bright ends; stretch: horizontal
  *   scale of distances (< 1 opens the iris wider than tall); taps: radius of the luminance
  *   neighbourhood, fraction of the height
- * @typedef {{ focus?: [number, number], focusR?: number, feather?: number, fadeIn?: number, side?: number }} IrisParams
- *   The portal in and out of the orrery's centre globe (shaders.js KIND 5). focus: the globe's
- *   centre in NDC (the stage takes it from the space act each frame); focusR: its radius,
+ * @typedef {{ focus?: [number, number], focusR?: number, feather?: number, fadeIn?: number, side?: number, mask?: THREE.Texture | null }} IrisParams
+ *   The portal in and out of the instrument's centre globe (shaders.js KIND 5). focus: the globe's
+ *   centre in NDC (the stage takes it from the room or space act each frame); focusR: its radius,
  *   fraction of the screen height; feather: softness of the edge, fraction of the disc's
  *   radius; fadeIn: how much of the opening the inside image takes to fade up; side: +1 when
- *   B opens out of A's globe, -1 when A closes back into B's
+ *   B opens out of A's globe, -1 when A closes back into B's; mask: white where the
+ *   instrument is nearer than the globe, in the globe holder's view (acts/shared/
+ *   globe-mask.js), or null
  * @typedef {{ a?: ActImage | null, b?: ActImage | null, mix?: number, kind?: TransitionKind, transitionParams?: LiftParams & RevealParams & DissolveParams & IrisParams }} ComposeOptions
  * @typedef {[number, number, number, number] | { left: number, top: number, right: number, bottom: number }} CssRect
  *   CSS px from the canvas's top-left: [left, top, right, bottom] or a DOMRect
@@ -110,7 +112,7 @@ export const TRANSITION_DEFAULTS = Object.freeze({
     focus: Object.freeze([0, 0]), focusR: 0, feather: 0.2, lead: 0.4, lag: 0.25, close: 0.9,
     rise: Object.freeze([0.4, 0.84]), lum: Object.freeze([0.004, 0.12]), stretch: 0.8, taps: 0.005,
   }),
-  iris: Object.freeze({ focus: Object.freeze([0, 0]), focusR: 0.2, feather: 0.06, fadeIn: 0.12, side: 1 }),
+  iris: Object.freeze({ focus: Object.freeze([0, 0]), focusR: 0.2, feather: 0.06, fadeIn: 0.12, side: 1, mask: null }),
 });
 
 export const FINISH_DEFAULTS = Object.freeze({
@@ -188,6 +190,7 @@ export function createPost(renderer, options = {}) {
   const cu = {
     tA: { value: /** @type {THREE.Texture} */ (black) },
     tB: { value: /** @type {THREE.Texture} */ (black) },
+    tMask: { value: /** @type {THREE.Texture} */ (black) },
     uMix: { value: 0 },
     uAspect: { value: 1 },
     uPxScale: { value: 1 },
@@ -430,7 +433,9 @@ export function createPost(renderer, options = {}) {
     let reach = 0;
     for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) reach = Math.max(reach, Math.hypot((cx - fx) * aspect, cy - fy));
     cu.uFocus.value.set(fx, fy, clamp(num(I.focusR, 0.2), 0.002, reach), reach);
-    cu.uP.value.set(clamp(num(I.feather, 0.06), 0, 1), clamp(num(I.fadeIn, 0.12), 0.001, 1), num(I.side, 1) < 0 ? -1 : 1, 0);
+    const mask = I.mask && /** @type {any} */ (I.mask).isTexture ? /** @type {THREE.Texture} */ (I.mask) : null;
+    cu.tMask.value = mask || black;
+    cu.uP.value.set(clamp(num(I.feather, 0.06), 0, 1), clamp(num(I.fadeIn, 0.12), 0.001, 1), num(I.side, 1) < 0 ? -1 : 1, mask ? 1 : 0);
   }
 
   /** @type {Post} */

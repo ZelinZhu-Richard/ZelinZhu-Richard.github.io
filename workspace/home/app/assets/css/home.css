@@ -737,7 +737,7 @@ html:not([data-home-js]) .sound-toggle { display: none; }
 
 /* ---------------------------------------------------------------- solar --- */
 
-/* The solar system (§19, StorySolar.vue). Its frame fills the viewport, like the stones'.
+/* The solar system (§18, StorySolar.vue). Its frame fills the viewport, like the stones'.
    List (the server's page, no WebGL, before the engine reports bodies): the seven sections,
    each with its planet, its creature and its moons as sub-links. Placed: small quiet labels
    beside the bodies ("01 About · Earth", the creature after the hatch), a drag surface under
@@ -847,8 +847,11 @@ html:not([data-home-js]) .sound-toggle { display: none; }
 .solar-moon-label:hover { color: var(--aurora); }
 .solar.is-placed .solar-link[data-hidden],
 .solar-moon-label[data-hidden] { opacity: 0; pointer-events: none; }
-/* A keyboard user still sees a hidden label they tab to, above the panel. */
+/* A keyboard user still sees a hidden label they tab to, above the panel; not while the
+   hatch plays, when no label names anything (focus is moved to the section then). */
 .solar.is-placed .solar-link[data-hidden]:focus-visible { opacity: 1; z-index: 4; }
+.solar.is-placed.is-hatching .solar-link[data-hidden] { visibility: hidden; transition: opacity 0.25s ease, color 0.2s ease, visibility 0s linear 0.25s; }
+.solar:focus { outline: none; }
 .solar.is-placed .solar-link:focus-visible { outline: 2px solid var(--aurora); outline-offset: 3px; }
 .solar-moon-labels { position: absolute; inset: 0; pointer-events: none; }
 .solar-moon-label { color: var(--muted); }

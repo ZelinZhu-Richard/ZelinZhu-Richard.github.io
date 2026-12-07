@@ -38,7 +38,7 @@ const exists = path => access(path).then(() => true, () => false);
 
 test('every section of the fallback schedule has a story block', () => {
   const schedule = fallbackSchedule();
-  assert.equal(schedule.count, 21);
+  assert.equal(schedule.count, 20);
   assert.deepEqual(schedule.ids, [...SECTION_IDS]);
   const sections = storySections(content, schedule);
   assert.deepEqual(sections.map(section => section.id), [...SECTION_IDS]);
@@ -48,7 +48,7 @@ test('every section of the fallback schedule has a story block', () => {
     'text', 'text', 'text', 'word', 'word', 'word', 'word', 'text', 'text', 'text', 'text', 'text',
     'card', 'card', 'card', 'card',
     'text',
-    'stones', 'solar', 'coda',
+    'solar', 'coda',
   ]);
   for (const section of sections) {
     assert.ok(section.len >= 100, `${section.id} is shorter than one viewport`);
@@ -110,8 +110,9 @@ test('section windows: text fades in, holds, fades out, and frames never overlap
 
 test('index.vue renders a block for every kind, and schedule.js reads the engine file', async () => {
   const page = template(await read('app/pages/index.vue'));
-  for (const name of ['StoryHero', 'StoryStones', 'StorySolar', 'StoryCoda', 'StoryBeat']) assert.ok(page.includes(`<${name} `), name);
-  for (const kind of ['hero', 'stones', 'solar', 'coda']) assert.ok(page.includes(`section.kind === '${kind}'`), kind);
+  for (const name of ['StoryHero', 'StorySolar', 'StoryCoda', 'StoryBeat']) assert.ok(page.includes(`<${name} `), name);
+  for (const kind of ['hero', 'solar', 'coda']) assert.ok(page.includes(`section.kind === '${kind}'`), kind);
+  assert.ok(!page.includes('StoryStones') && !SECTION_IDS.includes('stones'), "the orrery's stones section has left the story: the desk's globe opens into the solar system");
   const beat = template(await read('app/components/StoryBeat.vue'));
   for (const kind of ['card', 'word', 'text']) assert.ok(beat.includes(`section.kind === '${kind}'`), kind);
   assert.match(await read('app/utils/schedule.js'), /import\.meta\.glob\('\.\.\/\.\.\/engine\/timeline\/schedule\.js', \{ eager: true \}\)/);

@@ -175,7 +175,7 @@ export function emitSceneStoneClick(detail) {
   for (const fn of [...stoneClicks]) fn(detail);
 }
 
-// ---- the solar system (§19) ----------------------------------------------------------------
+// ---- the solar system (§18) ----------------------------------------------------------------
 
 /**
  * @template T

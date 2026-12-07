@@ -7,6 +7,7 @@
 // dive sees almost edge-on and would stack them in a line: on a wide screen the ring stands
 // steeply, so the moons spread above and below the planet and stay clear of the side panel;
 // on a tall one it lies nearly flat, so they spread beside it above the bottom sheet.
+// A creature's moons ride an ellipse round its flat figure instead (moonFigurePosition).
 
 /** Orbit spacing in body radii: the first moon's orbit, and the step out to the next. */
 export const MOON_ORBIT = Object.freeze({ first: 1.6, step: 0.26, ringClear: 0.2 });
@@ -109,6 +110,39 @@ export function moonViewPosition(index, count, bodyRadius, ring, clock, camera, 
     const across = -st * R[k] + ct * U[k];
     out[k] = ca * major + sa * (so * across + co * F[k]);
   }
+  return out;
+}
+
+/**
+ * A creature is a flat figure facing the camera, wider than it is tall, so its moons ride
+ * one rounded box round it in the figure's own plane (a superellipse of power `round`: an
+ * ellipse would cut the box's corners, where wing and tail tips reach): `gap` (creature
+ * radii) clear of the figure's box, evenly spaced and turning together once every `period`
+ * seconds, so they never bunch up the way orbits at different speeds drift together.
+ */
+export const MOON_FIGURE = Object.freeze({ gap: 0.3, round: 4, period: 150 });
+
+/**
+ * Where moon `index` of `count` is, relative to a creature's origin, on the rounded box round
+ * its figure. `ring`: the box's centre (cx, cy) and half-sizes (ex, ey) in world units along
+ * the camera's right and up (the figure's own axes, since it faces the camera). Writes
+ * [x, y, z] into `out`.
+ * @param {number} index
+ * @param {number} count
+ * @param {{ cx: number, cy: number, ex: number, ey: number }} ring
+ * @param {number} clock
+ * @param {{ right: ArrayLike<number>, up: ArrayLike<number> }} camera
+ * @param {number[]} [out]
+ */
+export function moonFigurePosition(index, count, ring, clock, camera, out = [0, 0, 0]) {
+  const a = (index / Math.max(1, count)) * Math.PI * 2 + 0.6 + (Number.isFinite(clock) ? clock : 0) * ((Math.PI * 2) / MOON_FIGURE.period);
+  const k = 2 / MOON_FIGURE.round;
+  const c = Math.cos(a);
+  const sn = Math.sin(a);
+  const x = ring.cx + ring.ex * Math.sign(c) * Math.pow(Math.abs(c), k);
+  const y = ring.cy + ring.ey * Math.sign(sn) * Math.pow(Math.abs(sn), k);
+  const { right: R, up: U } = camera;
+  for (let k = 0; k < 3; k++) out[k] = x * R[k] + y * U[k];
   return out;
 }
 

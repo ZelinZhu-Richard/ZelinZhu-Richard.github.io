@@ -1,5 +1,5 @@
 // Holding the page's scroll still, for a reason: 'hatch' (the solar system's eggs hatch,
-// §19) or 'dive' (the camera is at a planet and the wheel zooms instead). Reasons nest:
+// §18) or 'dive' (the camera is at a planet and the wheel zooms instead). Reasons nest:
 // the page is held while any reason holds, and each reason is held or not (holding it again
 // changes nothing; one release lets it go).
 //

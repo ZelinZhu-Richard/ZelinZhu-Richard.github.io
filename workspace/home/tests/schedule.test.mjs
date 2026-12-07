@@ -6,20 +6,21 @@ import {
   beatAt, beatOpacity, progressToU, sectionAt, sectionRange, totalVh, uToProgress,
 } from '../engine/timeline/schedule.js';
 
-const ACT_OF = i => (i <= 3 ? 'plate' : i <= 8 ? 'gears' : i <= 17 ? 'room' : i === 19 ? 'solar' : 'space');
+const ACT_OF = i => (i <= 3 ? 'plate' : i <= 8 ? 'gears' : i <= 17 ? 'room' : i === 18 ? 'solar' : 'space');
 
-test('21 sections: hero, the 17 beats, stones, the solar system, coda, in the five acts of ARCHITECTURE.md', () => {
-  assert.equal(SECTION_COUNT, 21);
-  assert.equal(SECTIONS.length, 21);
+test('20 sections: hero, the 17 beats, the solar system, coda, in the five acts of ARCHITECTURE.md', () => {
+  assert.equal(SECTION_COUNT, 20);
+  assert.equal(SECTIONS.length, 20);
   assert.equal(BEAT_COUNT, 17);
-  assert.equal(U_MAX, 21);
-  assert.equal(SOLAR_U, 19);
-  assert.equal(CODA_U, 20);
+  assert.equal(U_MAX, 20);
+  assert.equal(SOLAR_U, 18, 'the solar system follows the room: the desk globe opens into it');
+  assert.equal(CODA_U, 19);
   assert.ok(HATCH_U > SOLAR_U + 0.25 && HATCH_U < CODA_U - 0.25, 'the hatch sits inside the solar section, clear of both irises');
-  const ids = ['hero', ...Array.from({ length: 17 }, (_, i) => `c${String(i + 1).padStart(2, '0')}`), 'stones', 'solar', 'coda'];
+  const ids = ['hero', ...Array.from({ length: 17 }, (_, i) => `c${String(i + 1).padStart(2, '0')}`), 'solar', 'coda'];
   assert.deepEqual(SECTIONS.map(s => s.id), ids);
   SECTIONS.forEach((s, i) => {
-    assert.deepEqual(Object.keys(s).sort(), ['act', 'id', 'vh']);
+    assert.deepEqual(Object.keys(s).filter(k => k !== 'tailVh').sort(), ['act', 'id', 'vh']);
+    if ('tailVh' in s) assert.ok(Number.isFinite(s.tailVh) && s.tailVh > 0 && s.tailVh < s.vh / 2, `section ${i} tail ${s.tailVh}`);
     assert.equal(s.act, ACT_OF(i), `section ${i}`);
     assert.ok(Number.isInteger(s.vh) && s.vh >= 60 && s.vh <= 400, `section ${i} vh ${s.vh}`);
     assert.ok(Object.isFrozen(s));
@@ -27,7 +28,7 @@ test('21 sections: hero, the 17 beats, stones, the solar system, coda, in the fi
   assert.ok(Object.isFrozen(SECTIONS));
 });
 
-test('scroll lengths: total in [2600, 3600] vh, single words short, the room, the stones and the solar system long', () => {
+test('scroll lengths: total in [2600, 3600] vh, single words short, the room, the push into the globe and the solar system long', () => {
   const total = SECTIONS.reduce((sum, s) => sum + s.vh, 0);
   assert.equal(totalVh(), total);
   assert.ok(total >= 2600 && total <= 3600, `total ${total}`);
@@ -37,7 +38,7 @@ test('scroll lengths: total in [2600, 3600] vh, single words short, the room, th
   for (let i = 0; i < SECTION_COUNT; i++) assert.equal(SECTION_STARTS_VH[i + 1] - SECTION_STARTS_VH[i], SECTIONS[i].vh);
   for (const i of [4, 5, 6]) assert.ok(SECTIONS[i].vh <= 110, `single word §${i}`);
   for (const i of [13, 14, 15, 16]) assert.ok(SECTIONS[i].vh >= 160, `room chapter §${i}`);
-  assert.ok(SECTIONS[18].vh >= 200, 'the stones are long');
+  assert.ok(SECTIONS[17].vh >= 220, 'the push into the desk globe has room after its text');
   const longest = Math.max(...SECTIONS.map(s => s.vh));
   assert.equal(SECTIONS[SOLAR_U].vh, longest, 'the solar system is the longest section');
 });
@@ -78,7 +79,7 @@ test('sectionAt floors and clamps; sectionRange matches the schedule', () => {
   assert.equal(sectionAt(0), 0);
   assert.equal(sectionAt(0.999), 0);
   assert.equal(sectionAt(1), 1);
-  assert.equal(sectionAt(19.5), 19);
+  assert.equal(sectionAt(18.5), 18);
   assert.equal(sectionAt(U_MAX - 0.5), SECTION_COUNT - 1);
   assert.equal(sectionAt(U_MAX), SECTION_COUNT - 1);
   assert.equal(sectionAt(25), SECTION_COUNT - 1);
@@ -104,7 +105,7 @@ test('17 beat windows, each inside its section, never overlapping', () => {
   });
 });
 
-test('beatAt and beatOpacity follow the windows; hero, stones, solar system and coda have none', () => {
+test('beatAt and beatOpacity follow the windows; hero, solar system and coda have none', () => {
   let prevOpacity = 0;
   const seen = new Set();
   for (let i = 0; i <= 40000; i++) {

@@ -1,4 +1,4 @@
-// The solar system's page side (§19, StorySolar.vue): everything the visitor does with it.
+// The solar system's page side (§18, StorySolar.vue): everything the visitor does with it.
 // - Labels: while the engine reports bodies on screen ('bodies:screen'), each section's link
 //   sits beside its planet (its creature after the hatch), placed by utils/solar.js; in a
 //   dive, the planet's moons get labels instead. Without positions (no WebGL, before the
@@ -313,6 +313,19 @@ export function useSolar(section) {
     return !active || active === document.body || !!root.value?.contains(active);
   };
 
+  /**
+   * The hatch hides every label (and breaks the planets they name): focus on one of them, or
+   * anywhere else in the section's labels, moves to the section itself, so no focus ring is
+   * left on screen pointing at a shattered planet. While the hatch holds the page the labels
+   * cannot take focus, so the next Tab leaves the section; onFocusIn then lets the hold go
+   * (keyboard users are never held).
+   */
+  function parkFocus() {
+    const active = document.activeElement;
+    if (!root.value || !active || active === root.value || !root.value.contains(active)) return;
+    root.value.focus({ preventScroll: true });
+  }
+
   /** @param {MouseEvent} event */
   const modified = event => event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
@@ -413,11 +426,19 @@ export function useSolar(section) {
     if (zoomScene(delta)) back(focusIsOurs(), { settle: true });
   }
 
-  /** Focus moving to another section of the story (a keyboard jump) leaves the dive. @param {FocusEvent} event */
+  /**
+   * Focus moving to another section of the story (a keyboard jump) leaves the dive, and lets
+   * a hatch hold go: keyboard users are never held, so the jump stands and the hatch plays
+   * on in the scene. This runs in the same focus event as the story's own jump (its
+   * listener is on the story, nearer the target), before the hold's scroll guard would
+   * snap the page back.
+   * @param {FocusEvent} event
+   */
   function onFocusIn(event) {
     const target = /** @type {Element | null} */ (event.target);
-    if (!panelId.value || !target?.closest || !root.value || root.value.contains(target)) return;
-    if (target.closest('.story')) back(false);
+    if (!target?.closest || !root.value || root.value.contains(target) || !target.closest('.story')) return;
+    if (hatchHeld) endHatchHold();
+    if (panelId.value) back(false);
   }
 
   const onScroll = () => {
@@ -450,6 +471,8 @@ export function useSolar(section) {
       if (!disposed) say(words.hatched);
       return;
     }
+    // focus in the panel (about to close) or on a label (about to hide) waits on the section
+    parkFocus();
     back(false);
     hatchHeld = true;
     holdScroll('hatch');
@@ -496,6 +519,10 @@ export function useSolar(section) {
   // The engine left the dive by itself (scrolled out of the explore stretch, the hatch).
   watch(() => solarState.dive, (now, before) => {
     if (now === null && before !== null && panelId.value && panelId.value === before) back(focusIsOurs());
+  });
+
+  watch(hatching, on => {
+    if (on) parkFocus();
   });
 
   watch(inView, on => {

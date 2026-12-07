@@ -35,7 +35,7 @@ float postHash12(vec2 p) {
 //   3 reveal    luminance-led wipe: B's brightest pixels (and their
 //               neighbourhood) switch on first, its darks last, so lights
 //               appear to come on (uP: soft, spread, log2 lum lo, log2 lum hi)
-//   4 dissolve  the room leaving for space (sections 17 to 18): a soft iris
+//   4 dissolve  the room leaving for space (no longer in the story; kept as a kind): a soft iris
 //               closes on the instrument, so the room goes to black from the
 //               edges inward, its dark surfaces first and its bright ones (the
 //               window's sky, the brass) last; space comes up out of the
@@ -50,14 +50,18 @@ float postHash12(vec2 p) {
 //               uQ: t window in which space comes up, log2 luminance of the
 //               lead's dark and bright ends; uK: horizontal stretch, radius
 //               of the luminance taps (fraction of the height)
-//   5 iris      a portal: a soft disc round a focus (the orrery's centre globe)
+//   5 iris      a portal: a soft disc round a focus (the instrument's centre globe)
 //               holds one image inside, the other outside. Opening, it grows
 //               from the globe's own outline past the farthest corner, its
 //               radius growing geometrically so it reads as flying in; the
 //               inside image fades up over the first stretch so nothing pops.
+//               The instrument's parts nearer than the globe (tMask, white,
+//               from the act that holds the globe) stay drawn over the disc
+//               while it is small and go as it nears the corners, so the
+//               camera reads as passing through the rings into the globe.
 //               uFocus: centre (uv), the globe's radius and the reach (heights);
 //               uP: feather (fraction of the radius), fade-in length (of the
-//               opening), side (+1: B inside, -1: A inside)
+//               opening), side (+1: B inside, -1: A inside), 1 if tMask is set
 // uMix is 0 (A) .. 1 (B); post.js never runs this with uMix at 0 or 1.
 const COMPOSE_FRAG = /* glsl */ `
 #ifndef KIND
@@ -65,6 +69,7 @@ const COMPOSE_FRAG = /* glsl */ `
 #endif
 uniform sampler2D tA;
 uniform sampler2D tB;
+uniform sampler2D tMask;
 uniform float uMix;
 uniform float uAspect;
 uniform float uPxScale;
@@ -144,6 +149,10 @@ void main() {
   vec3 cin = mix(a, b, inB);
   vec3 cout = mix(b, a, inB);
   col = mix(cout, cin, inside);
+  // the rings in front of the globe stay in front of the portal (cout is the act that holds
+  // the globe), and let go as the disc nears the corners, so nothing pops at either end
+  float fore = texture2D(tMask, uv).r * uP.w * (1.0 - smoothstep(0.5, 0.92, open));
+  col = mix(col, cout, fore);
 #else
   col = texture2D(tA, uv).rgb;
 #endif

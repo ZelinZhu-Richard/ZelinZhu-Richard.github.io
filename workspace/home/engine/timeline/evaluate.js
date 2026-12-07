@@ -116,7 +116,7 @@ export function createFrameState() {
 
 /**
  * The orbit rig's pose, written into `cam`. Exported so the choreography can derive matching
- * look-rig keys (the dissolve from the room into space) with the same arithmetic.
+ * look-rig keys (the push into the globe on the desk) with the same arithmetic.
  * @param {FrameCamera} cam
  * @param {ArrayLike<number>} subject
  * @param {number} azDeg

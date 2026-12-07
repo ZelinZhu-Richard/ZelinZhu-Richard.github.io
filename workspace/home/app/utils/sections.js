@@ -1,4 +1,4 @@
-// The 21 scroll sections of the story (STORYBOARD.md) and how the page lays them out.
+// The 20 scroll sections of the story (STORYBOARD.md) and how the page lays them out.
 // Pure: imports only ./text.js, so plain node can test it. app/utils/schedule.js feeds it
 // the engine's schedule when engine/timeline/schedule.js exists.
 //
@@ -20,11 +20,10 @@ import { blocks, isWord } from './text.js';
 export const EDGE_VH = 6;
 export const FADE_VH = 18;
 
-/** Section ids in scroll order: hero, the 17 chapters, the stones, the solar system, the coda. */
+/** Section ids in scroll order: hero, the 17 chapters, the solar system, the coda. */
 export const SECTION_IDS = Object.freeze([
   'hero',
   ...Array.from({ length: 17 }, (_, i) => `c${String(i + 1).padStart(2, '0')}`),
-  'stones',
   'solar',
   'coda',
 ]);
@@ -40,8 +39,7 @@ export const FALLBACK_LENGTHS = Object.freeze({
   c04: 120, c05: 110, c06: 110, c07: 130,
   c08: 160, c09: 150, c10: 170, c11: 150, c12: 140,
   c13: 160, c14: 160, c15: 160, c16: 160,
-  c17: 160,
-  stones: 240,
+  c17: 200,
   solar: 300,
   coda: 140,
 });
@@ -287,7 +285,7 @@ export function buildSchedule(mod) {
 }
 
 /**
- * @typedef {'hero' | 'text' | 'word' | 'card' | 'stones' | 'solar' | 'coda' | 'missing'} SectionKind
+ * @typedef {'hero' | 'text' | 'word' | 'card' | 'solar' | 'coda' | 'missing'} SectionKind
  * @typedef {{
  *   index: number,
  *   id: string,
@@ -314,7 +312,7 @@ export function storySections(content, schedule) {
   return schedule.ids.map((engineId, index) => {
     const id = SECTION_IDS.includes(engineId) ? engineId : SECTION_IDS[index] || engineId;
     const base = { index, id, len: schedule.lengths[index], last: index === schedule.count - 1 };
-    if (id === 'hero' || id === 'stones' || id === 'solar' || id === 'coda') return { ...base, kind: id };
+    if (id === 'hero' || id === 'solar' || id === 'coda') return { ...base, kind: id };
     const chapter = chapters.get(id);
     if (!chapter) return { ...base, kind: 'missing' };
     const parsed = blocks(chapter.text);

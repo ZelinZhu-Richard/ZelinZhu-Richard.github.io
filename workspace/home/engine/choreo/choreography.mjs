@@ -1,4 +1,4 @@
-// The story as data: the choreography for all 21 sections
+// The story as data: the choreography for all 20 sections
 // (STORYBOARD.md, ROOM.md, ART.md's last section). createTimeline(CHOREOGRAPHY) turns it
 // into FrameStates. Pure: imports only engine/timeline and ./rig.mjs (no three, no DOM).
 //
@@ -16,7 +16,7 @@
 
 import { BEAT_COUNT, CODA_U, SECTIONS, SOLAR_U } from '../timeline/schedule.js';
 import { NOMINAL_ASPECT } from '../timeline/evaluate.js';
-import { DEG, b2t, deepFreeze, frameMap, lensVfov, lookRig, orbitRig, orbitSampler, toOrbit } from './rig.mjs';
+import { DEG, b2t, deepFreeze, frameMap, lensVfov, lookRig, orbitPose, orbitRig } from './rig.mjs';
 
 // ================================================================ the knobs ===
 
@@ -72,37 +72,32 @@ const SKETCH_INSTRUMENT = Object.freeze(sketchInstrument());
 /** u at which /contacts/ (contact mode) is drawn: the rings sealed, the labels gone. */
 export const CONTACT_U = CODA_U + 0.85;
 
-/**
- * Transition windows [a, b): each ends where the next act's first section starts. The
- * dissolve's own phases (engine/post 'dissolve': the room irises to black round the
- * instrument, then space comes up out of the black) are fractions of its eased t.
- */
+/** Transition windows [a, b): each ends where the next act's first section starts. */
 const WINDOWS = Object.freeze({
   lift: Object.freeze([3.7, 4]),
   fade: Object.freeze([8.72, 9]),
-  dissolve: Object.freeze([17.2, 18]),
-  // the camera has zoomed into the orrery's centre globe: the solar system opens out of it
+  // the long lens has closed on the centre globe of the instrument on the desk: the solar
+  // system opens out of it
   globeIn: Object.freeze([SOLAR_U - 0.28, SOLAR_U]),
-  // and shrinks back into it as the camera pulls out for the coda
+  // and shrinks back into a globe as the camera pulls out for the coda: the instrument's,
+  // now afloat among the stars
   globeOut: Object.freeze([CODA_U - 0.14, CODA_U]),
 });
 
 // ================================================================ sections ===
 
-export const ACTS = Object.freeze(['plate', 'gears', 'room', 'space', 'solar']);
+export const ACTS = Object.freeze(['plate', 'gears', 'room', 'solar', 'space']);
 
 export const TRANSITIONS = Object.freeze([
   // the camera dives off the page into the lifted wheel's teeth; the macro world fades in
   Object.freeze({ from: 'plate', to: 'gears', u: WINDOWS.lift, kind: 'lift' }),
   // up past the rings into darkness; the dark room (false space) comes up out of it
   Object.freeze({ from: 'gears', to: 'room', u: WINDOWS.fade, kind: 'fade' }),
-  // lamp off; the camera pushes in on the instrument against the window while the room goes
-  // dark from the edges inward; the window's sky becomes the sky all round
-  Object.freeze({ from: 'room', to: 'space', u: WINDOWS.dissolve, kind: 'dissolve' }),
-  // the long lens closes on the centre globe; an iris opens from its outline and the solar
-  // system inside it grows to fill the frame
-  Object.freeze({ from: 'space', to: 'solar', u: WINDOWS.globeIn, kind: 'iris' }),
-  // the reverse: the solar system shrinks back into the globe, the orrery round it
+  // a long lens closes on the centre globe of the instrument on the desk; an iris opens from
+  // its outline and the solar system inside it grows to fill the frame
+  Object.freeze({ from: 'room', to: 'solar', u: WINDOWS.globeIn, kind: 'iris' }),
+  // the reverse, for the coda: the solar system shrinks back into a globe, the instrument's,
+  // afloat among the stars, and the camera pulls out to it
   Object.freeze({ from: 'solar', to: 'space', u: WINDOWS.globeOut, kind: 'iris' }),
 ]);
 
@@ -124,8 +119,7 @@ const FRAMES = [
   'The desk and the middle monitor (ZeroMind); the arms arrive.',
   'The board on the back wall; two spheres arrive.',
   'The bed and the window, northern lights outside; the other spheres arrive.',
-  'The lamp clicks off; the room goes dark round the instrument and the window; the stars are all around.',
-  'The instrument afloat, seven labelled spheres on seven arms; then a long lens closes on the centre globe.',
+  'The camera turns from the bed to the instrument on the desk and closes a long lens on its centre globe.',
   'Inside the globe: the sun and seven real planets on their orbits. Drag to look round, click to dive in; further on, every planet hatches like an egg into a constellation creature.',
   'Back out through the globe; the rings close into one sealed sphere among the stars (contact).',
 ];
@@ -182,29 +176,31 @@ const PARAMS = {
   // radians, an exact linear function of u
   crank: { type: 'affine', at0: CRANK_PHASE, perU: CRANK_PER_U, range: [0, Infinity] },
   build: { range: UNIT, keys: buildKeys() },
-  // room strips and lamps: on in §10, click off early in §17. The room act splits the ramp
-  // (acts/room/classify.js lightLevels): the lamp's filament warms alone first (to 10.3),
-  // then the light front runs out from it, the window's outside comes in, and the strips
-  // bloom on in turn (desk about 10.4, shelves 10.48, ceiling 10.55, bed 10.6); the
-  // monitors wake last (10.65 - 10.93)
-  lights: { range: UNIT, keys: [[0, 0], [10, 0], [10.9, 1], [17.06, 1], [17.12, 0]] },
-  screens: { range: UNIT, keys: [[0, 0], [10.64, 0], [10.93, 1], [17.06, 1], [17.18, 0]] },
-  // northern lights through the window; brightest at the skis (§16); they hold while the lamp
-  // goes off and the room darkens round them (§17), and fade as the window's sky becomes
-  // space (the space act draws the same aurora, registered, until it is gone); none in space
-  aurora: { range: UNIT, keys: [[0, 0], [9.9, 0], [10.8, 0.55], [11.4, 0.8], [15.6, 0.8], [16.3, 1], [16.8, 1], [17.35, 0.9], [17.9, 0]] },
-  // the galaxy: faint through the dark window (false space), the room's sky, then all around
-  galaxy: { range: UNIT, keys: [[0, 0], [8.75, 0], [9.15, 0.35], [9.9, 0.35], [10.8, 0.75], [17.25, 0.75], [17.95, 1]] },
-  // engraved in the plate and the macro, brass in lamplight, engraved again in space: the
-  // brass holds while the room is still there to light it, then turns to line work as the
-  // instrument floats out (§17's last third)
+  // room strips and lamps: on in §10 and on to the end of the room, so the lamp lights the
+  // globe the lens closes on (§17). The room act splits the ramp (acts/room/classify.js
+  // lightLevels): the lamp's filament warms alone first (to 10.3), then the light front runs
+  // out from it, the window's outside comes in, and the strips bloom on in turn (desk about
+  // 10.4, shelves 10.48, ceiling 10.55, bed 10.6); the monitors wake last (10.65 - 10.93)
+  lights: { range: UNIT, keys: [[0, 0], [10, 0], [10.9, 1]] },
+  screens: { range: UNIT, keys: [[0, 0], [10.64, 0], [10.93, 1]] },
+  // northern lights through the window; brightest at the skis (§16), and on while the room
+  // is there; gone, unseen inside the solar system, before the coda's space (the space act
+  // draws the same aurora)
+  aurora: { range: UNIT, keys: [[0, 0], [9.9, 0], [10.8, 0.55], [11.4, 0.8], [15.6, 0.8], [16.3, 1], [SOLAR_U, 1], [SOLAR_U + 0.3, 0]] },
+  // the galaxy: faint through the dark window (false space), the room's sky, then the solar
+  // system's and the coda's, all round (it rises as the lens closes, where little window shows)
+  galaxy: { range: UNIT, keys: [[0, 0], [8.75, 0], [9.15, 0.35], [9.9, 0.35], [10.8, 0.75], [SOLAR_U - 0.4, 0.75], [SOLAR_U - 0.02, 1]] },
+  // engraved in the plate and the macro, brass in lamplight, engraved again in space: brass
+  // through the room, line work by the coda (the change is unseen, inside the solar system)
   // (a declared cut to brass where the room comes in, 8.72, so the desk's instrument is never
   // engraved; the plate and gears acts set their own look and do not read it)
-  brass: { range: UNIT, keys: [[0, 0], [8.72, 0], [8.72, 1], [17, 1], [17.55, 1], [17.98, 0]] },
-  // the arms extend (and the spheres grow with them) as the instrument floats up
-  arms: { range: UNIT, keys: [[0, 0], [17, 0], [17.58, 0], [18, 1]] },
-  // stone labels: the orrery's frame, gone before the long lens closes on the globe
-  stones: { range: UNIT, keys: [[0, 0], [18.02, 0], [18.25, 1], [18.6, 1], [18.68, 0]] },
+  brass: { range: UNIT, keys: [[0, 0], [8.72, 0], [8.72, 1], [SOLAR_U, 1], [SOLAR_U + 0.3, 0]] },
+  // the arms stay folded on the desk; they are out (the spheres grown with them) by the coda,
+  // where the instrument floats among the stars
+  arms: { range: UNIT, keys: [[0, 0], [SOLAR_U + 0.3, 0], [SOLAR_U + 0.6, 1]] },
+  // the orrery's stone labels (the space act's seven spheres): no section shows them since
+  // the story goes from the desk's globe straight into the solar system, so never up
+  stones: { range: UNIT, keys: [[0, 0]] },
   // the planets swing out from the sun to their orbits as the globe opens, and back in as it
   // closes again for the coda
   solar: { range: UNIT, keys: [[0, 0], [SOLAR_U - 0.2, 0], [SOLAR_U + 0.12, 1], [CODA_U - 0.18, 1], [CODA_U, 0]] },
@@ -403,8 +399,9 @@ const ROOM_SEQUENCE = [
 ];
 
 // =========================================================== space cameras ===
-// The ending framing is engine/instrument/layout.js FINAL_VIEWS (the stone layout is
-// checked from it); contact from sketches/instrument/shots.js 'contact'.
+// FINAL is the framing of the instrument afloat with its seven spheres (engine/instrument/
+// layout.js FINAL_VIEWS, where the stone layout is checked from it): the globe push takes its
+// direction from it. Contact from sketches/instrument/shots.js 'contact'.
 
 const FINAL = {
   land: { subject: [0, 2.4, 0], az: -90, el: 15, dist: 16.3, fov: 30, shift: [0.09, -0.035] },
@@ -418,60 +415,17 @@ const CONTACT = {
   land: { subject: [0, 3.55, 0], az: -100, el: 4, dist: 10.9, fov: 30, shift: [0.22, 0.02] },
   port: { subject: [0, 3.35, 0], az: -100, el: 5, dist: 14.9, fov: 36, shift: [0, 0.18] },
 };
-// The approach over the dissolve (§17), authored in the room: the camera turns from the bed
-// to the instrument standing against the window as the lamp goes off, then pushes in on it,
-// nearly level, so the window and its aurora fill the frame behind the brass while the room
-// goes dark round them. It comes in from the window side of the desk chair (the chair stands
-// in front of the desk at about 34 degrees off the instrument and 2 m out; the old straight
-// approach at 28 degrees flew through its back) and only swings round to the ending's
-// azimuth once the room is gone. Keys: `angle` (degrees about +Y from +Z toward +X, round
-// the instrument's desk anchor), `range` (horizontal metres from the anchor), `height` (the
-// camera, room metres), `look` (the height it looks at, room metres), `fov`, `shift`.
-// approachKeys() maps them through ROOM_INSTRUMENT into this act's orbit keys, so if the
-// anchor moves the room path keeps its place round the desk. The room camera over the
-// window is this camera mapped back onto the desk (roomKeys), so the two worlds stay
-// registered on the instrument.
-const ROOM_APPROACH = {
-  land: [
-    { u: 17.2, angle: 8, range: 2.8, height: 1.16, look: 1.03, fov: 42, shift: [0.07, 0.03] },
-    { u: 17.45, angle: 10, range: 2.12, height: 1.15, look: 1.03, fov: 38, shift: [0.07, 0.025] },
-    { u: 17.7, angle: 16, range: 1.5, height: 1.2, look: 1.04, fov: 34, shift: [0.07, 0.01] },
-  ],
-  port: [
-    { u: 17.2, angle: 8, range: 3.1, height: 1.2, look: 1.12, fov: 56, shift: [0, -0.06] },
-    { u: 17.45, angle: 10, range: 2.35, height: 1.2, look: 1.11, fov: 54, shift: [0, -0.04] },
-    { u: 17.7, angle: 16, range: 1.7, height: 1.3, look: 1.08, fov: 51, shift: [0, 0] },
-  ],
-};
-// Then, the room gone, the instrument floats up into the ending: the camera has swung to the
-// ending's azimuth and elevation and from here only sinks and closes in, so the instrument
-// rises through the frame against the stars (which only pan slowly as the sky settles into
-// the ending's composition, engine/acts/space.js SKY_HANDOVER) to the final framing at 18.
-const FLOAT = {
-  land: { u: 17.87, subject: [0, 3.3, 0], az: -90, el: 15, dist: 17.6, fov: 31, shift: [0.09, -0.035] },
-  port: { u: 17.87, subject: [0, 2.7, 0], az: -90, el: 54, dist: 18.4, fov: 47, shift: [0, 0.12] },
-};
-
-/** ROOM_APPROACH as this act's orbit keys. @param {'land' | 'port'} vp */
-function approachKeys(vp) {
-  const map = frameMap(ROOM_INSTRUMENT);
-  const [x, , z] = ROOM_INSTRUMENT.position;
-  return ROOM_APPROACH[vp].map(k => {
-    const a = k.angle * DEG;
-    const target = map.toLocal([x, k.look, z]);
-    const o = toOrbit(map.toLocal([x + k.range * Math.sin(a), k.height, z + k.range * Math.cos(a)]), target);
-    return { u: k.u, subject: target, az: o.az, el: o.el, dist: o.dist, fov: k.fov, shift: k.shift };
-  });
-}
-
 // The long lens on the centre globe (engine/instrument/layout.js ARMILLARY: centre 3.95 up,
 // radius 0.3): the camera keeps its distance and closes the lens, so nothing crosses the near
 // plane and the ring cage stays a drawing round the globe; the globe fills `fill` of the
-// frame's half-height when the iris opens out of it. `fov` follows from that.
+// frame's half-height when the iris opens out of it. `fov` follows from that. On a wide
+// screen it looks down on the globe from 15.5 degrees, so the horizon ring passes below it.
+// The coda's pull back out of the globe in space starts from this key; §17 ends on the wide
+// screen's key carried onto the instrument on the desk (deskGlobeKeys).
 const GLOBE_FILL = { land: 0.42, port: 0.3 };
-/** @param {'land' | 'port'} vp */
-function globeKey(vp) {
-  const F = FINAL[vp];
+/** @param {'land' | 'port'} vp @param {'land' | 'port'} [from] whose ending direction it takes */
+function globeKey(vp, from = vp) {
+  const F = FINAL[from];
   const dist = F.dist - 0.2;
   const fov = (2 * Math.atan(0.3 / (dist * GLOBE_FILL[vp]))) / DEG;
   return { subject: [0, 3.95, 0], az: F.az + 3, el: F.el + 0.5, dist, fov, shift: [0, 0] };
@@ -479,18 +433,11 @@ function globeKey(vp) {
 
 /** @param {'land' | 'port'} vp */
 function spaceKeys(vp) {
-  const F = FINAL[vp];
   const C = CONTACT[vp];
   const G = globeKey(vp);
   return [
-    ...approachKeys(vp),
-    FLOAT[vp],
-    { u: 18, ...F },
-    // a slow drift while the stones are read; small, so labels hardly move
-    { u: 18.52, ...F, az: F.az + 2, el: F.el + 0.35, dist: F.dist - 0.12 },
-    // then the lens closes on the centre globe; the iris opens out of it (WINDOWS.globeIn)
-    { u: SOLAR_U - 0.04, ...G },
-    // unseen through §19; the solar system closes back into the globe (WINDOWS.globeOut)
+    // unseen until the solar system closes back into the globe (WINDOWS.globeOut)
+    { u: CODA_U - 0.3, ...G },
     { u: CODA_U, ...G },
     // and the camera pulls out to the sealing rings
     { u: CODA_U + 0.32, ...C },
@@ -534,6 +481,49 @@ function solarKeys(vp) {
   ];
 }
 
+// §17: from the bed the camera turns to the instrument on the desk, standing against the
+// window, and comes in on it from the window side of the desk chair (the chair stands in
+// front of the desk at about 34 degrees off the instrument and 2 m out; a straight approach
+// at 28 degrees would fly through its back). Inside the chair, a metre and a half out, it
+// swings round to the globe push's side and height (globeKey, carried onto the desk: about
+// 31 degrees, a metre out, looking down 15.5 degrees) and closes a long lens on the centre
+// globe until the globe fills GLOBE_FILL of the frame, as the iris opens out of it into the
+// solar system (WINDOWS.globeIn). Approach keys: `angle` (degrees about +Y from +Z toward +X,
+// round the instrument's desk anchor), `range` (horizontal metres from the anchor), `height`
+// (the camera, room metres), `look` (the height it looks at, room metres), `fov`.
+const DESK_APPROACH = {
+  land: [
+    { u: 17.22, angle: 8, range: 2.8, height: 1.16, look: 1.03, fov: 42 },
+    { u: 17.45, angle: 10, range: 2.12, height: 1.15, look: 1.03, fov: 38 },
+    { u: 17.64, angle: 17, range: 1.45, height: 1.24, look: 1.06, fov: 32 },
+  ],
+  port: [
+    { u: 17.22, angle: 8, range: 3.1, height: 1.2, look: 1.12, fov: 56 },
+    { u: 17.45, angle: 10, range: 2.35, height: 1.2, look: 1.11, fov: 54 },
+    { u: 17.64, angle: 17, range: 1.6, height: 1.3, look: 1.09, fov: 48 },
+  ],
+};
+/** The lens's fov on the way in, as fractions of the way (in log fov) from the approach's to the globe's, and when. */
+const DESK_LENS = [[17.76, 0.35], [17.86, 0.75], [SOLAR_U - 0.04, 1], [SOLAR_U, 1]];
+
+/** DESK_APPROACH and the lens on the globe as look keys, in room metres. @param {'land' | 'port'} vp */
+function deskGlobeKeys(vp) {
+  const [x, , z] = ROOM_INSTRUMENT.position;
+  const keys = DESK_APPROACH[vp].map(k => {
+    const a = k.angle * DEG;
+    return { u: k.u, pos: [x + k.range * Math.sin(a), k.height, z + k.range * Math.cos(a)], tgt: [x, k.look, z], fov: k.fov };
+  });
+  // the globe push, from the ending's wide-screen side (a phone's steep one would put the
+  // camera up by the lamp), with this viewport's fill
+  const map = frameMap(ROOM_INSTRUMENT);
+  const G = orbitPose(globeKey(vp, 'land'), NOMINAL_ASPECT[vp]);
+  const pos = map.toWorld(G.position);
+  const tgt = map.toWorld(G.target);
+  const f0 = DESK_APPROACH[vp][DESK_APPROACH[vp].length - 1].fov;
+  for (const [u, t] of DESK_LENS) keys.push({ u, pos, tgt, fov: Math.exp(Math.log(f0) + (Math.log(G.fov) - Math.log(f0)) * t) });
+  return keys;
+}
+
 /** @param {'land' | 'port'} vp */
 function roomKeys(vp) {
   const shots = ROOM_SHOTS[vp];
@@ -543,21 +533,8 @@ function roomKeys(vp) {
     const pan = s.pan || [0, 0, 0];
     return { u, pos: add(s.pos, scale(drift, f)), tgt: add(s.tgt, scale(pan, f)), fov: s.fov };
   });
-  // the dissolve: the space camera itself, sampled densely and mapped onto the instrument
-  // on the desk, so both worlds stay registered while one dissolves into the other
-  const map = frameMap(ROOM_INSTRUMENT);
-  const space = orbitSampler(spaceKeys(vp), NOMINAL_ASPECT[vp]);
-  const [a, b] = WINDOWS.dissolve;
-  for (let i = 0; i <= DISSOLVE_SAMPLES; i++) {
-    const u = a + ((b - a) * i) / DISSOLVE_SAMPLES;
-    const pose = space(u);
-    keys.push({ u, pos: map.toWorld(pose.position), tgt: map.toWorld(pose.target), fov: pose.fov });
-  }
-  return keys;
+  return [...keys, ...deskGlobeKeys(vp)];
 }
-
-/** Room keys sampled from the space camera over the dissolve window. */
-const DISSOLVE_SAMPLES = 24;
 
 // ================================================================== beats ===
 // The 17 text beats: their section and the quiet zone the text sits in, as NDC rectangles
@@ -577,7 +554,7 @@ const Q = {
   deskLowRight: [0.3, -0.86, 0.94, -0.25],
   wallLow: [-0.93, -0.9, -0.28, -0.3],
   bedTop: [-0.91, 0.3, -0.25, 0.9],
-  dissolveLow: [-0.86, -0.91, -0.3, -0.5],
+  pushLow: [-0.86, -0.91, -0.3, -0.5],
   portTop: [-0.86, 0.36, 0.86, 0.88],
   portTopTall: [-0.86, 0.25, 0.86, 0.88],
   portWordTop: [-0.86, 0.52, 0.86, 0.9],
@@ -601,7 +578,7 @@ const BEAT_QUIET = [
   [Q.deskLowRight, Q.portTopTall], // c14 Building ZeroMind
   [Q.wallLow, Q.portBottom], //       c15 Building in the open
   [Q.bedTop, Q.portTopTall], //       c16 Bringing people together
-  [Q.dissolveLow, Q.portTop], //      c17 Explore the work.
+  [Q.pushLow, Q.portTop], //          c17 Explore the work.
 ];
 
 /** Each text beat: index (0-based), chapter id, its section, and its quiet zone per viewport. */

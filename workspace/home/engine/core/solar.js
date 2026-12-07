@@ -1,4 +1,4 @@
-// The visitor's hold on the solar system (§19): drag to orbit with inertia, dive to a body
+// The visitor's hold on the solar system (§18): drag to orbit with inertia, dive to a body
 // and back, zoom inside a dive, and the hatch clock. The stage owns one of these, feeds it
 // input from the facade and steps it once per drawn frame; the solar act reads its `state`
 // as frame.solar. Pure: no three, no DOM, no clock of its own (times come in as arguments).

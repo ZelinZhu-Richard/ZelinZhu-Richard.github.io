@@ -32,7 +32,7 @@ Unknown modes, qualities, events, stone or body ids throw `TypeError`. After `di
 | `pick(x, y)` | The stone id under that point, or `null`. |
 | `focusStone(id \| null)` | Highlights a stone, for keyboard focus on its DOM link. `null` clears it. |
 | `async release(id)` | Plays the stone's "open" beat. Resolves when the app may navigate to its `href`. Resolves at once under reduced motion. |
-| `orbit(dx, dy)` | A drag step on the solar system (§19), in CSS pixels since the last one. Turns the view round the sun; ignored until the visitor's camera is in (`explore`), in a dive and while the hatch plays. |
+| `orbit(dx, dy)` | A drag step on the solar system (§18), in CSS pixels since the last one. Turns the view round the sun; ignored until the visitor's camera is in (`explore`), in a dive and while the hatch plays. |
 | `orbitEnd()` | The drag ended. A flick coasts (inertia); a drag that had stopped does not. |
 | `pickBody(x, y)` | `{ id, kind, body }` under that point, or `null`: a `'planet'` before the hatch, a `'creature'` after it (id and body are the stone id), or a `'moon'` in a dive (id is the moon's, body its planet's). |
 | `focusBody(id \| null)` | Lights a body as hover does, for keyboard focus on its label. |

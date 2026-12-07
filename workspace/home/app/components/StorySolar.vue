@@ -1,5 +1,5 @@
 <script setup>
-// Section 19: the solar system inside the orrery's centre globe. One planet per section of
+// Section 18: the solar system inside the centre globe of the instrument on the desk. One planet per section of
 // the site (content.solar); at HATCH_U the planets hatch into constellation creatures.
 // - Placed: while the engine reports bodies on screen, each section's link is a small label
 //   beside its planet (its creature after the hatch); drag turns the system, a click dives
@@ -25,7 +25,7 @@ const {
 
 <template>
   <StorySection :section="section">
-    <div ref="root" class="solar" :class="classes" :data-hatch="hatch">
+    <div ref="root" class="solar" :class="classes" :data-hatch="hatch" tabindex="-1">
       <div
         v-if="placed"
         ref="surface"

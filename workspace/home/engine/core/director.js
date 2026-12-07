@@ -34,10 +34,9 @@ const FALLBACK_FINISH = Object.freeze({
  * (the plate and gears cameras fly the same keys over the window), so the plate image does
  * not travel: the gears world is uncovered from the bottom behind a soft edge. The dissolve
  * (room -> space, engine/post DissolveParams) is an iris on the instrument: the stage adds
- * its centre and radius every frame; its phases are fractions of the window's eased t (the
- * choreography's 17.2 -> 18): the corners go dark from about 17.3, the walls are black by
- * 17.65, stars rise out of the black from about 17.57 (rise), and the window's sky and the
- * brass hand straight over to space by about 17.83 (close).
+ * its centre and radius every frame; its phases are fractions of the window's eased t. No
+ * transition in the story uses it since 2026-12-07 (the room now goes straight into the
+ * solar system through the desk globe, by 'iris'); it is kept as a kind.
  */
 export const TRANSITION_PARAMS = Object.freeze({
   cut: Object.freeze({}),
@@ -45,8 +44,9 @@ export const TRANSITION_PARAMS = Object.freeze({
   lift: Object.freeze({ dir: 1, travel: 0, feather: 0.55 }),
   reveal: Object.freeze({}),
   dissolve: Object.freeze({ feather: 0.2, lead: 0.4, lag: 0.25, close: 0.9, rise: Object.freeze([0.4, 0.84]), lum: Object.freeze([0.004, 0.12]), stretch: 0.8 }),
-  // the portal in and out of the orrery's centre globe (space <-> solar): the stage adds the
-  // globe's centre and radius from the space act every frame, and which side is inside
+  // the portal through the instrument's centre globe: in from the desk (room -> solar) and
+  // out to the coda (solar -> space). The stage adds the globe's centre and radius from the
+  // act that holds the globe every frame, and which side is inside
   iris: Object.freeze({ feather: 0.06, fadeIn: 0.12 }),
 });
 
@@ -68,7 +68,7 @@ export function targetU(mode, progress) {
 /**
  * Where each act is on the story line, as one or more spans [u0, u1): each run of its
  * sections, from the start of the transition that brings it in to the end of the run. An
- * act can come back (space: the orrery, then the coda after the solar system).
+ * act could come back; none does in the current story.
  * @returns {Record<string, [number, number][]>}
  */
 export function actSpans() {

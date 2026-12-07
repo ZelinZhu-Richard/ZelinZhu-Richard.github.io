@@ -1,5 +1,5 @@
 // A gate on the story: one point in story time (u) where the page may hold the scroll
-// once, the first time the visitor scrolls up to it (the solar system's hatch, §19).
+// once, the first time the visitor scrolls up to it (the solar system's hatch, §18).
 // useStoryMotion owns one and asks it about every new story position; StorySolar sets it.
 // Pure: plain node can test it.
 //

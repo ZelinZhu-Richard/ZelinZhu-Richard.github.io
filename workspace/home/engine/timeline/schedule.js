@@ -1,9 +1,9 @@
-// The scroll schedule: twenty-one sections (hero, the 17 text beats, stones, the solar
-// system, coda), how far the reader scrolls through each, and the map between page
-// progress p and story time u.
+// The scroll schedule: twenty sections (hero, the 17 text beats, the solar system, coda),
+// how far the reader scrolls through each, and the map between page progress p and story
+// time u.
 // Pure: no imports, no globals, no clock, no DOM.
 //
-// u runs from 0 to U_MAX (21) in section units: section i is u in [i, i + 1). Inside a section u
+// u runs from 0 to U_MAX (20) in section units: section i is u in [i, i + 1). Inside a section u
 // moves linearly with scroll, so a section's `vh` is its scroll length in viewport heights.
 //
 // The page contract: p = scrollY / (scrollHeight - innerHeight), 0 at the top and 1 at the
@@ -14,15 +14,16 @@
 
 /**
  * @typedef {'plate' | 'gears' | 'room' | 'space' | 'solar'} ActId
- * @typedef {Readonly<{ id: string, act: ActId, vh: number }>} Section
+ * @typedef {Readonly<{ id: string, act: ActId, vh: number, tailVh?: number }>} Section
+ *   tailVh: how much of the section's end its text keeps clear of (default BEAT_EDGE_VH)
  * @typedef {Readonly<{ index: number, id: string, section: number, u0: number, u1: number, in1: number, out0: number }>} BeatWindow
  */
 
 /** Story time runs from 0 to U_MAX. */
-export const U_MAX = 21;
+export const U_MAX = 20;
 
 /** The sections in order. */
-export const SECTION_COUNT = 21;
+export const SECTION_COUNT = 20;
 
 /** The text beats: chapters c01..c17 sit in sections 1..17. */
 export const BEAT_COUNT = 17;
@@ -30,9 +31,9 @@ export const BEAT_COUNT = 17;
 /**
  * Scroll lengths in viewport heights. Single words are short (§4-6); the ride round a
  * full revolution (§7) is longer so the camera turns at most about 2 degrees per
- * viewport height; the room's body-text chapters (§13-16), the dissolve (§17), the
- * stones (§18) and the solar system (§19, where the visitor explores and the eggs hatch)
- * are the longest.
+ * viewport height; the room's body-text chapters (§13-16), the push into the desk's globe
+ * (§17) and the solar system (§18, where the visitor explores and the eggs hatch) are the
+ * longest.
  * @type {ReadonlyArray<Section>}
  */
 export const SECTIONS = Object.freeze([
@@ -53,18 +54,18 @@ export const SECTIONS = Object.freeze([
   ['c14', 'room', 180], //    14  Building ZeroMind
   ['c15', 'room', 180], //    15  Building in the open
   ['c16', 'room', 180], //    16  Bringing people together
-  ['c17', 'room', 200], //    17  lamp off, the room thins away into space
-  ['stones', 'space', 260], // 18  the seven stones, then the push into the centre globe
-  ['solar', 'solar', 360], // 19  the solar system inside the globe; the eggs hatch at HATCH_U
-  ['coda', 'space', 130], //  20  back out through the globe; the rings seal (contact)
-].map(([id, act, vh]) => Object.freeze({ id: /** @type {string} */ (id), act: /** @type {ActId} */ (act), vh: /** @type {number} */ (vh) })));
+  ['c17', 'room', 240, 84], // 17  to the instrument on the desk; a long lens closes on its globe
+  //                              (its text is gone before that last push: the 84 vh tail)
+  ['solar', 'solar', 360], // 18  the solar system inside the globe; the eggs hatch at HATCH_U
+  ['coda', 'space', 130], //  19  back out through the globe; the rings seal (contact)
+].map(([id, act, vh, tailVh]) => Object.freeze({ id: /** @type {string} */ (id), act: /** @type {ActId} */ (act), vh: /** @type {number} */ (vh), ...(tailVh ? { tailVh: /** @type {number} */ (tailVh) } : {}) })));
 
 const TOTAL_VH = SECTIONS.reduce((sum, s) => sum + s.vh, 0);
 
 /** The coda's section index: its first story time (the last section). */
 export const CODA_U = SECTION_COUNT - 1;
 
-/** The solar system's section index (§19). */
+/** The solar system's section index (§18). */
 export const SOLAR_U = SECTIONS.findIndex(s => s.id === 'solar');
 
 /**
@@ -159,21 +160,22 @@ export const BEAT_WINDOWS = Object.freeze(Array.from({ length: BEAT_COUNT }, (_,
   const section = b + 1;
   const vh = SECTIONS[section].vh;
   const edge = BEAT_EDGE_VH / vh;
+  const tail = (SECTIONS[section].tailVh ?? BEAT_EDGE_VH) / vh;
   const fade = BEAT_FADE_VH / vh;
   return Object.freeze({
     index: b,
     id: SECTIONS[section].id,
     section,
     u0: section + edge,
-    u1: section + 1 - edge,
+    u1: section + 1 - tail,
     in1: section + edge + fade,
-    out0: section + 1 - edge - fade,
+    out0: section + 1 - tail - fade,
   });
 }));
 
 /**
- * The text beat in view at u, or -1 (the hero, the stones, the solar system, the coda, and the short gaps
- * at section edges).
+ * The text beat in view at u, or -1 (the hero, the solar system, the coda, the short gaps at
+ * section edges, and a section's text-free tail).
  * @param {number} u
  * @returns {number} beat index 0..16, or -1
  */

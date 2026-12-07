@@ -38,7 +38,8 @@ test('the homepage stones and menus are the seven sections from workspace/stones
   assert.deepEqual(homeContent().stones, PARTS.map(({ id, title, subtitle, href }) => ({ id, title, subtitle, href })));
   const home = await release('index.html');
   const contact = await release('contacts/index.html');
-  const stones = [...home.matchAll(/<a class="stone-link" href="([^"]+)" data-stone="([^"]+)">/g)].map(m => [m[2], m[1]]);
+  // the homepage's seven sections are the solar system's planets (StorySolar.vue's prerendered list)
+  const stones = [...home.matchAll(/<a class="solar-link" href="([^"]+)" data-body="([^"]+)">/g)].map(m => [m[2], m[1]]);
   assert.deepEqual(stones, PARTS.map(p => [p.id, p.href]), 'the homepage stones');
   const sections = [...contact.matchAll(/<a href="([^"]+)" data-stone="([^"]+)">/g)].map(m => [m[2], m[1]]);
   assert.deepEqual(sections, PARTS.map(p => [p.id, p.href]), 'the Contact page section list');

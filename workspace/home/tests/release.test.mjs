@@ -95,9 +95,17 @@ for (const [file, route, path] of [['index.html', 'story', '/'], ['contacts/inde
     assert.ok(html.includes('<a class="skip-link" href="#main">') && html.includes('id="main"'));
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
     assert.match(html, /<h1[^>]*>Richard Zhu<\/h1>/);
-    const nav = html.match(/<nav[^>]*aria-label="Seven sections"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
-    assert.ok(nav, 'seven-sections nav');
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), PARTS.map(part => part.href));
+    if (route === 'story') {
+      // the story's seven sections are the solar system's list (its planets' links, each
+      // followed by its moons'), prerendered so the page reads without JavaScript
+      const nav = html.match(/<nav class="solar-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+      assert.ok(nav, 'solar-system nav');
+      assert.deepEqual([...nav.matchAll(/<a class="solar-link" href="([^"]+)"/g)].map(m => m[1]), PARTS.map(part => part.href));
+    } else {
+      const nav = html.match(/<nav[^>]*aria-label="Seven sections"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+      assert.ok(nav, 'seven-sections nav');
+      assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), PARTS.map(part => part.href));
+    }
   });
 
   test(`${file}: every local asset it references is in the release`, async () => {

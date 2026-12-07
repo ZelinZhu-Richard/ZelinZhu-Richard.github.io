@@ -1,4 +1,4 @@
-// One constellation creature on screen (§19): its key stars as soft point-spread sprites,
+// One constellation creature on screen (§18): its key stars as soft point-spread sprites,
 // the lines between them as thin anti-aliased ribbons of constant screen width, and a faint
 // twinkling dust filling the silhouette. Three draw calls (stars, lines, dust), additive,
 // depth-tested, no depth writes. THREE comes in from the act; nothing here imports three.js.

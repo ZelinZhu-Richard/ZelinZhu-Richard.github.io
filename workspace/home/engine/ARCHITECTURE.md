@@ -6,7 +6,7 @@ The engine is plain ES modules (JS with JSDoc). `engine/index.js` is the only th
 
 ```
 scroll progress p (0..1)
-  -> schedule.progressToU(p)            u in section units, 0..21
+  -> schedule.progressToU(p)            u in section units, 0..20
   -> timeline.evaluate(u, viewport)     FrameState (pure)
   -> core/solar.js step                  the visitor's orbit, dive, zoom and hatch clock (frame.solar)
   -> acts[*].render(frame, target)      each active act draws itself into an HDR target
@@ -18,8 +18,8 @@ scroll progress p (0..1)
 
 ```js
 {
-  u,                      // section units 0..21
-  section,                // integer 0..20
+  u,                      // section units 0..20
+  section,                // integer 0..19
   beat,                   // index of the text beat in view, or -1
   viewport: 'land'|'port',
   acts: [{ id, weight }], // one or two active acts, weights sum to 1
@@ -60,11 +60,11 @@ Acts and their sections:
 |---|---|---|
 | `plate` | 0-3 | the orange point, the astrolabe drawing on a notebook page, the wheel lifting off |
 | `gears` | 4-8 | macro inside the gear train, rising up the column through the rings |
-| `room` | 9-17 | false space, lights on, the desk, the four objects, lights off, dissolve |
-| `space` | 17-18, 20 | the instrument in the galaxy, seven stones, the push into the centre globe; back out for the coda (contact mode) |
-| `solar` | 19 | inside the centre globe: the sun and one planet per stone; drag, dive (moons are subpages), the hatch into constellation creatures. Also `bodiesScreen`, `pickBody`. Modules in `acts/solar/` (bodies, planets, shaders, moons, creatures, constellation, hatch) take THREE from the act; `shot` (pure) turns a dive's approach so the sun stays out of the shot. In a dive the orbit lines fade, the sun recedes (smaller, dimmer) and the other creatures dim |
+| `room` | 9-17 | false space, lights on, the desk, the four objects, then the camera closes on the centre globe of the instrument on the desk (`room.globeFocus`) |
+| `space` | 19 | the coda: back out through the centre globe of the instrument afloat in the galaxy, the rings sealing (contact mode). Its approach machinery (registered window sky, dissolve focus, labelled spheres) is kept but no section before the coda uses it since 2026-12-07 |
+| `solar` | 18 | inside the centre globe: the sun and one planet per stone; drag, dive (moons are subpages), the hatch into constellation creatures. Also `bodiesScreen`, `pickBody`. Modules in `acts/solar/` (bodies, planets, shaders, moons, creatures, constellation, hatch) take THREE from the act; `shot` (pure) turns a dive's approach so the sun stays out of the shot. In a dive the orbit lines fade, the sun recedes (smaller, dimmer) and the other creatures dim |
 
-`space` hands over to `solar` and back with the `iris` transition: a disc centred on the globe's live screen position (`space.globeFocus`) grows from the globe's radius past the far corner; the act that owns the globe is always outside it.
+`room` hands over to `solar`, and `solar` to `space`, with the `iris` transition: a disc centred on the globe's live screen position (`globeFocus` of whichever act holds the globe: the room's instrument on the desk going in, the space act's instrument afloat coming out) grows from the globe's radius past the far corner; the act that owns the globe is always outside it. During either iris the act that holds the globe also draws a mask of the instrument parts nearer than the globe (`acts/shared/globe-mask.js`: each part redrawn with its own vertex shader and its own fragment shader wrapped, dropping fragments at or behind the globe's front depth and writing coverage), handed over as `globeFocus().mask`; the stage's warm-up draws it once so its programs compile early; the composer keeps those rings over the disc while it is small and lets them go as it nears the corners, so the camera reads as passing through the ring cage. The `dissolve` kind (room -> space) is still in the composer but no transition uses it.
 
 ## Shared objects
 

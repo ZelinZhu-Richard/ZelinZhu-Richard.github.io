@@ -9,3 +9,4 @@ export * from './points.js';
 export * from './backdrop.js';
 export * from './stones.js';
 export * from './text.js';
+export * from './globe-mask.js';

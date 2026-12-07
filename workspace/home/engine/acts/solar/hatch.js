@@ -1,4 +1,4 @@
-// The hatch (§19): the one clock for the ~6 s beat where every planet hatches like an egg
+// The hatch (§18): the one clock for the ~6 s beat where every planet hatches like an egg
 // into its constellation creature. Pure: the act, the planets, the creatures and the sound
 // all read their values from here, so they stay in step.
 //

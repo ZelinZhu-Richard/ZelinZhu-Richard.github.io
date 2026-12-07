@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BODIES } from '../engine/acts/solar/bodies.js';
-import { CREATURES, DUST_MAX, creatureOf, creaturePose, dustAt, morphPose } from '../engine/acts/solar/creatures.js';
+import { CREATURES, DUST_MAX, creatureOf, creaturePose, dustAt, figureExtent, morphPose } from '../engine/acts/solar/creatures.js';
 import { DUST_BY_TIER, formSchedule, starPeak } from '../engine/acts/solar/constellation.js';
 import { HATCH_CUES, HATCH_FLASH, HATCH_SECONDS, hatchAt, hatchScene } from '../engine/acts/solar/hatch.js';
 import { pickFrom } from '../engine/acts/shared/stones.js';
@@ -353,4 +353,108 @@ test("a dive's shot turns until the sun's glow is out of the frame, and not when
   // when nothing clears (a glow too big for any turn), the best try is still returned
   const none = clearShot({ ...o, glow: 6 });
   assert.ok(none.margin < SHOT_CLEAR && Number.isFinite(none.turn) && Number.isFinite(none.lift));
+});
+
+test("a creature's moons ride a ring clear of its figure, evenly spaced, and stay so as they turn", async () => {
+  const { MOON_FIGURE, moonFigurePosition } = await import('../engine/acts/solar/moons.js');
+  const camera = { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1] };
+  /** distance from (x, y) to the segment a-b */
+  const segment = (x, y, ax, ay, bx, by) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1e-9)));
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+  };
+  for (const c of ALL) {
+    const f = figureExtent(c);
+    assert.ok([f.cx, f.cy, f.hx, f.hy].every(Number.isFinite) && f.hx > 0.3 && f.hy > 0.2, `${c.id}: a real box`);
+    assert.equal(figureExtent(c), f, `${c.id}: memoised`);
+    // the ring in figure units, as the act sets it (the figure is 0.95 creature radii a unit)
+    const gap = MOON_FIGURE.gap / 0.95;
+    const ring = { cx: f.cx, cy: f.cy, ex: f.hx + gap, ey: f.hy + gap };
+    const edges = c.morph ? c.morph.edges : c.edges;
+    const out = new Float32Array(c.count * 3);
+    for (const t of [0, 1.3, 4.7, 9.1]) {
+      creaturePose(c, t, out, c.morph ? 1 : 0, 1);
+      for (let i = 0; i < c.count; i++) {
+        assert.ok(Math.abs(out[3 * i] - f.cx) <= f.hx + 1e-4 && Math.abs(out[3 * i + 1] - f.cy) <= f.hy + 1e-4, `${c.id}: star ${i} at t ${t} is in the box`);
+      }
+      for (const count of [1, 2, 4]) {
+        for (const clock of [0, 37, 151, 999]) {
+          const angles = [];
+          for (let m = 0; m < count; m++) {
+            const [x, y, z] = moonFigurePosition(m, count, ring, clock, camera);
+            assert.ok(Math.abs(z) < 1e-12, 'on the figure plane');
+            // clear of every star and line of the moving figure
+            let near = Infinity;
+            for (let i = 0; i < c.count; i++) near = Math.min(near, Math.hypot(x - out[3 * i], y - out[3 * i + 1]));
+            for (let e = 0; e < edges.length; e += 2) {
+              const [a, b] = [edges[e], edges[e + 1]];
+              near = Math.min(near, segment(x, y, out[3 * a], out[3 * a + 1], out[3 * b], out[3 * b + 1]));
+            }
+            assert.ok(near > 0.2, `${c.id}: moon ${m} of ${count} at ${clock} s, t ${t}, is ${near.toFixed(2)} from the figure`);
+            // the ring's own angle back from the point (power 2 / round undone)
+            const u = (x - f.cx) / ring.ex;
+            const v = (y - f.cy) / ring.ey;
+            const p = MOON_FIGURE.round / 2;
+            angles.push(Math.atan2(Math.sign(v) * Math.abs(v) ** p, Math.sign(u) * Math.abs(u) ** p));
+          }
+          // evenly spaced at every moment: they never bunch up
+          const sorted = angles.map(a => (a + 2 * Math.PI) % (2 * Math.PI)).sort((a, b) => a - b);
+          for (let m = 1; m < count; m++) assert.ok(Math.abs(sorted[m] - sorted[m - 1] - (2 * Math.PI) / count) < 1e-6, `${c.id}: spaced at ${clock} s`);
+        }
+      }
+    }
+  }
+});
+
+test('the iris mask keeps what is nearer the camera than the globe, and never the globe itself', async () => {
+  const { globeFrontDepth, windowDepth } = await import('../engine/acts/shared/globe-mask.js');
+  // a perspective projection as three builds it (column-major), fov 30, near 0.1, far 200
+  const near = 0.1, far = 200, t = 1 / Math.tan((15 * Math.PI) / 180);
+  const P = [t / 1.6, 0, 0, 0, 0, t, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, (-2 * far * near) / (far - near), 0];
+  // gl_FragCoord.z of a point at view depth d, straight from the matrix
+  const fragZ = d => { const z = -d; return 0.5 * ((P[10] * z + P[14]) / (P[11] * z + P[15])) + 0.5; };
+  assert.ok(Math.abs(windowDepth(P, near)) < 1e-9 && Math.abs(windowDepth(P, far) - 1) < 1e-9);
+  for (const d of [0.3, 1, 4.5, 16, 90]) assert.ok(Math.abs(windowDepth(P, d) - fragZ(d)) < 1e-12, `depth ${d}`);
+  assert.equal(windowDepth(P, 0), -1, 'nothing in front of the camera: the mask stays empty');
+  assert.equal(windowDepth(P, -2), -1);
+  // a camera off to one side and above, looking at a globe of radius 0.3
+  const eye = [2, 1.5, 3];
+  const centre = [0.2, 0.4, -0.1];
+  const r = 0.3;
+  const d = [centre[0] - eye[0], centre[1] - eye[1], centre[2] - eye[2]];
+  const n = Math.hypot(...d);
+  const f = d.map(x => x / n);
+  const D = globeFrontDepth(eye, f, centre, r);
+  assert.ok(D < n - r && D > n - 1.1 * r, 'just in front of the globe');
+  const cut = windowDepth(P, D);
+  const kept = p => fragZ(f[0] * (p[0] - eye[0]) + f[1] * (p[1] - eye[1]) + f[2] * (p[2] - eye[2])) <= cut;
+  // a ring point between the camera and the globe is kept; the globe's centre and far side are not
+  assert.ok(kept(eye.map((e, i) => e + f[i] * (n - 0.8))), 'a ring in front');
+  assert.ok(!kept(centre), 'the centre');
+  assert.ok(!kept(centre.map((c, i) => c + f[i] * r)), 'the far side');
+  // no point of the globe's surface is kept
+  for (let i = 0; i < 400; i++) {
+    const th = Math.acos(1 - (2 * (i + 0.5)) / 400);
+    const ph = i * 2.399963;
+    const p = [centre[0] + r * Math.sin(th) * Math.cos(ph), centre[1] + r * Math.cos(th), centre[2] + r * Math.sin(th) * Math.sin(ph)];
+    assert.ok(!kept(p), `globe point ${i} kept`);
+  }
+});
+
+test('the iris mask wraps each instrument fragment shader, so its own discards and coverage hold', async () => {
+  const { wrapFragment } = await import('../engine/acts/shared/globe-mask.js');
+  const S = await import('../engine/instrument/shaders.js');
+  for (const name of ['SOLID_FRAG', 'SPHERE_FRAG', 'HULL_FRAG', 'LINE_FRAG']) {
+    const out = wrapFragment(S[name]);
+    assert.ok(out, name);
+    assert.equal((out.match(/\bvoid\s+main\s*\(/g) || []).length, 1, `${name}: one main`);
+    assert.equal((out.match(/\bvoid\s+globeMaskSource\s*\(\s*\)/g) || []).length, 1, `${name}: its own main, renamed`);
+    assert.match(out, /if \(gl_FragCoord\.z > uMaskZ\) discard;\s*globeMaskSource\(\);/, `${name}: the depth cut comes first`);
+  }
+  assert.equal(wrapFragment('void helper() {}'), null, 'no main');
+  assert.equal(wrapFragment('void main() {}\nvoid main(void) {}'), null, 'two mains');
+  assert.equal(wrapFragment(undefined), null);
+  assert.match(wrapFragment('void main(void) { gl_FragColor = vec4(1.0); }'), /void globeMaskSource\(\) \{/);
 });

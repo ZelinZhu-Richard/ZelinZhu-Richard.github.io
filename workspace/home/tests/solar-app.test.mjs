@@ -1,4 +1,4 @@
-// The solar system's page side (§19): its content, label layout, input classifier, story
+// The solar system's page side (§18): its content, label layout, input classifier, story
 // gate and scroll hold, checked in plain node; the component and composables at source level.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -441,6 +441,7 @@ test('scroll hold: a scrollable element marked to keep its scrolling keeps it', 
 test('StorySolar: real links in a labelled nav, a list without the scene, the panel outside the nav', async () => {
   const source = await read('app/components/StorySolar.vue');
   const markup = template(source);
+  assert.match(markup, /<div ref="root" class="solar"[^>]*\stabindex="-1"/, 'the section can take the focus the hatch parks on it');
   const nav = markup.match(/<nav class="solar-nav" :aria-label="words\.label">([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(nav, 'a labelled <nav>');
   assert.ok(nav.includes('v-for="item in items"') && nav.includes(':href="item.href"'));
@@ -469,6 +470,10 @@ test('useSolar: the gate only with the scene and unhatched eggs, holds let go, c
   assert.match(source, /window\.addEventListener\('wheel', onWheel, \{ passive: true \}\)/, 'the page wheel is never taken by the section itself');
   assert.match(source, /if \(!panelId\.value \|\| event\.ctrlKey \|\| event\.target\?\.closest\?\.\(AVOID\)\) return;/, 'only a dive zooms, never over the fixed controls');
   assert.match(source, /spotifyCard\.open = false;/, 'a dive closes the music card');
+  assert.match(source, /watch\(hatching, on => \{\s*if \(on\) parkFocus\(\);/, 'the hatch takes focus off the labels it hides');
+  assert.match(source, /parkFocus\(\);\s*back\(false\);\s*hatchHeld = true;/, 'and off the panel it closes');
+  assert.match(source, /function parkFocus\(\) \{[\s\S]*?root\.value\.focus\(\{ preventScroll: true \}\);/, 'onto the section itself, without a scroll');
+  assert.match(source, /function onFocusIn\(event\) \{[\s\S]*?if \(hatchHeld\) endHatchHold\(\);/, 'a keyboard jump out of the section lets the hatch hold go');
   const motion = code(await read('app/composables/useStoryMotion.js'), 'x.js');
   assert.match(motion, /export function setStoryGate\(u, onReach, \{ hold = true \} = \{\}\)/);
   assert.match(motion, /export function clearStoryGate\(\)/);
@@ -485,6 +490,7 @@ test('the stylesheet: no overflow hidden on the page, touch-action for the drag 
   }
   assert.ok(rules.some(rule => rule.selector === '.solar-surface' && /touch-action:\s*pan-y pinch-zoom;/.test(rule.body)), 'vertical swipes scroll the page, pinches zoom it');
   assert.ok(rules.some(rule => rule.selector === '.solar.is-dived .solar-surface' && /touch-action:\s*pinch-zoom;/.test(rule.body)), 'not in a dive (but pinches still zoom)');
+  assert.ok(rules.some(rule => rule.selector === '.solar.is-placed.is-hatching .solar-link[data-hidden]' && /visibility:\s*hidden/.test(rule.body)), 'no label shows through the hatch, even with keyboard focus');
   for (const { selector, body } of rules) {
     if (!/opacity:\s*0(?:[;\s]|$)|visibility:\s*hidden|display:\s*none/.test(body)) continue;
     for (const part of selector.split(',').map(s => s.trim())) {

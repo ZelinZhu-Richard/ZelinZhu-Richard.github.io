@@ -168,7 +168,7 @@ test('step and affine tracks', () => {
 
 // ========================================================= choreography ===
 
-test('17 beats and 21 sections; quiet zones are rectangles in NDC', () => {
+test('17 beats and 20 sections; quiet zones are rectangles in NDC', () => {
   assert.equal(SECTION_PLAN.length, SECTION_COUNT);
   SECTION_PLAN.forEach((s, i) => {
     assert.equal(s.section, i);
@@ -176,7 +176,7 @@ test('17 beats and 21 sections; quiet zones are rectangles in NDC', () => {
     assert.equal(s.act, SECTIONS[i].act);
     assert.equal(typeof s.frame, 'string');
   });
-  assert.deepEqual(SECTION_PLAN.filter(s => s.enter).map(s => [s.section, s.enter]), [[4, 'lift'], [9, 'fade'], [18, 'dissolve'], [SOLAR_U, 'iris'], [CODA_U, 'iris']]);
+  assert.deepEqual(SECTION_PLAN.filter(s => s.enter).map(s => [s.section, s.enter]), [[4, 'lift'], [9, 'fade'], [SOLAR_U, 'iris'], [CODA_U, 'iris']]);
   assert.equal(BEATS.length, 17);
   BEATS.forEach((b, i) => {
     assert.equal(b.index, i);
@@ -403,10 +403,10 @@ test('the §7 ride stays on one pinion tooth for a whole revolution', () => {
   }
 });
 
-test('the two worlds stay registered across the lift and the dissolve', () => {
+test('the two worlds stay registered across the lift; the desk globe fills the frame as the solar system opens out of it', () => {
   const map = frameMap(ROOM_INSTRUMENT);
   for (const vp of VIEWPORTS) {
-    const [lift, , dissolve] = timeline.transitions;
+    const [lift, , globeIn] = timeline.transitions;
     for (let i = 0; i <= 60; i++) {
       const u = lift.a + ((lift.b - lift.a) * i) / 60;
       const plate = timeline.cameraInto(newCam(), 'plate', u, vp);
@@ -415,13 +415,31 @@ test('the two worlds stay registered across the lift and the dissolve', () => {
       assert.ok(len(d) < 1e-9, `${vp}: plate and gears cameras differ at u ${u}`);
       assert.ok(near(plate.fov, gears.fov, 1e-9));
     }
-    for (let i = 0; i <= 60; i++) {
-      const u = dissolve.a + ((dissolve.b - dissolve.a) * i) / 60;
+    // into the solar system: the room camera looks straight at the instrument's centre globe
+    // (armillary centre, 3.95 units up, radius 0.3) from outside its ring cage, and the lens
+    // closes until the globe fills a good part of the frame as the iris opens
+    assert.deepEqual([globeIn.from, globeIn.to, globeIn.kind], ['room', 'solar', 'iris']);
+    const centre = map.toWorld([0, 3.95, 0]);
+    const globeR = 0.3 * ROOM_INSTRUMENT.scale;
+    const meridianR = 1.5 * ROOM_INSTRUMENT.scale;
+    const fillAt = u => {
       const room = timeline.cameraInto(newCam(), 'room', u, vp);
-      const space = timeline.cameraInto(newCam(), 'space', u, vp);
-      const err = len(sub(map.toWorld(space.position), room.position)) / len(sub(room.position, room.target));
-      assert.ok(err < 0.01, `${vp}: room and space cameras drift apart at u ${u} (${err})`);
+      const toGlobe = sub(centre, room.position);
+      const dist = len(toGlobe);
+      const view = sub(room.target, room.position);
+      const cos = (toGlobe[0] * view[0] + toGlobe[1] * view[1] + toGlobe[2] * view[2]) / (dist * len(view));
+      assert.ok(dist > 3 * meridianR, `${vp}: the camera stays well outside the ring cage at u ${u} (${dist.toFixed(3)} m)`);
+      return { fill: globeR / (dist * Math.tan((room.fov * Math.PI) / 360)), cos };
+    };
+    let last = 0;
+    for (let i = 0; i <= 40; i++) {
+      const u = globeIn.a + ((globeIn.b - globeIn.a) * i) / 40;
+      const { fill, cos } = fillAt(u);
+      assert.ok(cos > 0.9995, `${vp}: the globe is in the middle of the frame at u ${u}`);
+      assert.ok(fill >= last - 1e-9, `${vp}: the lens only closes through the iris (u ${u})`);
+      last = fill;
     }
+    assert.ok(last > 0.28 && last < 0.5, `${vp}: the globe fills ${last.toFixed(2)} of the half-height as the iris ends`);
   }
 });
 
@@ -436,21 +454,23 @@ test('every param stays in its declared range, and the storyboard beats land whe
     }
   }
   const p = u => timeline.evaluate(u, 'land').params;
-  // lights and screens: on in §10, off in §17
+  // lights and screens: on in §10, and on while the lens closes on the desk's globe (§17)
   for (const k of ['lights', 'screens']) {
     assert.equal(p(9.95)[k], 0);
     assert.equal(p(10.95)[k], 1);
     assert.equal(p(16.99)[k], 1);
-    assert.equal(p(17.3)[k], 0);
+    assert.equal(p(SOLAR_U)[k], 1);
   }
-  // brass 1 -> 0 and arms 0 -> 1 across 17 -> 18, monotone
-  assert.equal(p(17).brass, 1);
-  assert.equal(p(18).brass, 0);
-  assert.equal(p(17).arms, 0);
-  assert.equal(p(18).arms, 1);
+  // the desk's instrument stays brass with its arms folded to the end of the room; the coda's
+  // is engraved with its arms out, the change made unseen inside the solar system, monotone
+  assert.equal(p(SOLAR_U).brass, 1);
+  assert.equal(p(CODA_U - 0.2).brass, 0);
+  assert.equal(p(SOLAR_U).arms, 0);
+  assert.equal(p(CODA_U - 0.2).arms, 1);
   for (let k = 1; k <= 100; k++) {
-    assert.ok(p(17 + k / 100).brass <= p(17 + (k - 1) / 100).brass);
-    assert.ok(p(17 + k / 100).arms >= p(17 + (k - 1) / 100).arms);
+    const [u0, u1] = [SOLAR_U + (k - 1) / 100, SOLAR_U + k / 100];
+    assert.ok(p(u1).brass <= p(u0).brass);
+    assert.ok(p(u1).arms >= p(u0).arms);
   }
   // build rises in steps across 4..16 and never falls
   let last = 0;
@@ -471,14 +491,12 @@ test('every param stays in its declared range, and the storyboard beats land whe
   assert.equal(p(3.5).train, 1);
   assert.equal(p(5.95).train, 2);
   assert.equal(p(6.8).train, 3);
-  // the plate draws in §1-2 and lifts in §3; labels only on the stones; contact seals in the coda
+  // the plate draws in §1-2 and lifts in §3; the orrery's stone labels never come up (no
+  // section shows them); contact seals in the coda
   assert.equal(p(0.5).draw, 0);
   assert.equal(p(3).draw, 1);
   assert.equal(p(3.65).lift, 1);
-  assert.equal(p(17.5).stones, 0);
-  assert.equal(p(18.4).stones, 1);
-  assert.equal(p(SOLAR_U - 0.28).stones, 0, 'the stones are gone before the iris opens');
-  assert.equal(p(SOLAR_U + 0.5).stones, 0);
+  for (const f of SWEEPS.land) assert.equal(f.params.stones, 0, `no stone labels at u ${f.u}`);
   // the solar system: closed until the iris, open through the section, closed for the coda;
   // the visitor's camera only between the irises
   const [globeIn, globeOut] = timeline.transitions.filter(t => t.kind === 'iris');
@@ -490,8 +508,9 @@ test('every param stays in its declared range, and the storyboard beats land whe
   assert.equal(p(CONTACT_U).contact, 1);
   assert.equal(p(CODA_U).contact, 0);
   assert.equal(p(12).aurora > 0, true);
-  assert.equal(p(19).aurora, 0);
-  assert.equal(p(19).galaxy, 1);
+  assert.equal(p(CODA_U).aurora, 0);
+  assert.equal(p(SOLAR_U).galaxy, 1);
+  assert.equal(p(CODA_U).galaxy, 1);
 });
 
 test("'port' overrides merge over 'land'", () => {
@@ -537,16 +556,16 @@ test('evaluateInto refills one frame and allocates nothing new; evaluate is fres
   assert.ok(camB && transition);
   timeline.evaluateInto(frame, 12, 'land');
   assert.equal(frame.cameraB, null);
-  timeline.evaluateInto(frame, 17.6, 'port', 0.5);
+  timeline.evaluateInto(frame, 17.85, 'port', 0.5);
   assert.equal(frame.acts, acts);
   assert.equal(frame.camera, camera);
   assert.equal(frame.params, params);
   assert.equal(frame.cameraB, camB, 'the spare camera is reused');
   assert.equal(frame.transition, transition, 'the transition record is reused');
   assert.deepEqual(Object.keys(frame).sort(), ['acts', 'beat', 'camera', 'cameraB', 'params', 'section', 'transition', 'u', 'viewport']);
-  const a = timeline.evaluate(17.6, 'port', 0.5);
+  const a = timeline.evaluate(17.85, 'port', 0.5);
   assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(frame)));
-  assert.notEqual(a.camera, timeline.evaluate(17.6, 'port', 0.5).camera);
+  assert.notEqual(a.camera, timeline.evaluate(17.85, 'port', 0.5).camera);
   assert.deepEqual(JSON.stringify(createTimeline(CHOREOGRAPHY).evaluate(7.7, 'land')), JSON.stringify(timeline.evaluate(7.7, 'land')));
   // a plain object works too
   const plain = timeline.evaluateInto({}, 9.5, 'land');
@@ -610,4 +629,17 @@ test('timeline and choreography modules are pure: engine-relative imports only, 
       assert.doesNotMatch(code, /\b(?:Date\.now|performance\.now|requestAnimationFrame|Math\.random)\b|\b(?:window|document|globalThis)\s*\./, `${dir}/${file}`);
     }
   }
+});
+
+test("§17's text is gone before the iris into the desk globe, and the space act's sky ramps end before the coda's iris", async () => {
+  const into = TRANSITIONS.find(t => t.from === 'room' && t.to === 'solar');
+  const out = TRANSITIONS.find(t => t.from === 'solar' && t.to === 'space');
+  assert.ok(into && out && into.kind === 'iris' && out.kind === 'iris');
+  // no headline over the instrument as the camera closes on its globe
+  for (let u = into.u[0] - 0.05; u < SOLAR_U; u += 0.002) assert.equal(beatAt(u), -1, `text at u ${u.toFixed(3)}`);
+  assert.ok(beatAt(17.4) === 16, "§17's text still has its own stretch");
+  // the space act is first seen through the coda's iris: its sky must be the ending's by then
+  const { NEBULA_OUT, SKY_HANDOVER } = await import('../engine/acts/space.js');
+  assert.ok(SKY_HANDOVER[1] <= out.u[0], `the sky handover ends at ${SKY_HANDOVER[1]}, the coda's iris starts at ${out.u[0]}`);
+  assert.ok(NEBULA_OUT[1] <= out.u[0], `the nebula fade ends at ${NEBULA_OUT[1]}, the coda's iris starts at ${out.u[0]}`);
 });

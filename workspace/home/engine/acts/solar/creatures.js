@@ -1,4 +1,4 @@
-// The constellation creatures (§19): what each planet hatches into. Seven figures from the
+// The constellation creatures (§18): what each planet hatches into. Seven figures from the
 // Chinese sky, original designs drawn the way a star chart draws a figure: a few bright stars
 // at the key points, fine lines between them, a faint dust of tiny stars filling the body.
 // Pure data and pure helpers: no three, no DOM, no clock (the renderer, constellation.js,
@@ -1131,6 +1131,41 @@ export function creaturePose(c, time, out, morph = 0, awake = 1) {
     }
   }
   return out;
+}
+
+/** How long figureExtent watches a creature move (s), and how often it looks. */
+const EXTENT_SPAN = Object.freeze({ seconds: 24, step: 0.2 });
+/** @type {Map<string, Readonly<{ cx: number, cy: number, hx: number, hy: number }>>} */
+const extents = new Map();
+
+/**
+ * The box a creature's figure fills on its flat plane once awake (its morph's figure, if it
+ * has one), over the whole of its motion: centre (cx, cy) and half-sizes (hx, hy), in
+ * creature units. A dive rings its moons round this, outside the figure. Memoised.
+ * @param {Creature} c
+ */
+export function figureExtent(c) {
+  const known = extents.get(c.id);
+  if (known) return known;
+  const out = new Float32Array(c.count * 3);
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (let t = 0; t < EXTENT_SPAN.seconds; t += EXTENT_SPAN.step) {
+    creaturePose(c, t, out, c.morph ? 1 : 0, 1);
+    for (let i = 0; i < c.count; i++) {
+      const x = out[3 * i];
+      const y = out[3 * i + 1];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  const found = Object.freeze({ cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2 });
+  extents.set(c.id, found);
+  return found;
 }
 
 /**

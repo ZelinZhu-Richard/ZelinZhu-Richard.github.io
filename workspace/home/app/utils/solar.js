@@ -1,4 +1,4 @@
-// The solar system (§19) as the page shows it: one item per section with its planet, its
+// The solar system (§18) as the page shows it: one item per section with its planet, its
 // creature and its moons (content.solar), the engine's 'bodies:screen' payload checked,
 // label placement beside moving bodies, the click-or-drag classifier, wheel deltas in px,
 // and the panel's words. Pure: plain node can test it.

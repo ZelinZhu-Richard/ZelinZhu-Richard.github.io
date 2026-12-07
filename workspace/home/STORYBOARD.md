@@ -1,6 +1,6 @@
 # Storyboard: The Instrument
 
-One continuous scroll. It reaches the finished instrument floating in space with its seven spheres, which are the seven stones; then the camera dives into its centre globe, where a real solar system opens, one planet per stone, that the visitor can explore and that hatches into seven constellation creatures. Scrolling is the crank: every gear position is a function of scroll.
+One continuous scroll. It builds the instrument on a desk at night, its seven spheres the seven stones (the site's seven sections); then the camera closes on the instrument's small centre globe, where a real solar system opens, one planet per stone, that the visitor can explore and that hatches into seven constellation creatures. It ends back out in space, on the instrument afloat among the stars. Scrolling is the crank: every gear position is a function of scroll.
 
 The look is ART.md's night and ink, engraved: hatching, clean ink outlines, one orange accent per frame. New for this concept: a star field behind everything in the space frames (small ink points of three sizes, sparse, a faint denser band; no colour, no glow, no nebula clouds).
 
@@ -13,11 +13,11 @@ Richard's interests: management science and engineering (decisions under uncerta
 - **Dimensions grow** (point, line, plane, solid, motion): the story starts as one point, becomes a drawn line, a flat engraved plate, then a solid object, then a moving system. Growth is not along one axis; it adds axes.
 - **Zero to one**: the instrument is built part by part as the story is told. Nothing is on screen that has not been earned.
 - **Each object stands for one thing**: on the desk, four objects carry the four "what am I working on" chapters, and each hands one part to the instrument.
-- **Suspense, twice**: the viewer is inside the mechanism before knowing what it is; then what looked like deep space turns out to be a desk at 3 a.m.; then the desk falls away and it really is space.
+- **Suspense, twice**: the viewer is inside the mechanism before knowing what it is; then what looked like deep space turns out to be a desk at 3 a.m.; then the small globe on the desk opens and it really is space.
 
 ## Sequence
 
-Section numbers match the 21 scroll sections (hero, 17 text beats, stones, solar, coda).
+Section numbers match the 20 scroll sections (hero, 17 text beats, solar, coda).
 
 ### Act 1 · The plate (flat)
 | § | Text | Frame |
@@ -51,11 +51,12 @@ Section numbers match the 21 scroll sections (hero, 17 text beats, stones, solar
 ### Act 4 · Real space (motion)
 | § | Text | Frame |
 |---|---|---|
-| 17 | Explore the work. *Follow the curiosity.* | The lamp clicks off. The desk, window frame and walls thin to outlines and are gone. The stars from the window are now all around. |
-| 18 stones | 01 About … 07 Daily | The complete instrument floating in a star field, seven engraved spheres on seven arms in orbit, each labelled and clickable. Hover a sphere: its arm swings forward and its ring turns orange. Scrolling on, a long lens pushes through the rings into the small centre globe. |
-| 19 solar | The solar system | An iris opens out of the globe: inside it is the sun, and the seven planets swing out to their orbits (Earth · About, Mars · Projects, Jupiter · Research, Neptune · Art, Saturn · Fun, Venus · Blog, Mercury · Daily), real planets built in code. Drag to look round the sun; click a planet and the camera dives to it, its moons are the section's subpages, a panel offers "Enter"; the dive lets the rest of the system go (orbit lines fade, the sun recedes out of the shot, the other creatures dim). Halfway through (u 19.5) the scroll holds once for the hatch (about 6 s, unskippable): each planet rocks like an egg, cracks with light, flashes, splits, and star dust draws a constellation creature (Kun-Peng, Azure Dragon, Black Tortoise, Vermilion Bird, Nine-tailed Fox, Qilin, White Tiger). From then on the creatures are what you click. |
-| 20 coda | Contact | The camera pulls back out through the globe; the rings close into one sealed sphere among the stars (also the `/contacts/` mode). |
+| 17 | Explore the work. *Follow the curiosity.* | The camera turns from the bed to the brass instrument on the desk, the northern lights in the window behind it, and closes in on its small centre globe until the globe fills the frame. The text leaves before that last push (the section's last 84 vh carry none), so it never sits on the instrument. |
+| 18 solar | The solar system | An iris opens out of the globe on the desk, behind the brass rings that cross in front of it (they let go as it reaches the corners): inside it is the sun, and the seven planets swing out to their orbits (Earth · About, Mars · Projects, Jupiter · Research, Neptune · Art, Saturn · Fun, Venus · Blog, Mercury · Daily), real planets built in code. Drag to look round the sun; click a planet and the camera dives to it, its moons are the section's subpages, a panel offers "Enter"; the dive lets the rest of the system go (orbit lines fade, the sun recedes out of the shot, the other creatures dim, and any that would stand in front of the shot fade further). Halfway through (u 18.5) the scroll holds once for the hatch (about 6 s, unskippable): each planet rocks like an egg, cracks with light, flashes, splits, and star dust draws a constellation creature (Kun-Peng, Azure Dragon, Black Tortoise, Vermilion Bird, Nine-tailed Fox, Qilin, White Tiger). From then on the creatures are what you click; a creature's moons ride a rounded ring clear of its figure. |
+| 19 coda | Contact | The camera comes back out through the centre globe of the instrument, now afloat among the stars in its engraved look, and pulls back; the rings close into one sealed sphere (also the `/contacts/` mode). |
+
+Until 2026-12-07 a §18 `stones` page came between the room and the solar system: the room dissolved away, the instrument floated in space with its seven spheres labelled as links, and a long lens pushed into its centre globe. The owner asked to go straight from the globe on the desk to the solar system instead, so that page is gone (`StoryStones.vue` is unused and kept).
 
 ## Storyboard stills to render
 
-Ten frames, desktop 1440×900 and phone 390×844: `point` (§0), `plate` (§2), `lift` (§3), `inside` (§6), `falsespace` (§9), `desk` (§11), `object-scale` (§15), `dissolve` (§17), `final` (§18), `final-hover` (§18, About hovered), `system` (§19), `dive-earth` and `dive-saturn` (§19), `hatch` (§19, three moments), `creatures` (§19, after the hatch), `contact` (§20).
+Desktop 1440×900 and phone 390×844: `point` (§0), `plate` (§2), `lift` (§3), `inside` (§6), `falsespace` (§9), `desk` (§11), `object-scale` (§15), `desk-globe` (§17, the globe filling the frame), `system` (§18), `dive-earth` and `dive-saturn` (§18), `hatch` (§18, three moments), `creatures` (§18, after the hatch), `contact` (§19).

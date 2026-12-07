@@ -1,6 +1,6 @@
 // URL switches for screenshots and debugging (CONTRACTS.md, "URL parameters").
 // Pure: plain node can test it.
-//   ?at=<u>         jump the scroll to section-unit position u (0..21) on load
+//   ?at=<u>         jump the scroll to section-unit position u (0..20) on load
 //   ?nomotion=1     force the reduced-motion path (no scrub smoothing, no text animation)
 //   ?webgl=0        force the no-WebGL fallback (the engine chunk is never loaded)
 //   ?still          deterministic still frames in the engine
