@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar bodies</title>
+<link rel="icon" href="data:,">
+<!--
+  The sun and the seven planets of the solar act (engine/acts/solar/planets.js), rendered
+  into a linear HDR target and through the real film finish (engine/post: glow 1.1 at
+  threshold 0.8, vignette 0.22, grain 0.018, as the solar act asks). Served from
+  workspace/home:  npm run sketches  ->  http://127.0.0.1:8210/sketches/solar/planets.html
+  URL:
+    ?grid                       the sun and all seven planets in a row (the default)
+    ?body=<earth|mars|...|sun>  one body close up, filling about half the frame
+      &az=<deg>&el=<deg>        camera round it (azimuth from +Z toward +X, elevation)
+      &phase=<deg>              the sun's angle from the view, toward the left (default 60:
+                                lit from the left-front, the terminator shows)
+      &spin=<deg>               turn the planet about its axis (each has a default face)
+      &fill=<0..1>              planet radius as a fraction of the half-height (default 0.5)
+    &t=<s>                      fixed time;  &still  stop animation (deterministic stills)
+    &crack=<0..1>&glow=<n>&shell=<0..1>&wobble=<rad>&seed=<n>   the egg states
+    &hot=<0..1>                 the hover rim
+    &tier=<0|1|2>               planet shader tier (0 high)
+    &notext                     no caption
+  When a still has been drawn, <html data-ready="1"> and window.__READY__.
+-->
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js"
+  }
+}
+</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0f2a; overflow: hidden; }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #info { position: fixed; left: 14px; top: 12px; margin: 0; font: 11px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: #8d8bb8; pointer-events: none; }
+  html.notext #info { display: none; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<p id="info">loading</p>
+<script type="module" src="./planets.js"></script>
+</body>
+</html>

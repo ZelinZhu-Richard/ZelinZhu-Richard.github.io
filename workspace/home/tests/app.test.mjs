@@ -38,7 +38,7 @@ const exists = path => access(path).then(() => true, () => false);
 
 test('every section of the fallback schedule has a story block', () => {
   const schedule = fallbackSchedule();
-  assert.equal(schedule.count, 20);
+  assert.equal(schedule.count, 21);
   assert.deepEqual(schedule.ids, [...SECTION_IDS]);
   const sections = storySections(content, schedule);
   assert.deepEqual(sections.map(section => section.id), [...SECTION_IDS]);
@@ -48,7 +48,7 @@ test('every section of the fallback schedule has a story block', () => {
     'text', 'text', 'text', 'word', 'word', 'word', 'word', 'text', 'text', 'text', 'text', 'text',
     'card', 'card', 'card', 'card',
     'text',
-    'stones', 'coda',
+    'stones', 'solar', 'coda',
   ]);
   for (const section of sections) {
     assert.ok(section.len >= 100, `${section.id} is shorter than one viewport`);
@@ -66,11 +66,12 @@ test('the engine schedule, when it exists, is read and matches the story blocks'
   const mod = await import(pathToFileURL(ENGINE_SCHEDULE).href);
   const schedule = buildSchedule(mod);
   assert.equal(schedule.source, 'engine', 'app/utils/sections.js cannot read engine/timeline/schedule.js; teach sectionList() its shape');
-  assert.equal(schedule.count, 20);
+  assert.equal(schedule.count, mod.SECTION_COUNT);
   const sections = storySections(content, schedule);
   assert.ok(sections.every(section => section.kind !== 'missing'), 'a schedule section has no story block');
-  for (const u of [0, 0.5, 3.25, 9.9, 18, 19.5, 20]) assert.ok(Math.abs(schedule.progressToU(schedule.uToProgress(u)) - u) < 1e-3, `u=${u}`);
-  for (let u = 0; u <= 20; u += 0.173) assert.ok(Math.abs(schedule.progressToU(u / 20) - mod.progressToU(u / 20)) < 1e-9, 'the page and the engine agree on u');
+  const U = mod.U_MAX;
+  for (const u of [0, 0.5, 3.25, 9.9, 18, 19.5, 20, U]) assert.ok(Math.abs(schedule.progressToU(schedule.uToProgress(u)) - u) < 1e-3, `u=${u}`);
+  for (let u = 0; u <= U; u += 0.173) assert.ok(Math.abs(schedule.progressToU(u / U) - mod.progressToU(u / U)) < 1e-9, 'the page and the engine agree on u');
   if (Array.isArray(mod.SECTIONS)) mod.SECTIONS.forEach((section, i) => assert.ok(Math.abs(schedule.lengths[i] - section.vh) < 1e-2, `${section.id} length`));
   if (Array.isArray(mod.BEAT_WINDOWS)) {
     for (const beat of mod.BEAT_WINDOWS) {
@@ -83,10 +84,11 @@ test('the engine schedule, when it exists, is read and matches the story blocks'
 test('section windows: text fades in, holds, fades out, and frames never overlap fully', () => {
   const schedule = fallbackSchedule();
   const { windows } = schedule;
-  assert.equal(windows.length, 20);
+  const n = SECTION_IDS.length;
+  assert.equal(windows.length, n);
   assert.equal(windowOpacity(windows[0], 0), 1, 'the hero is up at the very top');
-  assert.equal(windowOpacity(windows[19], 20), 1, 'the coda stays up at the very end');
-  for (let i = 1; i < 19; i++) {
+  assert.equal(windowOpacity(windows[n - 1], n), 1, 'the coda stays up at the very end');
+  for (let i = 1; i < n - 1; i++) {
     const win = windows[i];
     assert.ok(i < win.u0 && win.u0 < win.in1 && win.in1 < win.out0 && win.out0 < win.u1 && win.u1 < i + 1, `window ${i} sits inside its section`);
     assert.equal(windowOpacity(win, i), 0);
@@ -97,7 +99,7 @@ test('section windows: text fades in, holds, fades out, and frames never overlap
     const centre = windowCentre(win, i);
     assert.equal(windowOpacity(win, centre), 1, `centre of ${i}`);
   }
-  for (let u = 0; u <= 20; u += 0.01) {
+  for (let u = 0; u <= n; u += 0.01) {
     const up = windows.filter(win => windowOpacity(win, u) > 0);
     assert.ok(up.length <= 1, `u=${u.toFixed(2)}: ${up.length} frames up at once`);
   }
@@ -108,8 +110,8 @@ test('section windows: text fades in, holds, fades out, and frames never overlap
 
 test('index.vue renders a block for every kind, and schedule.js reads the engine file', async () => {
   const page = template(await read('app/pages/index.vue'));
-  for (const name of ['StoryHero', 'StoryStones', 'StoryCoda', 'StoryBeat']) assert.ok(page.includes(`<${name} `), name);
-  for (const kind of ['hero', 'stones', 'coda']) assert.ok(page.includes(`section.kind === '${kind}'`), kind);
+  for (const name of ['StoryHero', 'StoryStones', 'StorySolar', 'StoryCoda', 'StoryBeat']) assert.ok(page.includes(`<${name} `), name);
+  for (const kind of ['hero', 'stones', 'solar', 'coda']) assert.ok(page.includes(`section.kind === '${kind}'`), kind);
   const beat = template(await read('app/components/StoryBeat.vue'));
   for (const kind of ['card', 'word', 'text']) assert.ok(beat.includes(`section.kind === '${kind}'`), kind);
   assert.match(await read('app/utils/schedule.js'), /import\.meta\.glob\('\.\.\/\.\.\/engine\/timeline\/schedule\.js', \{ eager: true \}\)/);
@@ -130,13 +132,13 @@ test('schedules map progress to section units both ways', () => {
   assert.equal(schedule.uToProgress(2.5), 0.9);
   assert.equal(schedule.uToProgress(99), 1);
   const fallback = fallbackSchedule();
-  for (let u = 0; u <= 20; u += 0.37) assert.ok(Math.abs(fallback.progressToU(fallback.uToProgress(u)) - u) < 1e-9);
+  for (let u = 0; u <= SECTION_IDS.length; u += 0.37) assert.ok(Math.abs(fallback.progressToU(fallback.uToProgress(u)) - u) < 1e-9);
 
   // An engine module with only progressToU: lengths come from the function.
   const engine = linearSchedule([...SECTION_IDS], SECTION_IDS.map((_, i) => 100 + 10 * (i % 3)), 'engine');
   const derived = buildSchedule({ progressToU: engine.progressToU });
   assert.equal(derived.source, 'engine');
-  assert.equal(derived.count, 20);
+  assert.equal(derived.count, SECTION_IDS.length);
   derived.lengths.forEach((length, i) => assert.ok(Math.abs(length / derived.total - engine.lengths[i] / engine.total) < 1e-6, `section ${i}`));
   // A section list with vh lengths.
   const listed = buildSchedule({ SECTIONS: SECTION_IDS.map(id => ({ id, vh: 120 })) });

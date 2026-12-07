@@ -10,7 +10,7 @@ import { useNuxtApp, useRoute } from '#imports';
 import content from '#build/site-content.mjs';
 import { HOME_ASSETS_BASE, HOME_WEBGL, homeRouteOf } from '~~/contract.mjs';
 import { parseFlags } from '~/utils/flags.js';
-import { attachScene, emitSceneStoneClick, sceneHot, sceneState, setWebglState, stonesScreen } from '~/composables/useScene.js';
+import { attachScene, bodiesScreen, bodyHot, emitSceneStoneClick, sceneHot, sceneState, setWebglState, solarState, stonesScreen } from '~/composables/useScene.js';
 
 const canvas = ref(/** @type {HTMLCanvasElement | null} */ (null));
 const route = useRoute();
@@ -67,7 +67,18 @@ function markLost() {
   setWebgl(HOME_WEBGL.lost);
   stonesScreen.value = null;
   sceneHot.value = null;
+  bodiesScreen.value = null;
+  bodyHot.value = null;
   sceneState.drawn = false;
+}
+
+/**
+ * Each section's moons (its subpages) for the solar system's dives, from content.solar.
+ * @returns {Record<string, { id: string, href: string }[]>}
+ */
+function moonsOf() {
+  const bodies = /** @type {any} */ (content).solar?.bodies ?? {};
+  return Object.fromEntries(Object.entries(bodies).map(([id, b]) => [id, (/** @type {any} */ (b).moons ?? []).map((/** @type {any} */ m) => ({ id: m.id, href: m.href }))]));
 }
 
 /** @param {unknown} error */
@@ -148,6 +159,7 @@ onMounted(async () => {
       canvas: el,
       mode: homeRouteOf(route.path),
       stones: content.stones,
+      moons: moonsOf(),
       assetsBase: HOME_ASSETS_BASE,
       quality: flags.quality,
       reducedMotion,
@@ -177,6 +189,24 @@ onMounted(async () => {
     }),
     live.on('stone:click', detail => {
       if (typeof detail?.id === 'string') emitSceneStoneClick(detail);
+    }),
+    live.on('bodies:screen', list => {
+      if (sceneState.webgl === HOME_WEBGL.on) bodiesScreen.value = Array.isArray(list) ? list.slice() : null;
+    }),
+    live.on('body:enter', detail => {
+      if (typeof detail?.id === 'string') bodyHot.value = { id: detail.id, kind: detail.kind, body: detail.body };
+    }),
+    live.on('body:leave', detail => {
+      if (!detail?.id || bodyHot.value?.id === detail.id) bodyHot.value = null;
+    }),
+    live.on('dive', detail => {
+      if (!detail) return;
+      solarState.dive = typeof detail.id === 'string' ? detail.id : null;
+      solarState.landed = detail.phase === 'end';
+    }),
+    live.on('hatch', detail => {
+      if (detail?.phase === 'start' && solarState.hatch === 'egg') solarState.hatch = 'hatching';
+      if (detail?.phase === 'end') solarState.hatch = 'hatched';
     }),
   ];
   el.addEventListener('webglcontextlost', onContextLost);

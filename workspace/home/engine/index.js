@@ -8,6 +8,11 @@ import { createAudio } from './audio/player.js';
 
 /**
  * @typedef {{ id: string, title: string, subtitle: string, href: string }} SceneStone
+ * @typedef {{ id: string, href: string }} SceneMoon  one of a section's subpages, drawn as a
+ *   moon of its planet in a dive
+ * @typedef {{ id: string, kind: 'planet' | 'creature' | 'moon', body: string }} SceneBodyHit
+ *   what is under a point in the solar system: a planet (before the hatch), a creature
+ *   (after it) or a moon (inside a dive); `body` is the stone id it belongs to
  * @typedef {'story' | 'contact'} SceneMode
  * @typedef {'auto' | 'high' | 'medium' | 'low'} SceneQuality
  * @typedef {'high' | 'medium' | 'low'} SceneTier
@@ -18,6 +23,7 @@ import { createAudio } from './audio/player.js';
  *   canvas: HTMLCanvasElement,
  *   mode?: SceneMode,
  *   stones?: SceneStone[],
+ *   moons?: Record<string, SceneMoon[]>,
  *   assetsBase?: string,
  *   quality?: SceneQuality,
  *   reducedMotion?: boolean,
@@ -29,6 +35,7 @@ import { createAudio } from './audio/player.js';
  *   loaded: boolean, paused: boolean, disposed: boolean, sound: boolean, focused: string | null,
  *   stones: number, frames: number, drawCalls: number, triangles: number,
  *   reducedMotion: boolean, still: boolean, three: string | null,
+ *   hatched: boolean, dive: string | null,
  *   engine: Record<string, any> | null,
  * }} SceneStats  `engine` is a debugging readout (u, acts, fps, ...), null before load
  * @typedef {{
@@ -39,6 +46,13 @@ import { createAudio } from './audio/player.js';
  *   pick(x: number, y: number): string | null,
  *   focusStone(id: string | null): void,
  *   release(id: string): Promise<void>,
+ *   orbit(dx: number, dy: number): void,
+ *   orbitEnd(): void,
+ *   pickBody(x: number, y: number): SceneBodyHit | null,
+ *   focusBody(id: string | null): void,
+ *   dive(id: string | null): Promise<void>,
+ *   zoom(delta: number): boolean,
+ *   hatch(options?: { instant?: boolean }): Promise<void>,
  *   setSound(on: boolean): void,
  *   playHover(index?: number): void,
  *   pause(): void,
@@ -56,15 +70,23 @@ const GESTURES = ['pointerdown', 'keydown', 'touchend'];
  * @param {SceneOptions} options
  * @returns {HomeScene}
  */
-export function createHomeScene({ canvas, mode = 'story', stones = [], assetsBase = HOME_ASSETS_BASE, quality = 'auto', reducedMotion = false, still = false, debug = null } = /** @type {SceneOptions} */ ({})) {
+export function createHomeScene({ canvas, mode = 'story', stones = [], moons = {}, assetsBase = HOME_ASSETS_BASE, quality = 'auto', reducedMotion = false, still = false, debug = null } = /** @type {SceneOptions} */ ({})) {
   if (!canvas || typeof canvas !== 'object') throw new TypeError('createHomeScene: canvas is required');
   checkMode(mode);
   if (!SCENE_QUALITY.includes(quality)) throw new TypeError(`createHomeScene: unknown quality "${quality}"`);
   if (!Array.isArray(stones)) throw new TypeError('createHomeScene: stones must be an array');
+  if (!moons || typeof moons !== 'object' || Array.isArray(moons)) throw new TypeError('createHomeScene: moons must be an object');
   if (typeof assetsBase !== 'string' || !assetsBase.endsWith('/')) throw new TypeError('createHomeScene: assetsBase must end with "/"');
   if (debug !== null && typeof debug !== 'object') throw new TypeError('createHomeScene: debug must be an object');
   const stoneIds = new Set(stones.map(stone => stone.id));
   const stoneList = stones.map(stone => ({ id: stone.id, href: stone.href }));
+  /** @type {Record<string, SceneMoon[]>} */
+  const moonList = {};
+  for (const [id, list] of Object.entries(moons)) {
+    if (!stoneIds.has(id)) throw new TypeError(`createHomeScene: moons for unknown stone "${id}"`);
+    if (!Array.isArray(list)) throw new TypeError(`createHomeScene: moons.${id} must be an array`);
+    moonList[id] = list.map(moon => ({ id: String(moon.id), href: String(moon.href) }));
+  }
 
   /** @type {Map<string, Set<Function>>} */
   const listeners = new Map();
@@ -74,6 +96,12 @@ export function createHomeScene({ canvas, mode = 'story', stones = [], assetsBas
     tier: /** @type {SceneTier} */ (quality === 'auto' ? 'high' : quality),
     progress: 0, pointer: { x: 0, y: 0 }, pointerSeen: false, focused: /** @type {string | null} */ (null),
     sound: false, paused: false, loaded: false, disposed: false,
+    /** The hatch has played (or was asked for before the stage existed): once per visit. */
+    hatched: false,
+    /** @type {string | null} the body the camera is at (or flying to), from 'dive' */
+    dive: null,
+    /** @type {string | null} a body under keyboard focus */
+    focusedBody: null,
     three: /** @type {string | null} */ (null),
     /** @type {Promise<void> | null} */ loading: null,
   };
@@ -93,6 +121,12 @@ export function createHomeScene({ canvas, mode = 'story', stones = [], assetsBas
     }
   }
   function alive() { return !state.disposed; }
+  /** The stage's events, with the facade's own record of the dive and the hatch kept first. @param {string} event @param {any} [detail] */
+  function relay(event, detail) {
+    if (event === 'dive' && detail && detail.phase === 'start') state.dive = detail.id ?? null;
+    if (event === 'hatch' && detail && detail.phase === 'end') state.hatched = true;
+    emit(event, detail);
+  }
 
   /** Audio may start only inside a user gesture; outside one, wait for the next. */
   function unlockAudio() {
@@ -135,7 +169,7 @@ export function createHomeScene({ canvas, mode = 'story', stones = [], assetsBas
         if (!alive()) throw new Error('createHomeScene: scene is disposed');
         report(0.08);
         const made = await createStage({
-          canvas, assetsBase, state, emit, audio, stones: stoneList, debug,
+          canvas, assetsBase, state, emit: relay, audio, stones: stoneList, moons: moonList, debug,
           onProgress: f => report(0.08 + 0.92 * f),
         });
         if (!alive()) {
@@ -189,6 +223,41 @@ export function createHomeScene({ canvas, mode = 'story', stones = [], assetsBas
       if (!stage || state.reducedMotion) return;
       await stage.release(id);
     },
+    orbit(dx, dy) {
+      if (alive()) stage?.orbit(+dx || 0, +dy || 0);
+    },
+    orbitEnd() {
+      if (alive()) stage?.orbitEnd();
+    },
+    pickBody(x, y) {
+      if (!alive() || !stage) return null;
+      return stage.pickBody(+x, +y);
+    },
+    focusBody(id) {
+      if (!alive()) return;
+      if (id !== null && !stoneIds.has(id)) throw new TypeError(`focusBody: unknown body "${id}"`);
+      if (id === state.focusedBody) return;
+      state.focusedBody = id;
+      stage?.invalidate(true);
+    },
+    async dive(id) {
+      if (id !== null && !stoneIds.has(id)) throw new TypeError(`dive: unknown body "${id}"`);
+      if (!alive() || !stage) return;
+      await stage.dive(id);
+    },
+    zoom(delta) {
+      if (!alive() || !stage) return false;
+      return stage.zoom(+delta || 0);
+    },
+    async hatch(options = {}) {
+      if (!alive() || state.hatched) return;
+      // asked for before the stage exists: the first frame opens hatched
+      if (!stage) {
+        state.hatched = true;
+        return;
+      }
+      await stage.hatch({ instant: !!options.instant });
+    },
     setSound(on) {
       if (!alive()) return;
       state.sound = !!on;
@@ -220,6 +289,7 @@ export function createHomeScene({ canvas, mode = 'story', stones = [], assetsBas
         loaded: state.loaded, paused: state.paused, disposed: state.disposed, sound: state.sound, focused: state.focused,
         stones: stoneIds.size, frames: s ? s.frames : 0, drawCalls: s ? s.drawCalls : 0, triangles: s ? s.triangles : 0,
         reducedMotion: state.reducedMotion, still: state.still, three: state.three,
+        hatched: state.hatched, dive: state.dive,
         engine: s ? s.engine : null,
       };
     },

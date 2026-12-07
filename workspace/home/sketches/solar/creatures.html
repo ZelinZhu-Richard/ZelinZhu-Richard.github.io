@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constellation creatures</title>
+<link rel="icon" href="data:,">
+<!--
+  The solar act's constellation creatures (engine/acts/solar/creatures.js, constellation.js)
+  through the real film finish (engine/post). Served from workspace/home:
+    npm run sketches   ->   http://127.0.0.1:8210/sketches/solar/creatures.html
+  URL:
+    ?grid               all seven, each labelled in its cell's corner (the default)
+    ?id=<body id>       one creature filling the frame: about | projects | research | art | fun | blog | daily
+    &form=<0..1>        how far it has formed (default 1)
+    &morph=<0..1>       Kun -> Peng (default 1, the bird)
+    &t=<s>              the idle clock (joint motion, twinkle)
+    &still              a fixed frame: no clock; sets window.__SKETCH_READY__ once drawn
+    &hatch=<s>          drive form and morph from hatch.js at that hatch time (each creature its
+                        own index); without &still the hatch plays from there and loops
+    &tier=<0..3>        quality tier (dust count, glow levels)
+    &hot=<0..1>         hover glow
+    &yaw=<deg> &pitch=<deg>   turn the creatures / tilt the camera, to see their depth
+    &zoom=<k>&center=<x,y>    look closer at a part (creature units)
+    &notext             no labels or readout
+-->
+<script type="importmap">
+{
+  "imports": {
+    "three": "/node_modules/three/build/three.module.js",
+    "three/addons/": "/node_modules/three/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root { --ink: #e6ecf5; --muted: #9aa6c4; --faint: #6d769a; --mono: ui-monospace, "SF Mono", Menlo, monospace; --serif: "Iowan Old Style", Charter, Georgia, serif; }
+  html, body { margin: 0; height: 100%; background: #0d0f2a; overflow: hidden; }
+  body { color: var(--ink); font-family: var(--mono); }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+  .label { position: absolute; font: 11px/1.35 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .label b { display: block; font: 400 17px/1.2 var(--serif); letter-spacing: 0.04em; text-transform: none; color: var(--ink); }
+  .label i { font-style: normal; color: var(--faint); }
+  #status { position: fixed; left: 16px; bottom: 14px; margin: 0; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); pointer-events: none; }
+  html.notext #labels, html.notext #status { display: none; }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="labels"></div>
+<p id="status">loading</p>
+<script type="module" src="./creatures.js"></script>
+</body>
+</html>

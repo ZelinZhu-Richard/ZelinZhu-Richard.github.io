@@ -58,7 +58,8 @@ export function pickFrom(stones, x, y) {
   let bestK = Infinity;
   let bestD = Infinity;
   for (const s of stones) {
-    if (!s.visible) continue;
+    // an entry with no hit area (the solar act's sun) is never picked
+    if (!s.visible || !(s.hit > 0)) continue;
     const k = Math.hypot(x - s.x, y - s.y) / s.hit;
     if (k > 1) continue;
     if (k < bestK - 0.05 || (Math.abs(k - bestK) <= 0.05 && s.depth < bestD)) {

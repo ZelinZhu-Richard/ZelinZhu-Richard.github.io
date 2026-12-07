@@ -6,7 +6,7 @@ import { affineTrack, compileTrack, scalarTrack, stepTrack, vec3Track } from '..
 import {
   NOMINAL_ASPECT, TRANSITION_KINDS, VIEWPORTS, createFrameState, createTimeline, layoutFor, mergeOver, orbitInto,
 } from '../engine/timeline/evaluate.js';
-import { SECTIONS, beatAt, sectionAt } from '../engine/timeline/schedule.js';
+import { CODA_U, SECTIONS, SECTION_COUNT, SOLAR_U, U_MAX, beatAt, sectionAt } from '../engine/timeline/schedule.js';
 import {
   ACTS, BEATS, BUILD_STAGES, CHOREOGRAPHY, CONTACT_U, CRANK_PER_U, CRANK_PHASE, GEARS, PARAM_RANGES, PLATE_LIFT_Y,
   RIDE, ROOM_INSTRUMENT, SECTION_PLAN, TRANSITIONS,
@@ -14,7 +14,7 @@ import {
 import { frameMap, orbitRig } from '../engine/choreo/rig.mjs';
 
 /** The params ARCHITECTURE.md lists. */
-const ARCH_PARAMS = ['draw', 'lift', 'train', 'crank', 'build', 'lights', 'screens', 'aurora', 'galaxy', 'brass', 'arms', 'stones', 'contact'];
+const ARCH_PARAMS = ['draw', 'lift', 'train', 'crank', 'build', 'lights', 'screens', 'aurora', 'galaxy', 'brass', 'arms', 'stones', 'solar', 'explore', 'contact'];
 const SAMPLES = 5000;
 const timeline = createTimeline(CHOREOGRAPHY);
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -168,15 +168,15 @@ test('step and affine tracks', () => {
 
 // ========================================================= choreography ===
 
-test('17 beats and 20 sections; quiet zones are rectangles in NDC', () => {
-  assert.equal(SECTION_PLAN.length, 20);
+test('17 beats and 21 sections; quiet zones are rectangles in NDC', () => {
+  assert.equal(SECTION_PLAN.length, SECTION_COUNT);
   SECTION_PLAN.forEach((s, i) => {
     assert.equal(s.section, i);
     assert.equal(s.id, SECTIONS[i].id);
     assert.equal(s.act, SECTIONS[i].act);
     assert.equal(typeof s.frame, 'string');
   });
-  assert.deepEqual(SECTION_PLAN.filter(s => s.enter).map(s => [s.section, s.enter]), [[4, 'lift'], [9, 'fade'], [18, 'dissolve']]);
+  assert.deepEqual(SECTION_PLAN.filter(s => s.enter).map(s => [s.section, s.enter]), [[4, 'lift'], [9, 'fade'], [18, 'dissolve'], [SOLAR_U, 'iris'], [CODA_U, 'iris']]);
   assert.equal(BEATS.length, 17);
   BEATS.forEach((b, i) => {
     assert.equal(b.index, i);
@@ -214,7 +214,7 @@ function numbers(frame) {
 /** 5000 + 1 frames across the story, for one viewport. */
 function sweep(vp, n = SAMPLES) {
   const frames = [];
-  for (let i = 0; i <= n; i++) frames.push(timeline.evaluate((20 * i) / n, vp));
+  for (let i = 0; i <= n; i++) frames.push(timeline.evaluate((U_MAX * i) / n, vp));
   return frames;
 }
 const SWEEPS = Object.fromEntries(VIEWPORTS.map(vp => [vp, sweep(vp)]));
@@ -271,7 +271,7 @@ test('beat and section in the frame follow the schedule; u is clamped', () => {
     assert.equal(f.beat, beatAt(f.u));
   }
   assert.equal(timeline.evaluate(-5, 'land').u, 0);
-  assert.equal(timeline.evaluate(42, 'land').u, 20);
+  assert.equal(timeline.evaluate(42, 'land').u, U_MAX);
   assert.equal(timeline.evaluate(Number.NaN, 'port').u, 0);
   assert.throws(() => timeline.evaluate(1, 'square'), TypeError);
   assert.throws(() => timeline.evaluate(1), TypeError);
@@ -285,7 +285,7 @@ test('camera continuity: inside a section no jump beyond the threshold except at
     const frame = createFrameState();
     let prev = null;
     for (let i = 0; i <= n; i++) {
-      const u = (20 * i) / n;
+      const u = (U_MAX * i) / n;
       timeline.evaluateInto(frame, u, vp);
       const now = { u, section: frame.section, ids: frame.acts.map(a => a.id), cams: [cloneCam(frame.camera), frame.cameraB && cloneCam(frame.cameraB)] };
       if (prev) {
@@ -321,7 +321,7 @@ test('camera angular speed is bounded (degrees per viewport height of scroll)', 
     for (const act of ACTS) {
       let prev = null;
       for (let i = 0; i <= n; i++) {
-        const u = (20 * i) / n;
+        const u = (U_MAX * i) / n;
         const f = timeline.evaluate(u, vp);
         const k = f.acts.findIndex(a => a.id === act);
         if (k < 0) {
@@ -476,10 +476,19 @@ test('every param stays in its declared range, and the storyboard beats land whe
   assert.equal(p(3).draw, 1);
   assert.equal(p(3.65).lift, 1);
   assert.equal(p(17.5).stones, 0);
-  assert.equal(p(18.5).stones, 1);
-  assert.equal(p(19.5).stones, 0);
+  assert.equal(p(18.4).stones, 1);
+  assert.equal(p(SOLAR_U - 0.28).stones, 0, 'the stones are gone before the iris opens');
+  assert.equal(p(SOLAR_U + 0.5).stones, 0);
+  // the solar system: closed until the iris, open through the section, closed for the coda;
+  // the visitor's camera only between the irises
+  const [globeIn, globeOut] = timeline.transitions.filter(t => t.kind === 'iris');
+  assert.equal(p(globeIn.a).solar, 0);
+  assert.equal(p(SOLAR_U + 0.5).solar, 1);
+  assert.equal(p(CODA_U).solar, 0);
+  for (const u of [globeIn.a, (globeIn.a + globeIn.b) / 2, globeIn.b, globeOut.a, (globeOut.a + globeOut.b) / 2, globeOut.b]) assert.equal(p(u).explore, 0, `no visitor camera through an iris (u ${u})`);
+  assert.equal(p(SOLAR_U + 0.5).explore, 1);
   assert.equal(p(CONTACT_U).contact, 1);
-  assert.equal(p(18.9).contact, 0);
+  assert.equal(p(CODA_U).contact, 0);
   assert.equal(p(12).aurora > 0, true);
   assert.equal(p(19).aurora, 0);
   assert.equal(p(19).galaxy, 1);

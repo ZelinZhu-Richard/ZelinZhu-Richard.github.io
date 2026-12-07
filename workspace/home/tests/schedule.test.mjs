@@ -2,18 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
-  BEAT_COUNT, BEAT_WINDOWS, SECTIONS, SECTION_COUNT, SECTION_STARTS_VH, U_MAX,
+  BEAT_COUNT, BEAT_WINDOWS, CODA_U, HATCH_U, SECTIONS, SECTION_COUNT, SECTION_STARTS_VH, SOLAR_U, U_MAX,
   beatAt, beatOpacity, progressToU, sectionAt, sectionRange, totalVh, uToProgress,
 } from '../engine/timeline/schedule.js';
 
-const ACT_OF = i => (i <= 3 ? 'plate' : i <= 8 ? 'gears' : i <= 17 ? 'room' : 'space');
+const ACT_OF = i => (i <= 3 ? 'plate' : i <= 8 ? 'gears' : i <= 17 ? 'room' : i === 19 ? 'solar' : 'space');
 
-test('20 sections: hero, the 17 beats, stones, coda, in the four acts of ARCHITECTURE.md', () => {
-  assert.equal(SECTION_COUNT, 20);
-  assert.equal(SECTIONS.length, 20);
+test('21 sections: hero, the 17 beats, stones, the solar system, coda, in the five acts of ARCHITECTURE.md', () => {
+  assert.equal(SECTION_COUNT, 21);
+  assert.equal(SECTIONS.length, 21);
   assert.equal(BEAT_COUNT, 17);
-  assert.equal(U_MAX, 20);
-  const ids = ['hero', ...Array.from({ length: 17 }, (_, i) => `c${String(i + 1).padStart(2, '0')}`), 'stones', 'coda'];
+  assert.equal(U_MAX, 21);
+  assert.equal(SOLAR_U, 19);
+  assert.equal(CODA_U, 20);
+  assert.ok(HATCH_U > SOLAR_U + 0.25 && HATCH_U < CODA_U - 0.25, 'the hatch sits inside the solar section, clear of both irises');
+  const ids = ['hero', ...Array.from({ length: 17 }, (_, i) => `c${String(i + 1).padStart(2, '0')}`), 'stones', 'solar', 'coda'];
   assert.deepEqual(SECTIONS.map(s => s.id), ids);
   SECTIONS.forEach((s, i) => {
     assert.deepEqual(Object.keys(s).sort(), ['act', 'id', 'vh']);
@@ -24,18 +27,19 @@ test('20 sections: hero, the 17 beats, stones, coda, in the four acts of ARCHITE
   assert.ok(Object.isFrozen(SECTIONS));
 });
 
-test('scroll lengths: total in [2600, 3200] vh, single words short, the room and the stones long', () => {
+test('scroll lengths: total in [2600, 3600] vh, single words short, the room, the stones and the solar system long', () => {
   const total = SECTIONS.reduce((sum, s) => sum + s.vh, 0);
   assert.equal(totalVh(), total);
-  assert.ok(total >= 2600 && total <= 3200, `total ${total}`);
-  assert.equal(SECTION_STARTS_VH.length, 21);
+  assert.ok(total >= 2600 && total <= 3600, `total ${total}`);
+  assert.equal(SECTION_STARTS_VH.length, SECTION_COUNT + 1);
   assert.equal(SECTION_STARTS_VH[0], 0);
-  assert.equal(SECTION_STARTS_VH[20], total);
-  for (let i = 0; i < 20; i++) assert.equal(SECTION_STARTS_VH[i + 1] - SECTION_STARTS_VH[i], SECTIONS[i].vh);
+  assert.equal(SECTION_STARTS_VH[SECTION_COUNT], total);
+  for (let i = 0; i < SECTION_COUNT; i++) assert.equal(SECTION_STARTS_VH[i + 1] - SECTION_STARTS_VH[i], SECTIONS[i].vh);
   for (const i of [4, 5, 6]) assert.ok(SECTIONS[i].vh <= 110, `single word §${i}`);
   for (const i of [13, 14, 15, 16]) assert.ok(SECTIONS[i].vh >= 160, `room chapter §${i}`);
+  assert.ok(SECTIONS[18].vh >= 200, 'the stones are long');
   const longest = Math.max(...SECTIONS.map(s => s.vh));
-  assert.equal(SECTIONS[18].vh, longest, 'the stones are the longest section');
+  assert.equal(SECTIONS[SOLAR_U].vh, longest, 'the solar system is the longest section');
 });
 
 test('progressToU and uToProgress are inverse, monotone and clamped', () => {
@@ -43,27 +47,27 @@ test('progressToU and uToProgress are inverse, monotone and clamped', () => {
   for (let i = 0; i <= 10000; i++) {
     const p = i / 10000;
     const u = progressToU(p);
-    assert.ok(u >= 0 && u <= 20, `u ${u}`);
+    assert.ok(u >= 0 && u <= U_MAX, `u ${u}`);
     assert.ok(u >= last, 'monotone');
     last = u;
     assert.ok(Math.abs(uToProgress(u) - p) < 1e-12, `p ${p} -> u ${u} -> ${uToProgress(u)}`);
   }
   for (let i = 0; i <= 10000; i++) {
-    const u = (20 * i) / 10000;
+    const u = (U_MAX * i) / 10000;
     assert.ok(Math.abs(progressToU(uToProgress(u)) - u) < 1e-9, `u ${u}`);
   }
   assert.equal(progressToU(0), 0);
-  assert.equal(progressToU(1), 20);
+  assert.equal(progressToU(1), U_MAX);
   assert.equal(progressToU(-3), 0);
-  assert.equal(progressToU(7), 20);
+  assert.equal(progressToU(7), U_MAX);
   assert.equal(progressToU(Number.NaN), 0);
   assert.equal(uToProgress(0), 0);
-  assert.equal(uToProgress(20), 1);
+  assert.equal(uToProgress(U_MAX), 1);
   assert.equal(uToProgress(-1), 0);
   assert.equal(uToProgress(99), 1);
   assert.equal(uToProgress(Number.NaN), 0);
   // section i starts where its scroll starts, and u is linear in scroll inside a section
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < SECTION_COUNT; i++) {
     assert.ok(Math.abs(uToProgress(i) - SECTION_STARTS_VH[i] / totalVh()) < 1e-15);
     const { p0, p1 } = sectionRange(i);
     for (const f of [0.25, 0.5, 0.75]) assert.ok(Math.abs(progressToU(p0 + f * (p1 - p0)) - (i + f)) < 1e-9);
@@ -75,8 +79,9 @@ test('sectionAt floors and clamps; sectionRange matches the schedule', () => {
   assert.equal(sectionAt(0.999), 0);
   assert.equal(sectionAt(1), 1);
   assert.equal(sectionAt(19.5), 19);
-  assert.equal(sectionAt(20), 19);
-  assert.equal(sectionAt(25), 19);
+  assert.equal(sectionAt(U_MAX - 0.5), SECTION_COUNT - 1);
+  assert.equal(sectionAt(U_MAX), SECTION_COUNT - 1);
+  assert.equal(sectionAt(25), SECTION_COUNT - 1);
   assert.equal(sectionAt(-2), 0);
   assert.equal(sectionAt(Number.NaN), 0);
   const r = sectionRange(7);
@@ -84,7 +89,7 @@ test('sectionAt floors and clamps; sectionRange matches the schedule', () => {
   assert.equal(r.u1, 8);
   assert.equal(r.vh, SECTIONS[7].vh);
   assert.equal(r.startVh, SECTION_STARTS_VH[7]);
-  assert.throws(() => sectionRange(20), RangeError);
+  assert.throws(() => sectionRange(SECTION_COUNT), RangeError);
   assert.throws(() => sectionRange(1.5), RangeError);
 });
 
@@ -99,11 +104,11 @@ test('17 beat windows, each inside its section, never overlapping', () => {
   });
 });
 
-test('beatAt and beatOpacity follow the windows; hero, stones and coda have none', () => {
+test('beatAt and beatOpacity follow the windows; hero, stones, solar system and coda have none', () => {
   let prevOpacity = 0;
   const seen = new Set();
   for (let i = 0; i <= 40000; i++) {
-    const u = (20 * i) / 40000;
+    const u = (U_MAX * i) / 40000;
     const b = beatAt(u);
     const o = beatOpacity(u);
     assert.ok(Number.isInteger(b) && b >= -1 && b < 17);

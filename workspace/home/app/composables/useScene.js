@@ -33,6 +33,33 @@ export const stonesScreen = /** @type {import('vue').ShallowRef<unknown>} */ (sh
 /** The stone under the pointer on the canvas ('stone:enter' / 'stone:leave'), or null. */
 export const sceneHot = /** @type {import('vue').ShallowRef<string | null>} */ (shallowRef(null));
 
+/**
+ * @typedef {{ id: string, kind: 'planet' | 'creature' | 'moon', body: string, x: number, y: number,
+ *   r: number, radius: number, hit: number, depth: number, visible: boolean }} BodyScreen
+ * @typedef {import('../../engine/index.js').SceneBodyHit} BodyHit
+ * @typedef {'egg' | 'hatching' | 'hatched'} HatchState
+ */
+/** The last 'bodies:screen' payload (planets or creatures, and moons in a dive), or null. */
+export const bodiesScreen = /** @type {import('vue').ShallowRef<BodyScreen[] | null>} */ (shallowRef(null));
+/** The body under the pointer on the canvas ('body:enter' / 'body:leave'), or null. */
+export const bodyHot = /** @type {import('vue').ShallowRef<BodyHit | null>} */ (shallowRef(null));
+/**
+ * The solar system as the engine reports it: the body the camera is at or flying to
+ * (`dive`, null for the system), whether it has landed there, and the hatch. The hatch
+ * state outlives the scene: it is once per visit.
+ */
+export const solarState = reactive({
+  /** @type {string | null} */
+  dive: null,
+  landed: true,
+  /** @type {HatchState} */
+  hatch: /** @type {HatchState} */ ('egg'),
+});
+/** hatchScene() resolves by this at the latest (ms), whatever the engine does. */
+const HATCH_CAP_MS = 8000;
+/** diveScene() resolves by this at the latest (ms). */
+const DIVE_CAP_MS = 3500;
+
 let storyProgress = 0;
 /** @type {Set<(detail: { id: string, href?: string }) => void>} */
 const stoneClicks = new Set();
@@ -71,10 +98,17 @@ export function whenWebglDecided(timeout = 1500) {
  */
 export function attachScene(scene) {
   sceneRef.value = scene;
-  if (scene) safe(() => scene.setProgress(storyProgress));
-  else {
+  if (scene) {
+    safe(() => scene.setProgress(storyProgress));
+    if (solarState.hatch === 'hatched') safe(() => { void scene.hatch({ instant: true }).catch(() => {}); });
+  } else {
     stonesScreen.value = null;
     sceneHot.value = null;
+    bodiesScreen.value = null;
+    bodyHot.value = null;
+    solarState.dive = null;
+    solarState.landed = true;
+    if (solarState.hatch === 'hatching') solarState.hatch = 'hatched';
   }
 }
 
@@ -139,4 +173,119 @@ export function onSceneStoneClick(fn) {
 /** @param {{ id: string, href?: string }} detail */
 export function emitSceneStoneClick(detail) {
   for (const fn of [...stoneClicks]) fn(detail);
+}
+
+// ---- the solar system (§19) ----------------------------------------------------------------
+
+/**
+ * @template T
+ * @param {() => Promise<T> | T} call
+ * @param {number} cap ms
+ * @param {string} what
+ * @returns {Promise<void>} resolves when the call settles or after `cap`, never rejects
+ */
+function capped(call, cap, what) {
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, cap);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    try {
+      Promise.resolve(call()).then(done, error => {
+        console.error(`Home scene ${what} failed`, error);
+        done();
+      });
+    } catch (error) {
+      console.error(`Home scene ${what} failed`, error);
+      done();
+    }
+  });
+}
+
+/**
+ * A drag step on the solar system, CSS px since the last one.
+ * @param {number} dx @param {number} dy
+ */
+export function orbitScene(dx, dy) {
+  const scene = sceneRef.value;
+  if (scene) safe(() => scene.orbit(dx, dy));
+}
+
+/** The drag ended (the view coasts after a flick). */
+export function orbitSceneEnd() {
+  const scene = sceneRef.value;
+  if (scene) safe(() => scene.orbitEnd());
+}
+
+/**
+ * The planet, creature or moon under a point, or null.
+ * @param {number} x CSS px from the viewport's left
+ * @param {number} y CSS px from the viewport's top
+ * @returns {BodyHit | null}
+ */
+export function pickSceneBody(x, y) {
+  const scene = sceneRef.value;
+  if (!scene) return null;
+  try {
+    const hit = scene.pickBody(x, y);
+    return hit && typeof hit.id === 'string' ? hit : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keyboard focus on a body's label lights it like hover does (null clears).
+ * @param {string | null} id a stone id
+ */
+export function focusSceneBody(id) {
+  const scene = sceneRef.value;
+  if (scene) safe(() => scene.focusBody(id || null));
+}
+
+/**
+ * Flies to a body (a stone id), or back to the system with null. Resolves when the camera
+ * lands (or at once without a scene). Never rejects.
+ * @param {string | null} id
+ * @returns {Promise<void>}
+ */
+export function diveScene(id) {
+  const scene = sceneRef.value;
+  if (!scene) return Promise.resolve();
+  return capped(() => scene.dive(id), DIVE_CAP_MS, 'dive');
+}
+
+/**
+ * The wheel inside a dive. Returns true when it pushes out past the far end (the page
+ * then goes back to the system).
+ * @param {number} delta wheel deltaY in CSS px (positive: out)
+ */
+export function zoomScene(delta) {
+  const scene = sceneRef.value;
+  if (!scene) return false;
+  try {
+    return scene.zoom(delta) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The hatch: plays once per visit and resolves when it ends (at once with `instant`, or
+ * without a scene). Never rejects, and resolves within HATCH_CAP_MS whatever happens.
+ * @param {{ instant?: boolean }} [options]
+ * @returns {Promise<void>}
+ */
+export function hatchScene(options = {}) {
+  if (solarState.hatch === 'hatched') return Promise.resolve();
+  const scene = sceneRef.value;
+  if (!scene) {
+    solarState.hatch = 'hatched';
+    return Promise.resolve();
+  }
+  if (!options.instant) solarState.hatch = 'hatching';
+  return capped(() => scene.hatch({ instant: !!options.instant }), HATCH_CAP_MS, 'hatch').then(() => {
+    solarState.hatch = 'hatched';
+  });
 }

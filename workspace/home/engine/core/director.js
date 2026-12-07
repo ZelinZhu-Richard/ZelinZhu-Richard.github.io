@@ -4,7 +4,7 @@
 // tooth, and when the stones' screen report has changed. Imports only the pure timeline
 // and choreography modules (no three, no DOM, no clock).
 
-import { SECTIONS, U_MAX, beatOpacity, progressToU } from '../timeline/schedule.js';
+import { CODA_U, SECTIONS, U_MAX, beatOpacity, progressToU } from '../timeline/schedule.js';
 import { BEATS, CONTACT_U, TRANSITIONS } from '../choreo/choreography.mjs';
 
 /** The displayed story time follows the scroll on a critically damped spring. */
@@ -45,7 +45,13 @@ export const TRANSITION_PARAMS = Object.freeze({
   lift: Object.freeze({ dir: 1, travel: 0, feather: 0.55 }),
   reveal: Object.freeze({}),
   dissolve: Object.freeze({ feather: 0.2, lead: 0.4, lag: 0.25, close: 0.9, rise: Object.freeze([0.4, 0.84]), lum: Object.freeze([0.004, 0.12]), stretch: 0.8 }),
+  // the portal in and out of the orrery's centre globe (space <-> solar): the stage adds the
+  // globe's centre and radius from the space act every frame, and which side is inside
+  iris: Object.freeze({ feather: 0.06, fadeIn: 0.12 }),
 });
+
+/** u over which the coda's quiet zone comes up: as the camera pulls out of the globe. */
+export const CODA_QUIET_U = Object.freeze([CODA_U + 0.05, CODA_U + 0.35]);
 
 /** Quiet-zone dimming under text (post.finish quietZones.strength at full beat opacity). */
 export const QUIET_STRENGTH = 0.62;
@@ -60,26 +66,31 @@ export function targetU(mode, progress) {
 }
 
 /**
- * Where each act is on the story line [u0, u1): from its first section (or the start of the
- * transition that brings it in) to the end of its last section.
- * @returns {Record<string, [number, number]>}
+ * Where each act is on the story line, as one or more spans [u0, u1): each run of its
+ * sections, from the start of the transition that brings it in to the end of the run. An
+ * act can come back (space: the orrery, then the coda after the solar system).
+ * @returns {Record<string, [number, number][]>}
  */
 export function actSpans() {
-  /** @type {Record<string, [number, number]>} */
+  /** @type {Record<string, [number, number][]>} */
   const spans = {};
   SECTIONS.forEach((s, i) => {
-    const span = spans[s.act];
-    if (!span) spans[s.act] = [i, i + 1];
-    else span[1] = i + 1;
+    const list = (spans[s.act] ||= []);
+    const last = list[list.length - 1];
+    if (last && last[1] === i) last[1] = i + 1;
+    else list.push([i, i + 1]);
   });
   for (const tr of TRANSITIONS) {
-    const span = spans[tr.to];
+    const span = (spans[tr.to] || []).find(([a]) => a === tr.u[1]);
     if (span) span[0] = Math.min(span[0], tr.u[0]);
   }
   return spans;
 }
 
 const SPANS = actSpans();
+
+/** Distance from v to one span; spans are half-open except one ending at U_MAX (the coda's end). */
+const spanDist = (/** @type {number} */ v, /** @type {[number, number]} */ [a, b]) => (v < a ? a - v : v < b || (b >= U_MAX && v <= b) ? 0 : Math.max(v - b, 1e-9));
 
 /**
  * Acts in order of their distance (section units) from u; 0 for every act on screen at u.
@@ -89,9 +100,8 @@ const SPANS = actSpans();
 export function actsByDistance(u) {
   const v = Number.isFinite(u) ? Math.min(U_MAX, Math.max(0, u)) : 0;
   return Object.entries(SPANS)
-    // spans are half-open except the last, which holds u = U_MAX (the coda's end)
-    .map(([id, [a, b]]) => ({ id, dist: v < a ? a - v : v < b || (b >= U_MAX && v <= b) ? 0 : Math.max(v - b, 1e-9) }))
-    .sort((x, y) => x.dist - y.dist || SPANS[x.id][0] - SPANS[y.id][0]);
+    .map(([id, list]) => ({ id, dist: Math.min(...list.map(span => spanDist(v, span))) }))
+    .sort((x, y) => x.dist - y.dist || SPANS[x.id][0][0] - SPANS[y.id][0][0]);
 }
 
 /**
@@ -117,7 +127,8 @@ function smoothstep(a, b, x) {
 
 /**
  * Where the text sits at u, as NDC rects with how strongly to keep them quiet: the beat in
- * view (faded with it), and the coda's own zone (`coda`, NDC per viewport) from u 19 on.
+ * view (faded with it), and the coda's own zone (`coda`, NDC per viewport) once the camera
+ * has pulled back out of the globe.
  * @param {number} u
  * @param {number} beat frame.beat
  * @param {'land' | 'port'} viewport
@@ -129,8 +140,8 @@ export function quietAt(u, beat, viewport, coda = null) {
     const k = beatOpacity(u);
     return k > 0 ? { ndc: BEATS[beat].quiet[viewport], k } : null;
   }
-  if (coda && u >= 19) {
-    const k = smoothstep(19, 19.3, u);
+  if (coda && u >= CODA_QUIET_U[0]) {
+    const k = smoothstep(CODA_QUIET_U[0], CODA_QUIET_U[1], u);
     return k > 0 ? { ndc: coda[viewport], k } : null;
   }
   return null;
@@ -211,7 +222,7 @@ export function stonesChanged(prev, next, tol = 0.25) {
   for (let i = 0; i < next.length; i++) {
     const a = prev[i];
     const b = next[i];
-    if (a.id !== b.id || a.visible !== b.visible) return true;
+    if (a.id !== b.id || a.visible !== b.visible || a.kind !== b.kind) return true;
     if (Math.abs(a.x - b.x) > tol || Math.abs(a.y - b.y) > tol || Math.abs(a.radius - b.radius) > tol) return true;
   }
   return false;

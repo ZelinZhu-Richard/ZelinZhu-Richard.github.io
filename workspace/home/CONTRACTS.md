@@ -7,7 +7,7 @@ Three boundaries: the engine facade (app to engine), the window contract (page t
 The app imports only `engine/index.js`, and only through a dynamic `import()` in `SceneCanvas.client.vue`. Importing the facade needs no packages. three.js is reached only from `load()`, through `engine/stage.js`, and lands in its own chunk, `_home/three.[hash].js`. All randomness comes from `engine/core/rng.js` (`rngFor(seed, key)`, sfc32), never from `Math.random`.
 
 ```js
-const scene = createHomeScene({ canvas, mode, stones, assetsBase, quality, reducedMotion, still });
+const scene = createHomeScene({ canvas, mode, stones, moons, assetsBase, quality, reducedMotion, still });
 ```
 
 | Option | Type | Default | Meaning |
@@ -15,12 +15,13 @@ const scene = createHomeScene({ canvas, mode, stones, assetsBase, quality, reduc
 | `canvas` | `HTMLCanvasElement` | required | The one fixed, full-viewport canvas. The app sizes its backing store (device pixel ratio capped at 2). |
 | `mode` | `'story' \| 'contact'` | `'story'` | `/` is story, `/contacts/` is contact. |
 | `stones` | `{ id, title, subtitle, href }[]` | `[]` | The seven stones in order (`content.stones`). |
+| `moons` | `{ [stoneId]: { id, href }[] }` | `{}` | Each section's subpages, drawn as the moons of its planet in a dive (`content.solar.bodies[id].moons`). Keys must be stone ids. |
 | `assetsBase` | string ending in `/` | `'/home-assets/'` | Where generated engine assets are fetched from. |
 | `quality` | `'auto' \| 'high' \| 'medium' \| 'low'` | `'auto'` | `auto` lets the engine pick and change tiers. |
 | `reducedMotion` | boolean | `false` | From `prefers-reduced-motion`. Means no camera flights and no idle motion. |
 | `still` | boolean | `false` | Deterministic still frames for screenshots. No time-based animation. |
 
-Unknown modes, qualities, events or stone ids throw `TypeError`. After `dispose()` every method is a no-op, and `load()` rejects.
+Unknown modes, qualities, events, stone or body ids throw `TypeError`. After `dispose()` every method is a no-op, and `load()` rejects.
 
 | Method | Meaning |
 |---|---|
@@ -31,9 +32,16 @@ Unknown modes, qualities, events or stone ids throw `TypeError`. After `dispose(
 | `pick(x, y)` | The stone id under that point, or `null`. |
 | `focusStone(id \| null)` | Highlights a stone, for keyboard focus on its DOM link. `null` clears it. |
 | `async release(id)` | Plays the stone's "open" beat. Resolves when the app may navigate to its `href`. Resolves at once under reduced motion. |
+| `orbit(dx, dy)` | A drag step on the solar system (§19), in CSS pixels since the last one. Turns the view round the sun; ignored until the visitor's camera is in (`explore`), in a dive and while the hatch plays. |
+| `orbitEnd()` | The drag ended. A flick coasts (inertia); a drag that had stopped does not. |
+| `pickBody(x, y)` | `{ id, kind, body }` under that point, or `null`: a `'planet'` before the hatch, a `'creature'` after it (id and body are the stone id), or a `'moon'` in a dive (id is the moon's, body its planet's). |
+| `focusBody(id \| null)` | Lights a body as hover does, for keyboard focus on its label. |
+| `async dive(id \| null)` | Flies to a body (about 1.2 s), or back to the system with `null`. Resolves when the camera lands, when another dive replaces it, or after 3.2 s at the latest. Lands at once under reduced motion. |
+| `zoom(delta)` | The wheel inside a dive (`deltaY` in CSS pixels, positive is out). Returns `true` when it keeps pushing out past the far end: the app takes that as "back to the system". |
+| `async hatch({ instant? })` | Plays the hatch once per visit (about 6 s, on the wall clock, so a hidden tab cannot stall it) and resolves at its end, 7.5 s at the latest. `instant` (and reduced motion, and still frames) jumps to the end. Asked for before `load()`, the first frame opens hatched. |
 | `setSound(on)` | The engine's own sounds (the hover notes, the release, the crank ticks, the lights) on or off. The ambient music is the app's, not the engine's (section 5). |
 | `pause()` / `resume()` | Stop and restart the frame loop (hidden tab, off-screen). |
-| `stats()` | `{ version, mode, progress, tier, quality, loaded, paused, disposed, sound, focused, stones, frames, drawCalls, triangles, reducedMotion, still, three }`. |
+| `stats()` | `{ version, mode, progress, tier, quality, loaded, paused, disposed, sound, focused, stones, frames, drawCalls, triangles, reducedMotion, still, three, hatched, dive }`. |
 | `dispose()` | Frees GPU resources and listeners. Idempotent. |
 | `on(event, fn)` | Subscribes and returns an unsubscribe function. |
 
@@ -44,6 +52,11 @@ Unknown modes, qualities, events or stone ids throw `TypeError`. After `dispose(
 | `stone:leave` | `{ id }` | *Planned.* Pointer leaves it. |
 | `stone:click` | `{ id, href }` | *Planned.* A stone is clicked on the canvas. The app awaits `release(id)` and then navigates. |
 | `stones:screen` | `{ id, x, y, radius, visible }[]` | *Planned.* Stone positions on screen in CSS pixels, emitted when they change, so DOM labels and links can follow. |
+| `bodies:screen` | `{ id, kind, body, x, y, r, radius, hit, depth, visible }[]` | The solar system's planets (or creatures) and, in a dive, the moons, on screen in CSS pixels, emitted when they change. Visible only while the visitor can act (`explore`), not during the hatch, and in a dive only the dived-to body and its moons. One more entry is the sun (`id` and `kind` `'sun'`, `r` its glow, `radius` its disc, `hit` 0): it is never picked, and the page keeps labels out of its glow. |
+| `body:enter` | `{ id, kind, body }` | The pointer moves onto a body or moon. |
+| `body:leave` | `{ id, kind, body }` | It leaves it. |
+| `dive` | `{ id, phase }` | `phase: 'start'` when a flight to `id` begins (`id: null`: back to the system), `'end'` when it lands. |
+| `hatch` | `{ phase }` | `'start'` and `'end'` of the hatch. After `'end'` the creatures are the click targets for the rest of the visit. |
 | `beat` | `{ index, id, tone? }` | *Planned.* The story enters chapter `index` (0-based), whose id is `id` (for example `'c05'`). An optional `tone` updates the window contract. |
 | `tier` | `{ tier, reason }` | *Planned.* Auto quality changed tier (`high`, `medium` or `low`). |
 | `contextlost` | `{}` | *Planned.* The WebGL context was lost. The app sets `data-home-webgl="lost"`. |
@@ -95,6 +108,7 @@ URL parameters, for screenshots and debugging: `?still` turns on still mode, and
   hero: { name, line },
   chapters: [{ id: 'c01', text }, /* … 'c17' */],
   stones: [{ id, title, subtitle, href }],          // PARTS order
+  solar: { bodies: { [stoneId]: { planet, creature, creatureZh, moons: [{ id, title, href }] } }, ui: { … } },
   contact: { lines: [string], links: [{ id, label, href }] } }  // email, x, github, linkedin
 ```
 

@@ -50,6 +50,14 @@ float postHash12(vec2 p) {
 //               uQ: t window in which space comes up, log2 luminance of the
 //               lead's dark and bright ends; uK: horizontal stretch, radius
 //               of the luminance taps (fraction of the height)
+//   5 iris      a portal: a soft disc round a focus (the orrery's centre globe)
+//               holds one image inside, the other outside. Opening, it grows
+//               from the globe's own outline past the farthest corner, its
+//               radius growing geometrically so it reads as flying in; the
+//               inside image fades up over the first stretch so nothing pops.
+//               uFocus: centre (uv), the globe's radius and the reach (heights);
+//               uP: feather (fraction of the radius), fade-in length (of the
+//               opening), side (+1: B inside, -1: A inside)
 // uMix is 0 (A) .. 1 (B); post.js never runs this with uMix at 0 or 1.
 const COMPOSE_FRAG = /* glsl */ `
 #ifndef KIND
@@ -121,6 +129,21 @@ void main() {
   float lag = uP.z * (1.0 - key) * smoothstep(0.0, 0.25, rho);
   float wb = smoothstep(R + lag - f, R + lag + f, rr) * smoothstep(uQ.x, uQ.y, t);
   col = a * wa + b * wb;
+#elif KIND == 5
+  vec3 a = texture2D(tA, uv).rgb;
+  vec3 b = texture2D(tB, uv).rgb;
+  // side > 0: the act that owns the globe is A (it is outside) and B opens out of it;
+  // side < 0: A is the inside, closing back into B's globe
+  float inB = step(0.0, uP.z);
+  float open = mix(1.0 - t, t, inB);
+  float r0 = max(uFocus.z, 0.002);
+  float R = r0 * pow(max(uFocus.w, r0) * (1.0 + 2.0 * uP.x) / r0, open);
+  float d = length((uv - uFocus.xy) * vec2(uAspect, 1.0));
+  float f = max(uP.x * R, 0.0015);
+  float inside = (1.0 - smoothstep(R - f, R + f, d)) * smoothstep(0.0, max(uP.y, 0.001), open);
+  vec3 cin = mix(a, b, inB);
+  vec3 cout = mix(b, a, inB);
+  col = mix(cout, cin, inside);
 #else
   col = texture2D(tA, uv).rgb;
 #endif
@@ -282,7 +305,7 @@ void main() {
 export const SHADERS = Object.freeze({ VERT, COMPOSE_FRAG, BRIGHT_FRAG, COPY_FRAG, BLUR_FRAG, FINISH_FRAG });
 
 /** Compose program per transition kind (the KIND define). */
-export const COMPOSE_KINDS = Object.freeze({ copy: 0, fade: 1, lift: 2, reveal: 3, dissolve: 4 });
+export const COMPOSE_KINDS = Object.freeze({ copy: 0, fade: 1, lift: 2, reveal: 3, dissolve: 4, iris: 5 });
 
 /** Size of the quiet-zone uniform array (QUIET_N in FINISH_FRAG). */
 export const QUIET_N = 12;

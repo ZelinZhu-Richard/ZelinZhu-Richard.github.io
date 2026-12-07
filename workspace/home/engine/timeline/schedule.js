@@ -1,8 +1,9 @@
-// The scroll schedule: twenty sections (hero, the 17 text beats, stones, coda), how far
-// the reader scrolls through each, and the map between page progress p and story time u.
+// The scroll schedule: twenty-one sections (hero, the 17 text beats, stones, the solar
+// system, coda), how far the reader scrolls through each, and the map between page
+// progress p and story time u.
 // Pure: no imports, no globals, no clock, no DOM.
 //
-// u runs from 0 to 20 in section units: section i is u in [i, i + 1). Inside a section u
+// u runs from 0 to U_MAX (21) in section units: section i is u in [i, i + 1). Inside a section u
 // moves linearly with scroll, so a section's `vh` is its scroll length in viewport heights.
 //
 // The page contract: p = scrollY / (scrollHeight - innerHeight), 0 at the top and 1 at the
@@ -12,16 +13,16 @@
 // viewport exactly when u = i.
 
 /**
- * @typedef {'plate' | 'gears' | 'room' | 'space'} ActId
+ * @typedef {'plate' | 'gears' | 'room' | 'space' | 'solar'} ActId
  * @typedef {Readonly<{ id: string, act: ActId, vh: number }>} Section
  * @typedef {Readonly<{ index: number, id: string, section: number, u0: number, u1: number, in1: number, out0: number }>} BeatWindow
  */
 
 /** Story time runs from 0 to U_MAX. */
-export const U_MAX = 20;
+export const U_MAX = 21;
 
 /** The sections in order. */
-export const SECTION_COUNT = 20;
+export const SECTION_COUNT = 21;
 
 /** The text beats: chapters c01..c17 sit in sections 1..17. */
 export const BEAT_COUNT = 17;
@@ -29,8 +30,9 @@ export const BEAT_COUNT = 17;
 /**
  * Scroll lengths in viewport heights. Single words are short (§4-6); the ride round a
  * full revolution (§7) is longer so the camera turns at most about 2 degrees per
- * viewport height; the room's body-text chapters (§13-16), the dissolve (§17) and the
- * stones (§18) are the longest.
+ * viewport height; the room's body-text chapters (§13-16), the dissolve (§17), the
+ * stones (§18) and the solar system (§19, where the visitor explores and the eggs hatch)
+ * are the longest.
  * @type {ReadonlyArray<Section>}
  */
 export const SECTIONS = Object.freeze([
@@ -52,11 +54,25 @@ export const SECTIONS = Object.freeze([
   ['c15', 'room', 180], //    15  Building in the open
   ['c16', 'room', 180], //    16  Bringing people together
   ['c17', 'room', 200], //    17  lamp off, the room thins away into space
-  ['stones', 'space', 280], // 18  the seven stones
-  ['coda', 'space', 130], //  19  the rings seal (contact)
+  ['stones', 'space', 260], // 18  the seven stones, then the push into the centre globe
+  ['solar', 'solar', 360], // 19  the solar system inside the globe; the eggs hatch at HATCH_U
+  ['coda', 'space', 130], //  20  back out through the globe; the rings seal (contact)
 ].map(([id, act, vh]) => Object.freeze({ id: /** @type {string} */ (id), act: /** @type {ActId} */ (act), vh: /** @type {number} */ (vh) })));
 
 const TOTAL_VH = SECTIONS.reduce((sum, s) => sum + s.vh, 0);
+
+/** The coda's section index: its first story time (the last section). */
+export const CODA_U = SECTION_COUNT - 1;
+
+/** The solar system's section index (§19). */
+export const SOLAR_U = SECTIONS.findIndex(s => s.id === 'solar');
+
+/**
+ * Story time of the hatch: the page holds the scroll here until the eggs have hatched
+ * (once a visit), then the creatures replace the planets. Inside the solar section, after
+ * the system has opened out and the visitor has had room to explore it.
+ */
+export const HATCH_U = SOLAR_U + 0.5;
 
 /** Where each section starts on the scroll, in viewport heights (SECTION_COUNT + 1 entries; the last is the total). */
 export const SECTION_STARTS_VH = Object.freeze(SECTIONS.reduce((starts, s, i) => (starts.push(starts[i] + s.vh), starts), [0]));
@@ -78,7 +94,7 @@ const finite = (x, fallback) => (Number.isFinite(x) ? x : fallback);
 /**
  * Story time for a page progress. p is clamped to [0, 1]; NaN reads as 0.
  * @param {number} p
- * @returns {number} u in [0, 20]
+ * @returns {number} u in [0, U_MAX]
  */
 export function progressToU(p) {
   const x = clamp(finite(p, 0), 0, 1) * TOTAL_VH;
@@ -94,7 +110,7 @@ export function progressToU(p) {
 }
 
 /**
- * Page progress for a story time. u is clamped to [0, 20]; NaN reads as 0.
+ * Page progress for a story time. u is clamped to [0, U_MAX]; NaN reads as 0.
  * @param {number} u
  * @returns {number} p in [0, 1]
  */
@@ -106,7 +122,8 @@ export function uToProgress(u) {
 }
 
 /**
- * The section a story time falls in: floor(u), clamped to 0..19 (u = 20 is the coda's end).
+ * The section a story time falls in: floor(u), clamped to 0..SECTION_COUNT - 1 (u = U_MAX is
+ * the coda's end).
  * @param {number} u
  * @returns {number}
  */
@@ -117,7 +134,7 @@ export function sectionAt(u) {
 
 /**
  * Scroll metrics of one section.
- * @param {number} i section index 0..19
+ * @param {number} i section index 0..SECTION_COUNT - 1
  * @returns {{ u0: number, u1: number, p0: number, p1: number, startVh: number, vh: number }}
  */
 export function sectionRange(i) {
@@ -155,7 +172,7 @@ export const BEAT_WINDOWS = Object.freeze(Array.from({ length: BEAT_COUNT }, (_,
 }));
 
 /**
- * The text beat in view at u, or -1 (the hero, the stones, the coda, and the short gaps
+ * The text beat in view at u, or -1 (the hero, the stones, the solar system, the coda, and the short gaps
  * at section edges).
  * @param {number} u
  * @returns {number} beat index 0..16, or -1

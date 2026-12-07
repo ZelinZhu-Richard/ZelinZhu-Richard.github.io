@@ -1,4 +1,4 @@
-// Act 4, real space (sections 17-19, and the /contacts/ page). The room goes
+// Act 4, real space (sections 17-18 and the coda, §20, and the /contacts/ page). The room goes
 // dark round the instrument (engine/post 'dissolve') and the instrument floats
 // out into the galaxy. Its brass fades to the engraved line look, the seven
 // arms swing out to the ending layout and the seven spheres are the site's
@@ -6,7 +6,9 @@
 // aurora green), and reported on screen for the DOM labels. In contact mode
 // the rings close into one sealed sphere. The sky sways very slightly and the
 // camera shifts a little with the pointer; neither happens under reduced
-// motion.
+// motion. At the end of §18 a long lens closes on the armillary's centre globe and the
+// solar act opens out of it (engine/post 'iris', centred by globeFocus()); the coda pulls
+// back out of it.
 //
 // The sky is one sky from the window to the ending. Through the dissolve it is
 // the room window's own sky, registered: the same stars, band and aurora as
@@ -28,7 +30,8 @@
 import { BEATS, ROOM_INSTRUMENT } from '../choreo/choreography.mjs';
 import { orbitPose } from '../choreo/rig.mjs';
 import { beatOpacity } from '../timeline/schedule.js';
-import { FINAL_VIEWS, STONES } from '../instrument/layout.js';
+import { CODA_QUIET_U } from '../core/director.js';
+import { ARMILLARY, FINAL_VIEWS, STONES } from '../instrument/layout.js';
 import { tierSettings } from '../quality/tiers.js';
 import { DEG, clamp01, smoothstep, lerp, hexLinear, lightDir, isRect, INK } from './shared/math.js';
 import { resolveCamera, applyFrameCamera, aspectOf, cameraBasis } from './shared/camera.js';
@@ -111,8 +114,11 @@ export const ENDING_SKY = Object.freeze({
     ]),
   }),
 });
-/** u over which the nebula fades as the camera turns to the sealed sphere (it would sit behind it). */
-const NEBULA_OUT = Object.freeze([18.88, 19.2]);
+/**
+ * u over which the nebula fades: as the long lens closes on the centre globe (it would swell
+ * across the frame), and so it is gone for the coda (it would sit behind the sealed sphere).
+ */
+const NEBULA_OUT = Object.freeze([18.56, 18.8]);
 /** The instrument as the dissolve's iris sees it: a sphere round its middle (instrument units). */
 const FOCUS = Object.freeze({ centre: Object.freeze([0, 2.75, 0]), radius: 3.1 });
 
@@ -452,7 +458,7 @@ export function createSpaceAct(ctx) {
     const beat = Number.isInteger(frame.beat) ? frame.beat : -1;
     const bq = beat >= 0 && BEATS[beat] ? BEATS[beat].quiet[vp] : null;
     if (bq && isRect(bq)) sky.setQuietZone(bq, 0.85 * beatOpacity(u));
-    else if (u >= 19) sky.setQuietZone(CODA_QUIET[vp], 0.85 * smoothstep(19.0, 19.3, u));
+    else if (u >= CODA_QUIET_U[0]) sky.setQuietZone(CODA_QUIET[vp], 0.85 * smoothstep(CODA_QUIET_U[0], CODA_QUIET_U[1], u));
     else sky.setQuietZone(null);
   }
 
@@ -564,6 +570,26 @@ export function createSpaceAct(ctx) {
       focusAt.set(c[0], c[1], c[2]).project(use);
       if (!Number.isFinite(focusAt.x) || !Number.isFinite(focusAt.y)) return null;
       return { x: focusAt.x, y: focusAt.y, r: Math.min(r, 1) };
+    },
+    /**
+     * Where the armillary's centre globe is on screen in this frame, for the iris into and
+     * out of the solar system: NDC x, y (y up) and its radius as a fraction of the screen
+     * height. Null if it is behind the camera.
+     * @param {any} frame
+     * @param {any} cam
+     * @returns {{ x: number, y: number, r: number } | null}
+     */
+    globeFocus(frame, cam) {
+      if (!frame) return null;
+      const { use } = placeCamera(frame, cam, null);
+      const c = ARMILLARY.c;
+      focusAt.set(c[0], c[1], c[2]).applyMatrix4(use.matrixWorldInverse);
+      const depth = -focusAt.z;
+      if (!(depth > 1e-3)) return null;
+      const r = (ARMILLARY.globeR * use.projectionMatrix.elements[5]) / depth / 2;
+      focusAt.set(c[0], c[1], c[2]).project(use);
+      if (!Number.isFinite(focusAt.x) || !Number.isFinite(focusAt.y)) return null;
+      return { x: focusAt.x, y: focusAt.y, r: Math.min(r, 2) };
     },
     /** Suggested film-finish options (the stage may ignore them): the galaxy core and spike stars glow from 0.7. */
     finishHints() {

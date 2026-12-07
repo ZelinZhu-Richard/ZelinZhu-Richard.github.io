@@ -3,7 +3,7 @@
 // modules/site-content.js serialises it into #build/site-content.mjs at build time,
 // so the app bundle never imports PARTS or LINKS from outside workspace/home.
 import { PARTS } from '../stones/parts.mjs';
-import { LINKS } from '../../site/content.mjs';
+import { LINKS, PUBLICATIONS } from '../../site/content.mjs';
 // Richard's playlist: the site names it in this one file (workspace/spotify/README.md).
 import { EMBED_URL, PLAYLIST_ID, PLAYLIST_URL } from '../spotify/config.mjs';
 
@@ -56,6 +56,13 @@ const CONTACT_LINKS = [
  *   openPlaylist: string, playerTitle: string, soundOffNotice: string, playerClosedNotice: string,
  * }} UiWords
  * @typedef {{ playlistId: string, embedUrl: string, playlistUrl: string }} SpotifyPlaylist
+ * @typedef {{ id: string, title: string, href: string }} SolarMoon
+ * @typedef {{ planet: string, creature: string, creatureZh: string, moons: SolarMoon[] }} SolarBody
+ * @typedef {{
+ *   label: string, hintEgg: string, hintHatched: string, hatching: string, hatched: string,
+ *   enter: string, back: string, moons: string, noMoons: string, zoom: string, planet: string, creature: string,
+ * }} SolarWords
+ * @typedef {{ bodies: Record<string, SolarBody>, ui: SolarWords }} SolarContent
  * @typedef {{
  *   meta: { home: PageMeta, contact: PageMeta },
  *   hero: { name: string, line: string },
@@ -63,9 +70,71 @@ const CONTACT_LINKS = [
  *   stones: Stone[],
  *   contact: { lines: string[], links: ContactLink[] },
  *   spotify: SpotifyPlaylist,
+ *   solar: SolarContent,
  *   ui: UiWords,
  * }} HomeContent
  */
+
+/**
+ * The solar system (§19): one planet per stone, in stone order, the constellation creature
+ * that hatches from it, and its moons, which are the section's subpages. Moons are public
+ * pages the site already lists (workspace/palette/index.mjs siteIndex(); tests/content.test.mjs
+ * checks), never an unlisted page, and never read from the blog dynamically. Daily has none.
+ * @type {ReadonlyArray<[string, string, string, string, ReadonlyArray<[string, string, string]>]>}
+ */
+const SOLAR_BODIES = [
+  ['about', 'Earth', 'Kun-Peng', '鲲鹏', [
+    ['cv', 'CV', LINKS.resume],
+    ['skills', 'Skills', '/skills/'],
+    ['stars', 'GitHub stars', '/github/stars/'],
+    ['contact', 'Contact', '/contacts/'],
+  ]],
+  ['projects', 'Mars', 'Azure Dragon', '青龙', [
+    ['nexus-tensor-alpha', 'Nexus Tensor Alpha', '/projects/#nexus-tensor-alpha'],
+    ['equalvoice', 'EqualVoice', '/projects/#equalvoice'],
+    ['apex-analysis', 'Apex Analysis', '/projects/#apex-analysis'],
+  ]],
+  ['research', 'Jupiter', 'Black Tortoise', '玄武', [
+    // The newest poster (site/content.mjs PUBLICATIONS), off-site.
+    ...PUBLICATIONS.slice(0, 1).map(p => /** @type {[string, string, string]} */ (['poster', 'Research poster', p.href])),
+    ['research-stack', 'Research Stack', '/github/stars/research/'],
+  ]],
+  ['art', 'Neptune', 'Vermilion Bird', '朱雀', [
+    ['neon-rain', 'Neon Rain', '/video/'],
+    ['sunflower', 'Sunflower', '/video/sunflower/'],
+    ['portrait', 'Living portrait', '/art/#portrait'],
+    ['zoom', 'All the Way Down', '/art/zoom/'],
+  ]],
+  ['fun', 'Saturn', 'Nine-tailed Fox', '九尾狐', [
+    ['paper-piano', 'Paper Piano', '/ppiano/'],
+    ['gym', 'Gym', '/gym/'],
+    ['domain-expansion', 'Domain Expansion', '/domainexp/'],
+    ['flash', 'Flash', '/flash/'],
+  ]],
+  ['blog', 'Venus', 'Qilin', '麒麟', [
+    ['rss', 'RSS feed', '/blog/feed.xml'],
+  ]],
+  ['daily', 'Mercury', 'White Tiger', '白虎', []],
+];
+
+/**
+ * The solar system's words (StorySolar.vue). `{title}` in a template is the section's title.
+ * The two announcements are read out, politely, as the hatch starts and ends.
+ */
+const SOLAR_UI = {
+  label: 'The solar system: seven sections',
+  hintEgg: 'Drag to turn the system · choose a planet',
+  hintHatched: 'Drag to turn the system · choose a creature',
+  hatching: 'The planets are hatching.',
+  hatched: 'Seven creatures hatched. Choose one to explore.',
+  enter: 'Enter {title}',
+  back: 'Back to the system',
+  moons: 'Moons',
+  noMoons: 'No moons yet',
+  zoom: 'Scroll to zoom · keep going out to return',
+  planet: 'Planet',
+  creature: 'Creature',
+};
 
 /** The small words of the interface: buttons, cues and accessible names. */
 const UI = {
@@ -128,6 +197,15 @@ export function homeContent() {
         .map(([id, label, href]) => ({ id, label, href: href(LINKS[id]) })),
     },
     spotify: { playlistId: PLAYLIST_ID, embedUrl: EMBED_URL, playlistUrl: PLAYLIST_URL },
+    solar: {
+      bodies: Object.fromEntries(SOLAR_BODIES.map(([id, planet, creature, creatureZh, moons]) => [id, {
+        planet,
+        creature,
+        creatureZh,
+        moons: moons.map(([moon, title, href]) => ({ id: moon, title, href })),
+      }])),
+      ui: { ...SOLAR_UI },
+    },
     ui: { ...UI },
   };
 }

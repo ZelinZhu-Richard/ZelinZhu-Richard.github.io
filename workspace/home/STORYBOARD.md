@@ -1,6 +1,6 @@
 # Storyboard: The Instrument
 
-One continuous scroll. It ends on the finished instrument floating in space with its seven spheres, which are the seven stones. Scrolling is the crank: every gear position is a function of scroll.
+One continuous scroll. It reaches the finished instrument floating in space with its seven spheres, which are the seven stones; then the camera dives into its centre globe, where a real solar system opens, one planet per stone, that the visitor can explore and that hatches into seven constellation creatures. Scrolling is the crank: every gear position is a function of scroll.
 
 The look is ART.md's night and ink, engraved: hatching, clean ink outlines, one orange accent per frame. New for this concept: a star field behind everything in the space frames (small ink points of three sizes, sparse, a faint denser band; no colour, no glow, no nebula clouds).
 
@@ -17,7 +17,7 @@ Richard's interests: management science and engineering (decisions under uncerta
 
 ## Sequence
 
-Section numbers match the 20 scroll sections (hero, 17 text beats, stones, coda).
+Section numbers match the 21 scroll sections (hero, 17 text beats, stones, solar, coda).
 
 ### Act 1 · The plate (flat)
 | § | Text | Frame |
@@ -52,9 +52,10 @@ Section numbers match the 20 scroll sections (hero, 17 text beats, stones, coda)
 | § | Text | Frame |
 |---|---|---|
 | 17 | Explore the work. *Follow the curiosity.* | The lamp clicks off. The desk, window frame and walls thin to outlines and are gone. The stars from the window are now all around. |
-| 18 stones | 01 About … 07 Daily | **The final frame.** The complete instrument floating in a star field, seven engraved spheres on seven arms in orbit, each labelled. Hover a sphere: its arm swings forward and its ring turns orange. |
-| 19 coda | Contact | Rings close into one sealed sphere among the stars (also the `/contacts/` mode). |
+| 18 stones | 01 About … 07 Daily | The complete instrument floating in a star field, seven engraved spheres on seven arms in orbit, each labelled and clickable. Hover a sphere: its arm swings forward and its ring turns orange. Scrolling on, a long lens pushes through the rings into the small centre globe. |
+| 19 solar | The solar system | An iris opens out of the globe: inside it is the sun, and the seven planets swing out to their orbits (Earth · About, Mars · Projects, Jupiter · Research, Neptune · Art, Saturn · Fun, Venus · Blog, Mercury · Daily), real planets built in code. Drag to look round the sun; click a planet and the camera dives to it, its moons are the section's subpages, a panel offers "Enter"; the dive lets the rest of the system go (orbit lines fade, the sun recedes out of the shot, the other creatures dim). Halfway through (u 19.5) the scroll holds once for the hatch (about 6 s, unskippable): each planet rocks like an egg, cracks with light, flashes, splits, and star dust draws a constellation creature (Kun-Peng, Azure Dragon, Black Tortoise, Vermilion Bird, Nine-tailed Fox, Qilin, White Tiger). From then on the creatures are what you click. |
+| 20 coda | Contact | The camera pulls back out through the globe; the rings close into one sealed sphere among the stars (also the `/contacts/` mode). |
 
 ## Storyboard stills to render
 
-Ten frames, desktop 1440×900 and phone 390×844: `point` (§0), `plate` (§2), `lift` (§3), `inside` (§6), `falsespace` (§9), `desk` (§11), `object-scale` (§15), `dissolve` (§17), `final` (§18), `final-hover` (§18, About hovered), `contact` (§19).
+Ten frames, desktop 1440×900 and phone 390×844: `point` (§0), `plate` (§2), `lift` (§3), `inside` (§6), `falsespace` (§9), `desk` (§11), `object-scale` (§15), `dissolve` (§17), `final` (§18), `final-hover` (§18, About hovered), `system` (§19), `dive-earth` and `dive-saturn` (§19), `hatch` (§19, three moments), `creatures` (§19, after the hatch), `contact` (§20).

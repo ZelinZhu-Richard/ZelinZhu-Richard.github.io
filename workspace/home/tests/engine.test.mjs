@@ -6,16 +6,17 @@ import { fileURLToPath } from 'node:url';
 import { createHomeScene } from '../engine/index.js';
 import { rngFor, sfc32, hash128 } from '../engine/core/rng.js';
 import { createTweener, springAtRest, springStep } from '../engine/core/motion.js';
+import { DIVE, EXPLORE_MIN, ORBIT, PITCH_LIMIT, ZOOM, createSolarControl } from '../engine/core/solar.js';
 import { SPRING, actSpans, actsByDistance, completeFinish, mixFinish, ndcToCss, quietAt, stonesChanged, targetU, toothIndex } from '../engine/core/director.js';
 import { createTimeline } from '../engine/timeline/evaluate.js';
-import { SECTIONS, U_MAX, uToProgress } from '../engine/timeline/schedule.js';
+import { CODA_U, SECTIONS, U_MAX, uToProgress } from '../engine/timeline/schedule.js';
 import { ACTS, CHOREOGRAPHY, CONTACT_U, ROOM_INSTRUMENT, TRANSITIONS } from '../engine/choreo/choreography.mjs';
 import { ANCHOR_DEFAULTS, instrumentFrame } from '../engine/acts/room/classify.js';
 import { SCENE_EVENTS, homeRouteOf } from '../contract.mjs';
 import { homeContent } from '../content.mjs';
 
 const HOME = fileURLToPath(new URL('..', import.meta.url));
-const METHODS = ['load', 'setProgress', 'setMode', 'setPointer', 'pick', 'focusStone', 'release', 'setSound', 'playHover', 'pause', 'resume', 'stats', 'dispose', 'on'];
+const METHODS = ['load', 'setProgress', 'setMode', 'setPointer', 'pick', 'focusStone', 'release', 'orbit', 'orbitEnd', 'pickBody', 'focusBody', 'dive', 'zoom', 'hatch', 'setSound', 'playHover', 'pause', 'resume', 'stats', 'dispose', 'on'];
 const make = (options = {}) => createHomeScene({ canvas: /** @type {any} */ ({}), stones: homeContent().stones, ...options });
 const timeline = createTimeline(CHOREOGRAPHY);
 const read = (/** @type {string} */ path) => readFile(join(HOME, path), 'utf8');
@@ -39,7 +40,7 @@ test('facade has the full shape', () => {
   const scene = make();
   assert.deepEqual(Object.keys(scene).sort(), [...METHODS].sort());
   for (const name of METHODS) assert.equal(typeof scene[name], 'function', name);
-  assert.deepEqual(SCENE_EVENTS, ['ready', 'stone:enter', 'stone:leave', 'stone:click', 'stones:screen', 'beat', 'tier', 'contextlost']);
+  assert.deepEqual(SCENE_EVENTS, ['ready', 'stone:enter', 'stone:leave', 'stone:click', 'stones:screen', 'bodies:screen', 'body:enter', 'body:leave', 'dive', 'hatch', 'beat', 'tier', 'contextlost']);
   for (const event of SCENE_EVENTS) assert.equal(typeof scene.on(event, () => {}), 'function');
   // the console / harness handle is there but not enumerable, and empty before load
   assert.ok(!Object.keys(scene).includes('debug'));
@@ -57,6 +58,29 @@ test('facade validates its inputs', async () => {
   assert.throws(() => scene.setMode('gallery'), /unknown mode/);
   assert.throws(() => scene.focusStone('nope'), /unknown stone/);
   await assert.rejects(scene.release('nope'), /unknown stone/);
+  assert.throws(() => scene.focusBody('pluto'), /unknown body/);
+  await assert.rejects(scene.dive('pluto'), /unknown body/);
+  assert.throws(() => make({ moons: [] }), /moons must be an object/);
+  assert.throws(() => make({ moons: { pluto: [] } }), /unknown stone/);
+  assert.throws(() => make({ moons: { about: 'cv' } }), /moons\.about must be an array/);
+});
+
+test('facade: the solar calls are safe before load, and a hatch asked for early is kept', async () => {
+  const scene = make({ moons: { about: [{ id: 'cv', href: '/about/#cv' }] } });
+  scene.orbit(10, 4);
+  scene.orbitEnd();
+  scene.focusBody('about');
+  scene.focusBody(null);
+  assert.equal(scene.pickBody(10, 10), null);
+  assert.equal(scene.zoom(120), false);
+  await scene.dive('about');
+  await scene.dive(null);
+  assert.equal(scene.stats().hatched, false);
+  assert.equal(scene.stats().dive, null);
+  await scene.hatch();
+  assert.equal(scene.stats().hatched, true);
+  await scene.hatch({ instant: true });
+  assert.equal(scene.stats().hatched, true);
 });
 
 test('facade keeps state and reports it through stats()', async () => {
@@ -126,7 +150,7 @@ test('rngFor is deterministic, keyed, and uniform in [0, 1)', () => {
 
 // =========================================================== assembly ===
 
-test('the choreography covers u from 0 to 20 with no gaps, in both viewports', () => {
+test('the choreography covers u from 0 to U_MAX with no gaps, in both viewports', () => {
   const us = [];
   for (let i = 0; i <= 20000; i++) us.push((U_MAX * i) / 20000);
   for (const tr of TRANSITIONS) us.push(tr.u[0], tr.u[0] - 1e-9, tr.u[0] + 1e-9, tr.u[1], tr.u[1] - 1e-9);
@@ -198,7 +222,7 @@ test('every param the acts and the stage read exists in the choreography', async
     }
   }
   // the scan sees what each act is known to read
-  for (const name of ['draw', 'lift', 'train', 'crank', 'build', 'lights', 'screens', 'aurora', 'galaxy', 'brass', 'arms', 'stones', 'contact']) {
+  for (const name of ['draw', 'lift', 'train', 'crank', 'build', 'lights', 'screens', 'aurora', 'galaxy', 'brass', 'arms', 'stones', 'solar', 'explore', 'contact']) {
     assert.ok(all.has(name), `nothing reads params.${name}`);
   }
 });
@@ -229,8 +253,9 @@ async function pureModules() {
   for (const dir of ['engine/timeline', 'engine/choreo', 'engine/core', 'engine/audio', 'engine/quality', 'engine/instrument', 'engine/acts/shared', 'engine/debug']) {
     for (const f of await readdir(join(HOME, dir))) if (/\.m?js$/.test(f)) list.push(`${dir}/${f}`);
   }
-  // the three acts that take THREE from their context, and the room's pure half
-  list.push('engine/acts/plate.js', 'engine/acts/gears.js', 'engine/acts/space.js', 'engine/acts/room/classify.js');
+  // the acts that take THREE from their context (and the solar act's modules), and the room's pure half
+  list.push('engine/acts/plate.js', 'engine/acts/gears.js', 'engine/acts/space.js', 'engine/acts/room/classify.js', 'engine/acts/solar.js');
+  for (const f of await readdir(join(HOME, 'engine/acts/solar'))) if (/\.m?js$/.test(f)) list.push(`engine/acts/solar/${f}`);
   return list;
 }
 
@@ -257,6 +282,143 @@ test('the room act and the choreography stand the instrument in the same place',
 });
 
 // ============================================================ director ===
+
+// ======================================================= solar control ===
+
+/** Steps a solar controller n frames at 60 fps; returns the events with their times. */
+function runSolar(c, clock, n, frame = { explore: 1, baseElevation: 26 }) {
+  const events = [];
+  for (let i = 0; i < n; i++) {
+    clock.ms += 1000 / 60;
+    for (const e of c.step(1 / 60, clock.ms, frame)) events.push({ ...e, at: clock.ms / 1000 });
+  }
+  return events;
+}
+
+test('solar control: a drag turns the view, coasts after a flick, stops after a pause', () => {
+  const clock = { ms: 0 };
+  const c = createSolarControl({ hatchSeconds: 6 });
+  runSolar(c, clock, 2);
+  for (let i = 0; i < 6; i++) {
+    clock.ms += 16;
+    c.orbit(20, 0, clock.ms);
+  }
+  const dragged = c.state.yaw;
+  assert.ok(Math.abs(dragged + 6 * 20 * ORBIT.yawPerPx) < 1e-9, `yaw ${dragged}`);
+  c.orbitEnd(clock.ms + 5);
+  runSolar(c, clock, 3);
+  assert.ok(c.moving(), 'a flick coasts');
+  runSolar(c, clock, 240);
+  const coast = c.state.yaw - dragged;
+  assert.ok(coast < 0 && coast > -ORBIT.maxSpeed * ORBIT.tau * 1.05, `coast ${coast}`);
+  assert.ok(!c.moving(), 'the coast ends');
+  // a drag that stopped before the release does not coast
+  clock.ms += 16;
+  c.orbit(30, 0, clock.ms);
+  clock.ms += 200;
+  c.orbitEnd(clock.ms);
+  const before = c.state.yaw;
+  runSolar(c, clock, 30);
+  assert.equal(c.state.yaw, before);
+  // pitch stays inside the elevation limits
+  for (let i = 0; i < 50; i++) c.orbit(0, 400, (clock.ms += 16));
+  c.orbitEnd(clock.ms + 500);
+  runSolar(c, clock, 1);
+  assert.ok(c.state.pitch <= PITCH_LIMIT.max - 26 + 1e-9, `pitch ${c.state.pitch}`);
+});
+
+test('solar control: nothing moves the camera until the visitor is in (explore)', () => {
+  const clock = { ms: 0 };
+  const c = createSolarControl({ hatchSeconds: 6 });
+  runSolar(c, clock, 2, { explore: EXPLORE_MIN - 0.1, baseElevation: 26 });
+  c.orbit(100, 0, clock.ms);
+  assert.equal(c.state.yaw, 0);
+  assert.equal(c.dive('about'), false);
+  // and the visitor's orbit eases home once the keyframed camera rules again
+  runSolar(c, clock, 2);
+  c.orbit(100, 0, (clock.ms += 16));
+  c.orbitEnd(clock.ms + 500);
+  assert.ok(c.state.yaw !== 0);
+  runSolar(c, clock, 240, { explore: 0, baseElevation: 26 });
+  assert.equal(c.state.yaw, 0);
+  assert.equal(c.state.pitch, 0);
+});
+
+test('solar control: a dive starts, lands, switches through the system and comes back', () => {
+  const clock = { ms: 0 };
+  const c = createSolarControl({ hatchSeconds: 6 });
+  runSolar(c, clock, 2);
+  assert.equal(c.dive('about'), true);
+  let ev = runSolar(c, clock, Math.ceil(DIVE.inSeconds * 60) + 2);
+  assert.deepEqual(ev.map(e => [e.id, e.phase]), [['about', 'start'], ['about', 'end']]);
+  assert.equal(c.state.dive.k, 1);
+  // the wheel zooms; pushing on past the far end asks to go back
+  assert.equal(c.zoom(-200), false);
+  runSolar(c, clock, 60);
+  assert.ok(c.state.zoom > 1);
+  let back = false;
+  for (let i = 0; i < 40 && !back; i++) back = c.zoom(60);
+  assert.ok(back, 'pushing out past the far end');
+  runSolar(c, clock, 60);
+  assert.ok(Math.abs(c.state.zoom - ZOOM.min) < 1e-3);
+  // another body: out of this one, into that one
+  c.dive('fun');
+  ev = runSolar(c, clock, Math.ceil((DIVE.inSeconds + DIVE.outSeconds) * 60) + 4);
+  assert.deepEqual(ev.map(e => [e.id, e.phase]), [['fun', 'start'], ['fun', 'end']]);
+  assert.equal(c.state.dive.id, 'fun');
+  assert.equal(c.state.zoom, 1, 'a new dive starts at its own framing');
+  // back to the system
+  c.dive(null);
+  ev = runSolar(c, clock, Math.ceil(DIVE.outSeconds * 60) + 2);
+  assert.deepEqual(ev.map(e => [e.id, e.phase]), [[null, 'start'], [null, 'end']]);
+  assert.equal(c.state.dive.id, null);
+  // scrolling out of the stretch while dived takes the visitor out
+  c.dive('daily');
+  runSolar(c, clock, 30);
+  ev = runSolar(c, clock, 120, { explore: 0.2, baseElevation: 26 });
+  assert.equal(c.state.dive.id, null);
+  assert.deepEqual(ev.at(-1) && [ev.at(-1).id, ev.at(-1).phase], [null, 'end']);
+});
+
+test('solar control: the hatch runs on the wall clock, once, and ends any dive', () => {
+  const clock = { ms: 0 };
+  const c = createSolarControl({ hatchSeconds: 6 });
+  runSolar(c, clock, 2);
+  c.dive('research');
+  runSolar(c, clock, 30);
+  c.hatch({}, clock.ms);
+  assert.equal(c.dive('about'), false, 'no dives while it plays');
+  c.orbit(50, 0, clock.ms);
+  // a hidden tab: no frames for 10 s, then one
+  clock.ms += 10000;
+  const ev = runSolar(c, clock, 1);
+  const kinds = ev.map(e => `${e.type}:${e.phase}`);
+  assert.equal(kinds[0], 'hatch:start');
+  assert.equal(kinds.at(-1), 'hatch:end');
+  assert.ok(kinds.includes('dive:end'), kinds.join());
+  assert.deepEqual(c.state.hatch, { t: 6, started: true, done: true });
+  assert.equal(c.state.dive.id, null);
+  c.hatch({}, clock.ms);
+  assert.deepEqual(runSolar(c, clock, 2), [], 'once per visit');
+  // a controller made after the hatch starts hatched
+  assert.equal(createSolarControl({ hatchSeconds: 6, hatched: true }).state.hatch.done, true);
+});
+
+test('solar control: reduced motion lands dives and the hatch at once', () => {
+  const clock = { ms: 0 };
+  const c = createSolarControl({ hatchSeconds: 6, reducedMotion: true });
+  runSolar(c, clock, 1);
+  c.dive('blog');
+  let ev = runSolar(c, clock, 1);
+  assert.deepEqual(ev.map(e => [e.id, e.phase]), [['blog', 'start'], ['blog', 'end']]);
+  assert.equal(c.state.dive.k, 1);
+  c.hatch({}, clock.ms);
+  ev = runSolar(c, clock, 1);
+  assert.equal(c.state.hatch.done, true);
+  assert.equal(c.state.dive.id, null);
+  assert.ok(ev.some(e => e.type === 'hatch' && e.phase === 'end'));
+  assert.ok(!c.moving());
+});
 
 test('the u spring: exact, no overshoot from rest, at rest on the target', () => {
   const s = { x: 0, v: 0 };
@@ -295,7 +457,8 @@ test('director: target u, act spans, quiet zones, finish mixing, teeth, stone re
   const q = quietAt(5.5, 4, 'land');
   assert.ok(q && q.k === 1 && q.ndc.length === 4);
   assert.equal(quietAt(0.5, -1, 'land'), null);
-  assert.ok(quietAt(19.8, -1, 'port', { land: [0, 0, 1, 1], port: [-1, 0, 1, 1] })?.k === 1);
+  assert.ok(quietAt(CODA_U + 0.8, -1, 'port', { land: [0, 0, 1, 1], port: [-1, 0, 1, 1] })?.k === 1);
+  assert.equal(quietAt(CODA_U - 0.5, -1, 'port', { land: [0, 0, 1, 1], port: [-1, 0, 1, 1] }), null, 'no coda zone over the solar system');
   // the finish blends continuously and lands on each act's own wishes
   const room = { glow: { strength: 1, threshold: 0.9 }, rolloff: { knee: 0.72 }, veil: [0.003, 0.002, 0.006], vignette: 0.24 };
   const space = { glow: { threshold: 0.7 }, vignette: 0.2 };

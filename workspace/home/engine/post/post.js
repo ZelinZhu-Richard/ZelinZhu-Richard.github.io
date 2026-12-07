@@ -35,7 +35,7 @@ import { clampTier, msaaSamples, tierSettings } from '../quality/tiers.js';
 export { SHADERS, COMPOSE_KINDS, QUIET_N, gaussTaps } from './shaders.js';
 
 /**
- * @typedef {'cut' | 'fade' | 'lift' | 'reveal' | 'dissolve'} TransitionKind
+ * @typedef {'cut' | 'fade' | 'lift' | 'reveal' | 'dissolve' | 'iris'} TransitionKind
  * @typedef {THREE.WebGLRenderTarget | THREE.Texture} ActImage
  * @typedef {{
  *   msaa?: boolean,          // multisampled at the tier's sample count (default false)
@@ -66,7 +66,13 @@ export { SHADERS, COMPOSE_KINDS, QUIET_N, gaussTaps } from './shaders.js';
  *   comes up; lum: linear luminance of the lead's dark and bright ends; stretch: horizontal
  *   scale of distances (< 1 opens the iris wider than tall); taps: radius of the luminance
  *   neighbourhood, fraction of the height
- * @typedef {{ a?: ActImage | null, b?: ActImage | null, mix?: number, kind?: TransitionKind, transitionParams?: LiftParams & RevealParams & DissolveParams }} ComposeOptions
+ * @typedef {{ focus?: [number, number], focusR?: number, feather?: number, fadeIn?: number, side?: number }} IrisParams
+ *   The portal in and out of the orrery's centre globe (shaders.js KIND 5). focus: the globe's
+ *   centre in NDC (the stage takes it from the space act each frame); focusR: its radius,
+ *   fraction of the screen height; feather: softness of the edge, fraction of the disc's
+ *   radius; fadeIn: how much of the opening the inside image takes to fade up; side: +1 when
+ *   B opens out of A's globe, -1 when A closes back into B's
+ * @typedef {{ a?: ActImage | null, b?: ActImage | null, mix?: number, kind?: TransitionKind, transitionParams?: LiftParams & RevealParams & DissolveParams & IrisParams }} ComposeOptions
  * @typedef {[number, number, number, number] | { left: number, top: number, right: number, bottom: number }} CssRect
  *   CSS px from the canvas's top-left: [left, top, right, bottom] or a DOMRect
  * @typedef {CssRect[] | { rects: CssRect[], strength?: number, desaturate?: number, feather?: number, pad?: number, lum?: [number, number] }} QuietZones
@@ -95,7 +101,7 @@ export { SHADERS, COMPOSE_KINDS, QUIET_N, gaussTaps } from './shaders.js';
  * }} Post
  */
 
-export const TRANSITION_KINDS = Object.freeze(/** @type {TransitionKind[]} */ (['cut', 'fade', 'lift', 'reveal', 'dissolve']));
+export const TRANSITION_KINDS = Object.freeze(/** @type {TransitionKind[]} */ (['cut', 'fade', 'lift', 'reveal', 'dissolve', 'iris']));
 
 export const TRANSITION_DEFAULTS = Object.freeze({
   lift: Object.freeze({ dir: 1, travel: 0.08, feather: 0.4 }),
@@ -104,6 +110,7 @@ export const TRANSITION_DEFAULTS = Object.freeze({
     focus: Object.freeze([0, 0]), focusR: 0, feather: 0.2, lead: 0.4, lag: 0.25, close: 0.9,
     rise: Object.freeze([0.4, 0.84]), lum: Object.freeze([0.004, 0.12]), stretch: 0.8, taps: 0.005,
   }),
+  iris: Object.freeze({ focus: Object.freeze([0, 0]), focusR: 0.2, feather: 0.06, fadeIn: 0.12, side: 1 }),
 });
 
 export const FINISH_DEFAULTS = Object.freeze({
@@ -410,6 +417,22 @@ export function createPost(renderer, options = {}) {
     cu.uK.value.set(stretch, clamp(num(D.taps, 0.005), 0, 0.05), 0, 0);
   }
 
+  /**
+   * The iris's uniforms (shaders.js KIND 5): the reach is the farthest corner from the focus,
+   * in screen heights, so a full opening covers the frame wherever the globe is.
+   * @param {IrisParams} I defaults already merged in
+   */
+  function setIris(I) {
+    const aspect = cu.uAspect.value;
+    const focus = Array.isArray(I.focus) ? I.focus : [0, 0];
+    const fx = clamp(num(focus[0], 0), -1.5, 1.5) * 0.5 + 0.5;
+    const fy = clamp(num(focus[1], 0), -1.5, 1.5) * 0.5 + 0.5;
+    let reach = 0;
+    for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) reach = Math.max(reach, Math.hypot((cx - fx) * aspect, cy - fy));
+    cu.uFocus.value.set(fx, fy, clamp(num(I.focusR, 0.2), 0.002, reach), reach);
+    cu.uP.value.set(clamp(num(I.feather, 0.06), 0, 1), clamp(num(I.fadeIn, 0.12), 0.001, 1), num(I.side, 1) < 0 ? -1 : 1, 0);
+  }
+
   /** @type {Post} */
   const post = {
     resize(width, height, dpr) {
@@ -500,6 +523,8 @@ export function createPost(renderer, options = {}) {
         cu.uP.value.set(clamp(num(R.soft, 0.15), 0.001, 1), Math.max(0, num(R.spread, 0.03)), Math.log2(lo), Math.log2(hi));
       } else if (kind === 'dissolve') {
         setDissolve({ ...TRANSITION_DEFAULTS.dissolve, ...P });
+      } else if (kind === 'iris') {
+        setIris({ ...TRANSITION_DEFAULTS.iris, ...P });
       }
       pass(composeMats[kind], composed);
       source = composed.texture;

@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
     :aria-labelledby="TITLE_ID"
     tabindex="-1"
   >
-    <div class="music-card-body">
+    <div class="music-card-body" data-scroll-hold-allow>
       <p :id="TITLE_ID" class="music-card-title">{{ ui.musicTitle }}</p>
       <template v-if="!spotifyCard.loaded">
         <p :id="NOTE_ID" class="music-card-note">{{ ui.playerNote }}</p>

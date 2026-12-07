@@ -6,8 +6,8 @@
 //   timeline.evaluateInto(frame, u, 'port', aspect);      // refills it, allocates nothing
 //
 // FrameState
-//   u            section units, clamped to [0, 20] (NaN reads as 0)
-//   section      integer 0..19
+//   u            section units, clamped to [0, U_MAX] (NaN reads as 0)
+//   section      integer 0..SECTION_COUNT - 1
 //   beat         text beat in view (0..16) or -1
 //   viewport     'land' | 'port'
 //   acts         [{ id, weight }]: one act, or the two acts of a transition; weights sum to 1
@@ -39,7 +39,7 @@ import { SECTIONS, SECTION_COUNT, U_MAX, beatAt, sectionAt } from './schedule.js
 import { compileTrack, scalarTrack, vec3Track } from './tracks.js';
 
 /** @typedef {'land' | 'port'} Viewport */
-/** @typedef {'cut' | 'fade' | 'lift' | 'reveal' | 'dissolve'} TransitionKind */
+/** @typedef {'cut' | 'fade' | 'lift' | 'reveal' | 'dissolve' | 'iris'} TransitionKind */
 /** @typedef {{ position: number[], target: number[], fov: number, roll: number }} FrameCamera */
 /**
  * @typedef {{
@@ -52,7 +52,7 @@ import { compileTrack, scalarTrack, vec3Track } from './tracks.js';
  */
 
 export const VIEWPORTS = Object.freeze(/** @type {Viewport[]} */ (['land', 'port']));
-export const TRANSITION_KINDS = Object.freeze(/** @type {TransitionKind[]} */ (['cut', 'fade', 'lift', 'reveal', 'dissolve']));
+export const TRANSITION_KINDS = Object.freeze(/** @type {TransitionKind[]} */ (['cut', 'fade', 'lift', 'reveal', 'dissolve', 'iris']));
 
 /** Frame aspect (width / height) the orbit shifts assume when the caller gives none. */
 export const NOMINAL_ASPECT = Object.freeze({ land: 1440 / 900, port: 390 / 844 });

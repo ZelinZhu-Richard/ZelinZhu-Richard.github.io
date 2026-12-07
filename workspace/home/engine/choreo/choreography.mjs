@@ -1,4 +1,4 @@
-// The story as data: the first full draft of the choreography for all 20 sections
+// The story as data: the choreography for all 21 sections
 // (STORYBOARD.md, ROOM.md, ART.md's last section). createTimeline(CHOREOGRAPHY) turns it
 // into FrameStates. Pure: imports only engine/timeline and ./rig.mjs (no three, no DOM).
 //
@@ -8,11 +8,13 @@
 //   gears  instrument units, the train on its floor (engine/instrument/layout.js)
 //   room   metres, Y up (sketches/room/shots.js, Blender converted with b2t)
 //   space  instrument units, the instrument at its own origin
+//   solar  solar units (engine/acts/solar/bodies.js), the sun at the origin, the
+//          ecliptic on y = 0
 //
 // The knobs come first; then the params; then one camera table per act and viewport,
 // where each line is one pose to retune by eye. Angles in degrees unless named radians.
 
-import { BEAT_COUNT, SECTIONS } from '../timeline/schedule.js';
+import { BEAT_COUNT, CODA_U, SECTIONS, SOLAR_U } from '../timeline/schedule.js';
 import { NOMINAL_ASPECT } from '../timeline/evaluate.js';
 import { DEG, b2t, deepFreeze, frameMap, lensVfov, lookRig, orbitRig, orbitSampler, toOrbit } from './rig.mjs';
 
@@ -68,18 +70,26 @@ export const ROOM_INSTRUMENT = Object.freeze(roomInstrument());
 const SKETCH_INSTRUMENT = Object.freeze(sketchInstrument());
 
 /** u at which /contacts/ (contact mode) is drawn: the rings sealed, the labels gone. */
-export const CONTACT_U = 19.85;
+export const CONTACT_U = CODA_U + 0.85;
 
 /**
  * Transition windows [a, b): each ends where the next act's first section starts. The
  * dissolve's own phases (engine/post 'dissolve': the room irises to black round the
  * instrument, then space comes up out of the black) are fractions of its eased t.
  */
-const WINDOWS = Object.freeze({ lift: Object.freeze([3.7, 4]), fade: Object.freeze([8.72, 9]), dissolve: Object.freeze([17.2, 18]) });
+const WINDOWS = Object.freeze({
+  lift: Object.freeze([3.7, 4]),
+  fade: Object.freeze([8.72, 9]),
+  dissolve: Object.freeze([17.2, 18]),
+  // the camera has zoomed into the orrery's centre globe: the solar system opens out of it
+  globeIn: Object.freeze([SOLAR_U - 0.28, SOLAR_U]),
+  // and shrinks back into it as the camera pulls out for the coda
+  globeOut: Object.freeze([CODA_U - 0.14, CODA_U]),
+});
 
 // ================================================================ sections ===
 
-export const ACTS = Object.freeze(['plate', 'gears', 'room', 'space']);
+export const ACTS = Object.freeze(['plate', 'gears', 'room', 'space', 'solar']);
 
 export const TRANSITIONS = Object.freeze([
   // the camera dives off the page into the lifted wheel's teeth; the macro world fades in
@@ -89,6 +99,11 @@ export const TRANSITIONS = Object.freeze([
   // lamp off; the camera pushes in on the instrument against the window while the room goes
   // dark from the edges inward; the window's sky becomes the sky all round
   Object.freeze({ from: 'room', to: 'space', u: WINDOWS.dissolve, kind: 'dissolve' }),
+  // the long lens closes on the centre globe; an iris opens from its outline and the solar
+  // system inside it grows to fill the frame
+  Object.freeze({ from: 'space', to: 'solar', u: WINDOWS.globeIn, kind: 'iris' }),
+  // the reverse: the solar system shrinks back into the globe, the orrery round it
+  Object.freeze({ from: 'solar', to: 'space', u: WINDOWS.globeOut, kind: 'iris' }),
 ]);
 
 const FRAMES = [
@@ -110,8 +125,9 @@ const FRAMES = [
   'The board on the back wall; two spheres arrive.',
   'The bed and the window, northern lights outside; the other spheres arrive.',
   'The lamp clicks off; the room goes dark round the instrument and the window; the stars are all around.',
-  'The final frame: the instrument afloat, seven labelled spheres on seven arms.',
-  'Contact: the rings close into one sealed sphere among the stars.',
+  'The instrument afloat, seven labelled spheres on seven arms; then a long lens closes on the centre globe.',
+  'Inside the globe: the sun and seven real planets on their orbits. Drag to look round, click to dive in; further on, every planet hatches like an egg into a constellation creature.',
+  'Back out through the globe; the rings close into one sealed sphere among the stars (contact).',
 ];
 
 /**
@@ -187,9 +203,15 @@ const PARAMS = {
   brass: { range: UNIT, keys: [[0, 0], [8.72, 0], [8.72, 1], [17, 1], [17.55, 1], [17.98, 0]] },
   // the arms extend (and the spheres grow with them) as the instrument floats up
   arms: { range: UNIT, keys: [[0, 0], [17, 0], [17.58, 0], [18, 1]] },
-  // stone labels: the final frame only
-  stones: { range: UNIT, keys: [[0, 0], [18.02, 0], [18.3, 1], [18.86, 1], [19.1, 0]] },
-  contact: { range: UNIT, keys: [[0, 0], [19.1, 0], [19.7, 1]] },
+  // stone labels: the orrery's frame, gone before the long lens closes on the globe
+  stones: { range: UNIT, keys: [[0, 0], [18.02, 0], [18.25, 1], [18.6, 1], [18.68, 0]] },
+  // the planets swing out from the sun to their orbits as the globe opens, and back in as it
+  // closes again for the coda
+  solar: { range: UNIT, keys: [[0, 0], [SOLAR_U - 0.2, 0], [SOLAR_U + 0.12, 1], [CODA_U - 0.18, 1], [CODA_U, 0]] },
+  // how much the visitor's own camera (drag to orbit, dive) counts: none through either iris,
+  // so the two worlds stay registered there
+  explore: { range: UNIT, keys: [[0, 0], [SOLAR_U + 0.1, 0], [SOLAR_U + 0.16, 1], [CODA_U - 0.2, 1], [CODA_U - 0.14, 0]] },
+  contact: { range: UNIT, keys: [[0, 0], [CODA_U + 0.1, 0], [CODA_U + 0.7, 1]] },
 };
 
 /** Param names and declared ranges. */
@@ -442,18 +464,73 @@ function approachKeys(vp) {
   });
 }
 
+// The long lens on the centre globe (engine/instrument/layout.js ARMILLARY: centre 3.95 up,
+// radius 0.3): the camera keeps its distance and closes the lens, so nothing crosses the near
+// plane and the ring cage stays a drawing round the globe; the globe fills `fill` of the
+// frame's half-height when the iris opens out of it. `fov` follows from that.
+const GLOBE_FILL = { land: 0.42, port: 0.3 };
+/** @param {'land' | 'port'} vp */
+function globeKey(vp) {
+  const F = FINAL[vp];
+  const dist = F.dist - 0.2;
+  const fov = (2 * Math.atan(0.3 / (dist * GLOBE_FILL[vp]))) / DEG;
+  return { subject: [0, 3.95, 0], az: F.az + 3, el: F.el + 0.5, dist, fov, shift: [0, 0] };
+}
+
 /** @param {'land' | 'port'} vp */
 function spaceKeys(vp) {
   const F = FINAL[vp];
   const C = CONTACT[vp];
+  const G = globeKey(vp);
   return [
     ...approachKeys(vp),
     FLOAT[vp],
     { u: 18, ...F },
     // a slow drift while the stones are read; small, so labels hardly move
-    { u: 18.85, ...F, az: F.az + 3, el: F.el + 0.5, dist: F.dist - 0.2 },
-    { u: 19.2, ...C },
-    { u: 20, ...C, az: C.az - 3, el: C.el + 0.5, dist: C.dist - 0.2 },
+    { u: 18.52, ...F, az: F.az + 2, el: F.el + 0.35, dist: F.dist - 0.12 },
+    // then the lens closes on the centre globe; the iris opens out of it (WINDOWS.globeIn)
+    { u: SOLAR_U - 0.04, ...G },
+    // unseen through §19; the solar system closes back into the globe (WINDOWS.globeOut)
+    { u: CODA_U, ...G },
+    // and the camera pulls out to the sealing rings
+    { u: CODA_U + 0.32, ...C },
+    { u: CODA_U + 1, ...C, az: C.az - 3, el: C.el + 0.5, dist: C.dist - 0.2 },
+  ];
+}
+
+// =========================================================== solar cameras ===
+// Inside the globe: the sun at the origin, the planets on their orbits (engine/acts/solar/
+// bodies.js). The camera starts close on the sun as the iris opens, pulls back while the
+// planets swing out, holds the whole system (the visitor's own orbit and dives are added on
+// top by the act, weighted by `explore`), and draws back again as the system closes into
+// the globe for the coda.
+const SOLAR = {
+  land: {
+    open: { subject: [0, 0, 0], az: -90, el: 18, dist: 9, fov: 34, shift: [0, 0] },
+    wide: { subject: [0, 0, 0], az: -90, el: 26, dist: 62, fov: 34, shift: [0.04, 0.02] },
+    drift: { az: -78, el: 27, dist: 64 },
+    away: { dist: 100 },
+  },
+  // a tall screen is the narrow one: the camera looks down on the system more steeply and
+  // stands back until Neptune's orbit (24.2) fits across it, so every planet is on screen
+  port: {
+    open: { subject: [0, 0, 0], az: -90, el: 24, dist: 12, fov: 50, shift: [0, 0] },
+    wide: { subject: [0, 0, 0], az: -90, el: 62, dist: 122, fov: 50, shift: [0, 0.04] },
+    drift: { az: -80, el: 63, dist: 125 },
+    away: { dist: 180 },
+  },
+};
+
+/** @param {'land' | 'port'} vp */
+function solarKeys(vp) {
+  const S = SOLAR[vp];
+  const [a] = WINDOWS.globeIn;
+  return [
+    { u: a, ...S.open },
+    { u: SOLAR_U, ...S.open, dist: S.open.dist * 3, el: (S.open.el + S.wide.el) / 2 },
+    { u: SOLAR_U + 0.16, ...S.wide },
+    { u: CODA_U - 0.3, ...S.wide, ...S.drift },
+    { u: CODA_U, ...S.wide, ...S.drift, ...S.away },
   ];
 }
 
@@ -551,6 +628,7 @@ export const CHOREOGRAPHY = deepFreeze({
       gears: orbitRig(gearKeys('land')),
       room: lookRig(roomKeys('land')),
       space: orbitRig(spaceKeys('land')),
+      solar: orbitRig(solarKeys('land')),
     },
   },
   port: {
@@ -559,6 +637,7 @@ export const CHOREOGRAPHY = deepFreeze({
       gears: orbitRig(gearKeys('port')),
       room: lookRig(roomKeys('port')),
       space: orbitRig(spaceKeys('port')),
+      solar: orbitRig(solarKeys('port')),
     },
   },
 });

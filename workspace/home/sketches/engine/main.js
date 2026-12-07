@@ -34,6 +34,9 @@ const STONES = [
   ['blog', 'Blog', ''],
   ['daily', 'Daily', ''],
 ].map(([id, title, subtitle]) => ({ id, title, subtitle, href: `/${id}/` }));
+// stand-in moons for the solar system's dives (content.mjs `solar` has the real ones)
+const MOONS = Object.fromEntries([['about', 4], ['projects', 3], ['research', 2], ['art', 4], ['fun', 4], ['blog', 1], ['daily', 0]]
+  .map(([id, n]) => [id, Array.from({ length: /** @type {number} */ (n) }, (_, i) => ({ id: `${id}-moon-${i + 1}`, href: `/${id}/#${i + 1}` }))]));
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('scene'));
 const status = /** @type {HTMLElement} */ (document.getElementById('status'));
@@ -46,7 +49,7 @@ const range = () => Math.max(1, document.documentElement.scrollHeight - innerHei
 const progressOfScroll = () => Math.min(1, Math.max(0, scrollY / range()));
 
 const scene = createHomeScene({
-  canvas, mode, stones: STONES, assetsBase: '/public/home-assets/', quality, reducedMotion, still,
+  canvas, mode, stones: STONES, moons: MOONS, assetsBase: '/public/home-assets/', quality, reducedMotion, still,
   debug: { tier: tier === null ? null : tier, act },
 });
 Object.defineProperty(window, '__scene', { value: scene, configurable: true });
@@ -81,6 +84,57 @@ scene.on('stone:click', async ({ id, href }) => {
   status.textContent = `would open ${href}`;
 });
 scene.on('tier', ({ tier: t, reason }) => console.info(`[harness] tier ${t} (${reason})`));
+
+// the solar system (§19): drag to orbit, click a body to dive (a moon: "would open"), the
+// wheel zooms inside a dive, Esc goes back, H hatches
+let drag = /** @type {{ x: number, y: number, moved: boolean } | null} */ (null);
+canvas.addEventListener('pointerdown', (e) => {
+  drag = { x: e.clientX, y: e.clientY, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true;
+  scene.orbit(dx, dy);
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+});
+canvas.addEventListener('pointerup', async (e) => {
+  const was = drag;
+  drag = null;
+  if (!was) return;
+  if (was.moved) return scene.orbitEnd();
+  const hit = scene.pickBody(e.clientX, e.clientY);
+  if (!hit) return;
+  if (hit.kind === 'moon') status.textContent = `would open ${hit.id}`;
+  else {
+    status.textContent = `dive ${hit.id}`;
+    await scene.dive(hit.id);
+    status.textContent = `at ${hit.id}`;
+  }
+});
+addEventListener('wheel', (e) => {
+  if (!scene.stats().dive) return;
+  e.preventDefault();
+  if (scene.zoom(e.deltaY)) scene.dive(null);
+}, { passive: false });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') scene.dive(null);
+  if (e.key === 'h' || e.key === 'H') scene.hatch();
+});
+scene.on('body:enter', ({ id, kind }) => {
+  canvas.style.cursor = 'pointer';
+  status.textContent = `${kind} ${id}`;
+});
+scene.on('body:leave', () => {
+  canvas.style.cursor = '';
+  status.textContent = '';
+});
+scene.on('dive', (d) => console.info('[harness] dive', d));
+scene.on('hatch', (d) => console.info('[harness] hatch', d));
 scene.on('contextlost', () => (status.textContent = 'context lost'));
 
 // ?labels=1: the stones' labels from 'stones:screen', placed by the app's own code. Listens

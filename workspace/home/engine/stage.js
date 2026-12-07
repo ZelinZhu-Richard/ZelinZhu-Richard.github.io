@@ -31,6 +31,9 @@ import { createPlateAct } from './acts/plate.js';
 import { createGearsAct } from './acts/gears.js';
 import { createRoomAct } from './acts/room.js';
 import { createSpaceAct, CODA_QUIET } from './acts/space.js';
+import { createSolarAct } from './acts/solar.js';
+import { createSolarControl } from './core/solar.js';
+import { HATCH_CUES, HATCH_SECONDS } from './acts/solar/hatch.js';
 import { createTimeline, createFrameState, layoutFor } from './timeline/evaluate.js';
 import { BEATS, CHOREOGRAPHY } from './choreo/choreography.mjs';
 import { rngFor } from './core/rng.js';
@@ -47,11 +50,11 @@ export const REVISION = THREE.REVISION;
 const SEED = 7;
 const NIGHT = '#100f15';
 /** Act ids, in story order, and their modules. */
-const FACTORIES = Object.freeze({ plate: createPlateAct, gears: createGearsAct, room: createRoomAct, space: createSpaceAct });
+const FACTORIES = Object.freeze({ plate: createPlateAct, gears: createGearsAct, room: createRoomAct, space: createSpaceAct, solar: createSolarAct });
 const ACT_IDS = Object.freeze(Object.keys(FACTORIES));
 const SPANS = actSpans();
 /** Where a warm-up render of each act looks (programs compile and textures upload off screen). */
-const WARM_U = Object.freeze({ plate: 3.3, gears: 6.5, room: 11.6, space: 18.4 });
+const WARM_U = Object.freeze({ plate: 3.3, gears: 6.5, room: 11.6, space: 18.4, solar: 19.3 });
 
 /** After the last input (scroll, pointer, focus), every animation frame is drawn for this long. */
 const ACTIVE_MS = 2500;
@@ -75,11 +78,15 @@ const POINTER_TAU = 0.35;
 const RELEASE = Object.freeze({ push: 0.7, resolve: 0.72, hold: 1.6, back: 0.6, posK: 0.3, tgtK: 0.7 });
 /** The lamp's sound plays as `lights` rises through this. */
 const LIGHTS_CUE = 0.04;
+/** dive() and hatch() resolve by these at the latest (ms past their own length), frames or not. */
+const DIVE_CAP_MS = 3200;
+const HATCH_CAP_MS = 1500;
 
 /**
  * @typedef {{
  *   progress: number, mode: 'story' | 'contact', quality: string, reducedMotion: boolean, still: boolean,
  *   pointer: { x: number, y: number }, pointerSeen: boolean, focused: string | null, paused: boolean, sound: boolean,
+ *   hatched: boolean, focusedBody: string | null,
  * }} SceneState the facade's live state (engine/index.js); the stage reads it every frame
  * @typedef {{ tier?: number | null, act?: string | null }} StageDebug harness switches
  * @typedef {{ act: any, id: string, ready: boolean, loading: Promise<void> | null, progress: number, failedAt: number, warmed: boolean, error: boolean }} ActEntry
@@ -90,11 +97,11 @@ const LIGHTS_CUE = 0.04;
  * @param {{
  *   canvas: HTMLCanvasElement, assetsBase: string, state: SceneState,
  *   emit: (event: string, detail?: any) => void, audio: import('./audio/player.js').SceneAudio,
- *   stones?: { id: string, href?: string }[], debug?: StageDebug | null, onProgress?: (f: number) => void,
- *   renderer?: any,
+ *   stones?: { id: string, href?: string }[], moons?: Record<string, { id: string, href: string }[]>,
+ *   debug?: StageDebug | null, onProgress?: (f: number) => void, renderer?: any,
  * }} options  `renderer` is a test seam (a stand-in for WebGLRenderer in node); the page never passes it
  */
-export async function createStage({ canvas, assetsBase, state, emit, audio, stones = [], debug = null, onProgress, renderer: given = null }) {
+export async function createStage({ canvas, assetsBase, state, emit, audio, stones = [], moons = {}, debug = null, onProgress, renderer: given = null }) {
   const win = /** @type {any} */ ((canvas.ownerDocument && canvas.ownerDocument.defaultView) || globalThis);
   const doc = /** @type {any} */ (canvas.ownerDocument || globalThis.document || null);
   const reduced = !!state.reducedMotion;
@@ -161,7 +168,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     if (e) return e;
     const make = /** @type {any} */ (FACTORIES)[id];
     if (!make) throw new TypeError(`stage: no act "${id}"`);
-    const act = make({ THREE, renderer, assetsBase, rngFor, instrument, sky, tier, reducedMotion: !live, instrumentReady, seed: SEED });
+    const act = make({ THREE, renderer, assetsBase, rngFor, instrument, sky, tier, reducedMotion: !live, instrumentReady, seed: SEED, moons });
     act.setTier(tier);
     act.resize(css.w, css.h, css.dpr);
     e = { act, id, ready: false, loading: null, progress: 0, failedAt: -Infinity, warmed: false, error: false };
@@ -271,6 +278,23 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
   /** @type {Set<any>} */
   const timers = new Set();
   const renderErrors = new Set();
+  // the solar system (§19): the visitor's orbit, dives, zoom and the hatch clock
+  const solar = createSolarControl({ hatchSeconds: HATCH_SECONDS, reducedMotion: !live, hatched: !!state.hatched });
+  /** frame.solar: the controller's state with the hover the act should show */
+  const solarFrame = { ...solar.state, hover: /** @type {string | null} */ (null) };
+  const solarStep = { explore: 0, baseElevation: 26 };
+  /** @type {any[] | null} bodies as last drawn (for pickBody and hover) */
+  let shownBodies = null;
+  /** @type {any[] | null} what the page was last told */
+  let emittedBodies = null;
+  /** @type {any | null} the body hit under the pointer */
+  let bodyHot = null;
+  /** @type {{ id: string | null, resolve: () => void, timer: any }[]} */
+  let diveWaits = [];
+  /** @type {{ promise: Promise<void>, resolve: () => void, timer: any } | null} */
+  let hatchWait = null;
+  /** The hatch time its sound cues were last played up to. */
+  let lastHatchCue = -1;
 
   const paused = () => !!state.paused || !!(doc && doc.hidden);
   const hovered = () => state.focused || (rel ? rel.id : null) || hot;
@@ -306,6 +330,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     const target = targetU(state.mode, state.progress);
     if (!springAtRest(spring, target, SPRING.rest)) return true;
     if (tweener.active || rel) return true;
+    if (solar.moving()) return true;
     if (pointerNdc.active && state.pointerSeen) {
       const [tx, ty] = pointerTarget();
       if (Math.abs(tx - pointerNdc.x) > 1e-3 || Math.abs(ty - pointerNdc.y) > 1e-3) return true;
@@ -417,6 +442,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     }
     F.pointer = pointerNdc;
     F.hover = hovered();
+    F.solar = solarFrame;
     const si = actIndex('space');
     if (si >= 0) pushCamera(cameraOf(si));
   }
@@ -456,8 +482,22 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
 
   /** The dissolve's params this frame: its iris centres on the instrument where the space act draws it. */
   const dissolve = { ...TRANSITION_PARAMS.dissolve, focus: [0, 0], focusR: 0 };
+  /** The iris's params this frame: centred on the orrery's centre globe; the space act is always outside. */
+  const iris = { ...TRANSITION_PARAMS.iris, focus: [0, 0], focusR: 0.2, side: 1 };
   /** @param {string} kind */
   function transitionParams(kind) {
+    if (kind === 'iris') {
+      const si = actIndex('space');
+      const space = si >= 0 ? acts.get('space') : null;
+      const at = space && space.ready && typeof space.act.globeFocus === 'function' ? space.act.globeFocus(F, cameraOf(si)) : null;
+      if (at) {
+        iris.focus[0] = at.x;
+        iris.focus[1] = at.y;
+        iris.focusR = at.r;
+      }
+      iris.side = si === 0 ? 1 : -1;
+      return iris;
+    }
     if (kind !== 'dissolve') return /** @type {any} */ (TRANSITION_PARAMS)[kind];
     const si = actIndex('space');
     const space = si >= 0 ? acts.get('space') : null;
@@ -524,6 +564,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
       }
     }
     updateHot();
+    afterSolar();
     if (F.beat !== lastBeat) {
       lastBeat = F.beat;
       if (F.beat >= 0 && BEATS[F.beat]) emit('beat', { index: F.beat, id: BEATS[F.beat].id, tone: 'dark' });
@@ -537,6 +578,128 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     if (lights >= LIGHTS_CUE && lastLights < LIGHTS_CUE && F.u > lastU) audio.lights();
     lastLights = lights;
     lastU = F.u;
+  }
+
+  /** Steps the solar controller with this frame's explore and keyframed elevation. @param {number} dt */
+  function stepSolar(dt) {
+    // a hatch the facade took while this stage was still loading
+    if (state.hatched && !solar.state.hatch.done) solar.hatch({ instant: true }, now());
+    solarStep.explore = F.params.explore ?? 0;
+    const i = actIndex('solar');
+    if (i >= 0) {
+      const c = cameraOf(i);
+      if (c) {
+        const dx = c.position[0] - c.target[0];
+        const dy = c.position[1] - c.target[1];
+        const dz = c.position[2] - c.target[2];
+        const len = Math.hypot(dx, dy, dz);
+        if (len > 1e-6) solarStep.baseElevation = (Math.asin(Math.max(-1, Math.min(1, dy / len))) * 180) / Math.PI;
+      }
+    }
+    solarEvents(solar.step(dt, now(), solarStep));
+    syncSolarFrame();
+    hatchCues();
+  }
+  /** The hatch's sounds while it plays: the crank tick on the hardest swings, the lamp's chime at the flash. */
+  function hatchCues() {
+    const H = solar.state.hatch;
+    if (!H.started) return;
+    const t = H.t;
+    // a jump (an instant hatch, a tab back from hidden) plays nothing
+    if (lastHatchCue >= 0 && t - lastHatchCue < 0.5) {
+      for (const cue of HATCH_CUES) {
+        if (cue.t > lastHatchCue && cue.t <= t) {
+          if (cue.kind === 'chime') audio.lights();
+          else audio.tick();
+        }
+      }
+    }
+    lastHatchCue = H.done ? HATCH_SECONDS + 1 : t;
+  }
+  function syncSolarFrame() {
+    const s = solar.state;
+    solarFrame.yaw = s.yaw;
+    solarFrame.pitch = s.pitch;
+    solarFrame.dive = s.dive;
+    solarFrame.zoom = s.zoom;
+    solarFrame.hatch = s.hatch;
+    solarFrame.hover = state.focusedBody || (bodyHot ? bodyHot.id : null);
+  }
+  /** @param {import('./core/solar.js').SolarEvent[]} list */
+  function solarEvents(list) {
+    for (const ev of list) {
+      if (ev.type === 'dive') {
+        emit('dive', { id: ev.id, phase: ev.phase });
+        if (ev.phase === 'end') settleDives(ev.id);
+        else settleDives(null, ev.id);
+      } else {
+        emit('hatch', { phase: ev.phase });
+        if (ev.phase === 'end') settleHatch();
+      }
+    }
+  }
+  /**
+   * Resolves the dive() promises that are done: those waiting for `landed`, or (with
+   * `superseded`) those waiting for anything else.
+   * @param {string | null} landed @param {string | null} [superseded]
+   */
+  function settleDives(landed, superseded) {
+    const keep = [];
+    for (const w of diveWaits) {
+      const done = superseded !== undefined ? w.id !== superseded : w.id === landed;
+      if (done) {
+        clearTimeout(w.timer);
+        timers.delete(w.timer);
+        w.resolve();
+      } else keep.push(w);
+    }
+    diveWaits = keep;
+  }
+  function settleHatch() {
+    if (!hatchWait) return;
+    clearTimeout(hatchWait.timer);
+    timers.delete(hatchWait.timer);
+    hatchWait.resolve();
+  }
+
+  /** Bodies on screen (the solar act), their hover, and the page's copy of them. */
+  function afterSolar() {
+    const i = actIndex('solar');
+    const e = i >= 0 ? acts.get('solar') : null;
+    if (e && e.ready && typeof e.act.bodiesScreen === 'function') {
+      shownBodies = e.act.bodiesScreen(F, cameraOf(i));
+      if (stonesChanged(emittedBodies, shownBodies)) {
+        emittedBodies = shownBodies;
+        emit('bodies:screen', shownBodies.map((/** @type {any} */ b) => ({ ...b })));
+      }
+    } else {
+      shownBodies = null;
+      if (emittedBodies && emittedBodies.length) {
+        emittedBodies = [];
+        emit('bodies:screen', []);
+      }
+    }
+    updateBodyHot();
+  }
+  function updateBodyHot() {
+    if (!state.pointerSeen || solar.dragging) return;
+    const hit = pickBody(state.pointer.x, state.pointer.y);
+    if ((hit && hit.id) === (bodyHot && bodyHot.id)) return;
+    const was = bodyHot;
+    bodyHot = hit;
+    if (was) emit('body:leave', { ...was });
+    if (hit) emit('body:enter', { ...hit });
+    syncSolarFrame();
+    invalidate();
+  }
+
+  /** @param {number} x CSS px @param {number} y CSS px */
+  function pickBody(x, y) {
+    if (!shownBodies || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    // a moon sits inside its body's hit circle: moons answer first
+    const id = pickFrom(shownBodies.filter((s) => s.kind === 'moon'), x, y) || pickFrom(shownBodies, x, y);
+    const b = id ? shownBodies.find((s) => s.id === id) : null;
+    return b ? { id: b.id, kind: b.kind, body: b.body } : null;
   }
 
   function updateHot() {
@@ -569,6 +732,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     stepRelease(dt);
     stepPointer(dt);
     evaluate();
+    stepSolar(dt);
     lastFrameReady = renderActs(still ? 0 : clock);
     composeAndFinish(t);
     drawCalls = renderer.info.render.calls;
@@ -620,7 +784,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     e.warmed = true;
     const vp = layoutFor(css.w, css.h);
     const aspect = css.w / css.h;
-    const u = /** @type {any} */ (WARM_U)[e.id] ?? (SPANS[e.id][0] + SPANS[e.id][1]) / 2;
+    const u = /** @type {any} */ (WARM_U)[e.id] ?? (SPANS[e.id][0][0] + SPANS[e.id][0][1]) / 2;
     timeline.evaluateInto(W, u, vp, aspect);
     W.acts[0] = { id: e.id, weight: 1 };
     W.acts.length = 1;
@@ -648,6 +812,9 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     lost = false;
     renderErrors.clear();
     sizeDirty = true;
+    // the page may have gone to its fallbacks meanwhile: report the screen again
+    emittedStones = null;
+    emittedBodies = null;
     invalidate();
   };
   const onClick = (/** @type {MouseEvent} */ event) => {
@@ -719,6 +886,9 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     timers.clear();
     if (rel && !rel.done) rel.resolve();
     rel = null;
+    for (const w of diveWaits) w.resolve();
+    diveWaits = [];
+    hatchWait?.resolve();
     observer?.disconnect();
     canvas.removeEventListener('webglcontextlost', onLost, false);
     canvas.removeEventListener('webglcontextrestored', onRestored, false);
@@ -756,6 +926,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
     },
     pointerMoved() {
       updateHot();
+      updateBodyHot();
       if (live) invalidate(true);
     },
     pauseChanged() {
@@ -793,6 +964,71 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
         invalidate(true);
       });
     },
+    /** A drag step in CSS px. @param {number} dx @param {number} dy */
+    orbit(dx, dy) {
+      solar.orbit(dx, dy, now());
+      invalidate(true);
+    },
+    orbitEnd() {
+      solar.orbitEnd(now());
+      invalidate(true);
+    },
+    pickBody,
+    /**
+     * Flies to a body (null: back to the system); resolves when the camera lands, when
+     * another dive replaces it, or after DIVE_CAP_MS whatever happens to frames.
+     * @param {string | null} id
+     * @returns {Promise<void>}
+     */
+    dive(id) {
+      if (disposed || !solar.dive(id)) return Promise.resolve();
+      invalidate(true);
+      return new Promise((resolve) => {
+        /** @type {any} */
+        const w = { id, resolve, timer: null };
+        w.timer = later(() => {
+          diveWaits = diveWaits.filter((x) => x !== w);
+          resolve();
+        }, DIVE_CAP_MS);
+        diveWaits.push(w);
+      });
+    },
+    /** The wheel inside a dive; true when it pushes out past the far end. @param {number} delta */
+    zoom(delta) {
+      const back = solar.zoom(delta);
+      invalidate(true);
+      return back;
+    },
+    /**
+     * The hatch: plays once (at once with `instant`, under reduced motion and in stills) and
+     * resolves at its end. It runs on the wall clock and a timer settles it, so a hidden tab
+     * cannot hold the page.
+     * @param {{ instant?: boolean }} [options]
+     * @returns {Promise<void>}
+     */
+    hatch(options = {}) {
+      if (disposed || solar.state.hatch.done) return Promise.resolve();
+      if (!hatchWait) {
+        /** @type {() => void} */
+        let resolve = () => {};
+        const promise = new Promise((r) => { resolve = /** @type {() => void} */ (r); });
+        hatchWait = { promise, resolve, timer: null };
+        const force = () => {
+          solar.hatch({ instant: true }, now());
+          solarEvents(solar.step(0, now(), solarStep));
+          syncSolarFrame();
+          invalidate();
+        };
+        hatchWait.timer = later(force, HATCH_SECONDS * 1000 + HATCH_CAP_MS);
+      }
+      solar.hatch({ instant: !!options.instant }, now());
+      if (options.instant || !live) {
+        solarEvents(solar.step(0, now(), solarStep));
+        syncSolarFrame();
+      }
+      invalidate(true);
+      return hatchWait.promise;
+    },
     stats() {
       return {
         frames, drawCalls, triangles, tier: tierSettings(tier).name,
@@ -805,6 +1041,7 @@ export async function createStage({ canvas, assetsBase, state, emit, audio, ston
           ready: [...acts.values()].filter((e) => e.ready).map((e) => e.id),
           loading: [...acts.values()].filter((e) => e.loading).map((e) => e.id),
           hover: hovered(),
+          solar: { yaw: solar.state.yaw, pitch: solar.state.pitch, dive: { ...solar.state.dive }, zoom: solar.state.zoom, hatch: { ...solar.state.hatch }, hover: solarFrame.hover },
           governor: governor ? { ceiling: governor.ceiling, frozen: governor.frozen } : null,
           post: post.stats().lastFrame,
         },

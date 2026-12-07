@@ -735,6 +735,208 @@ html:not([data-home-js]) .sound-toggle { display: none; }
 .stone-panel-enter-active, .stone-panel-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
 .stone-panel-enter-from, .stone-panel-leave-to { opacity: 0; transform: translateY(0.75rem); }
 
+/* ---------------------------------------------------------------- solar --- */
+
+/* The solar system (§19, StorySolar.vue). Its frame fills the viewport, like the stones'.
+   List (the server's page, no WebGL, before the engine reports bodies): the seven sections,
+   each with its planet, its creature and its moons as sub-links. Placed: small quiet labels
+   beside the bodies ("01 About · Earth", the creature after the hatch), a drag surface under
+   them, moon labels in a dive, and the panel (right side; a bottom sheet on phones). The
+   pale violet is the galaxy's (ART.md); aurora green is the hover, as on the stones. */
+.is-solar .story-frame { display: block; justify-items: normal; min-height: 0; padding: 0; }
+.solar { --violet: #b3adf2; position: relative; width: 100%; height: 100%; }
+.solar-list,
+.solar-moons,
+.solar-panel-moons { list-style: none; margin: 0; padding: 0; }
+.solar-zh { margin-left: 0.4em; font-style: normal; letter-spacing: 0.06em; }
+
+.solar-number,
+.solar-subtitle,
+.solar-hint,
+.solar-moon-label,
+.solar-panel-number,
+.solar-panel-moons-title,
+.solar-panel-empty,
+.solar-panel-back {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* The list. */
+.solar.is-list {
+  display: grid;
+  align-content: center;
+  padding: 12svh var(--gx) 8rem;
+}
+.solar.is-list .solar-nav { position: relative; isolation: isolate; max-width: 50rem; }
+.solar.is-list .solar-nav::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -3rem -4rem;
+  background: radial-gradient(closest-side, rgb(var(--shade) / 0.5), rgb(var(--shade) / 0.25) 60%, rgb(var(--shade) / 0));
+  pointer-events: none;
+}
+.solar.is-list .solar-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 3rem; }
+.solar.is-list .solar-item { padding: 0.9rem 0; border-top: 1px solid var(--line); }
+.solar.is-list .solar-link {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+  text-decoration: none;
+}
+.solar.is-list .solar-number { color: var(--faint); padding-top: 0.45rem; }
+.solar.is-list .solar-title { font: italic 400 1.75rem/1.1 var(--serif); text-shadow: var(--halo); }
+.solar.is-list .solar-subtitle,
+.solar.is-list .solar-pair,
+.solar.is-list .solar-moons { margin-left: 3.25rem; }
+.solar.is-list .solar-subtitle { margin-top: 0.35rem; color: var(--muted); letter-spacing: 0.18em; }
+.solar.is-list .solar-pair { margin-top: 0.4rem; font: italic 400 1rem/1.4 var(--serif); color: var(--violet); text-shadow: var(--halo); }
+.solar.is-list .solar-moons { margin-top: 0.35rem; display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.solar.is-list .solar-moon {
+  display: inline-block;
+  padding: 0.3rem 0;
+  font: 400 0.9375rem/1.3 var(--serif);
+  color: var(--ink);
+  text-decoration-color: var(--line);
+  text-shadow: var(--halo);
+}
+.solar.is-list .solar-moon:hover { color: var(--aurora); text-decoration-color: currentColor; }
+.solar.is-list .solar-link:hover,
+.solar.is-list .solar-item.is-hot .solar-link { color: var(--ink); }
+.solar.is-list .solar-link:hover .solar-number,
+.solar.is-list .solar-item.is-hot .solar-number { color: var(--aurora); }
+/* Staged, the list scrolls inside its fixed frame when it is taller than the screen, from its top. */
+.story.is-staged .solar.is-list { min-height: 100%; padding-top: calc(var(--header-h) + 1.5rem); padding-bottom: 2.5rem; overflow-y: auto; align-content: safe center; }
+
+/* Placed: the labels (useSolar.js writes their transforms). */
+.solar.is-placed .solar-nav,
+.solar.is-placed .solar-list { position: absolute; inset: 0; pointer-events: none; }
+.solar.is-placed .solar-item { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.solar.is-placed .solar-link,
+.solar-moon-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55em;
+  padding: 0.12rem 0.1rem;
+  white-space: nowrap;
+  font: 400 0.6875rem/1.4 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-decoration: none;
+  /* the tight halo and a wider one: the labels sit over the galaxy's brightest band */
+  text-shadow: var(--halo-tight), 0 0 14px rgb(var(--shade) / 0.7);
+  pointer-events: auto;
+}
+.solar.is-ready .solar-link,
+.solar.is-ready .solar-moon-label { transition: opacity 0.25s ease, color 0.2s ease; }
+.solar.is-placed .solar-number { font: inherit; letter-spacing: inherit; color: var(--faint); }
+.solar.is-placed .solar-name { display: inline-flex; gap: 0.55em; color: var(--violet); }
+.solar-dot { color: var(--faint); }
+.solar.is-placed .solar-item.is-hot .solar-link,
+.solar.is-placed .solar-item.is-hot .solar-number,
+.solar.is-placed .solar-item.is-hot .solar-name,
+.solar-moon-label:hover { color: var(--aurora); }
+.solar.is-placed .solar-link[data-hidden],
+.solar-moon-label[data-hidden] { opacity: 0; pointer-events: none; }
+/* A keyboard user still sees a hidden label they tab to, above the panel. */
+.solar.is-placed .solar-link[data-hidden]:focus-visible { opacity: 1; z-index: 4; }
+.solar.is-placed .solar-link:focus-visible { outline: 2px solid var(--aurora); outline-offset: 3px; }
+.solar-moon-labels { position: absolute; inset: 0; pointer-events: none; }
+.solar-moon-label { color: var(--muted); }
+
+/* The drag surface: vertical swipes still scroll the page, except in a dive; pinch-zoom always works. */
+.solar-surface {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.solar.is-live .solar-surface { cursor: grab; }
+.solar.is-pointing .solar-surface { cursor: pointer; }
+.solar.is-dragging .solar-surface { cursor: grabbing; }
+.solar.is-dived .solar-surface { touch-action: pinch-zoom; }
+.solar.is-dived:not(.is-pointing) .solar-surface,
+.solar.is-hatching .solar-surface { cursor: default; }
+
+/* One quiet line of help, bottom left: how to explore, the hatch, the zoom in a dive. */
+.solar-hint {
+  position: absolute;
+  left: var(--gx);
+  bottom: 6svh;
+  max-width: calc(100% - 2 * var(--gx));
+  color: var(--muted);
+  text-shadow: var(--halo);
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.solar-hint[data-hidden] { opacity: 0; }
+
+/* The held page: no overscroll bounce while the eggs hatch or a dive holds it. */
+html[data-scroll-held] { overscroll-behavior: none; }
+
+/* The panel of a dive: the section, its moons, Enter and Back. Right side, centred. */
+.solar-panel {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--header-h) + var(--switch-clear));
+  bottom: 0;
+  right: var(--gx);
+  height: fit-content;
+  max-height: calc(100% - 2 * (var(--header-h) + var(--switch-clear)));
+  margin: auto 0;
+  width: min(23rem, calc(100% - 2 * var(--gx)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.4rem 1.7rem 1.3rem;
+  background: rgb(17 15 28 / 0.9);
+  border: 1px solid rgb(236 233 225 / 0.12);
+  box-shadow: 0 24px 60px rgb(var(--shade) / 0.5);
+}
+.solar-panel:focus { outline: none; }
+.solar-panel-number { color: var(--faint); }
+.solar-panel-number .solar-zh { letter-spacing: 0.1em; color: var(--violet); }
+.solar-panel-title { margin-top: 0.55rem; font: italic 400 clamp(2.25rem, 3.6vw, 3.25rem)/0.95 var(--serif); letter-spacing: -0.02em; }
+.solar-panel-subtitle { margin-top: 0.7rem; font: 400 1rem/1.45 var(--serif); color: var(--muted); }
+.solar-panel-moons-title { margin-top: 1.25rem; color: var(--faint); }
+.solar-panel-moons { margin-top: 0.35rem; }
+.solar-panel-moon {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+  border-top: 1px solid var(--line);
+  font: italic 400 1.125rem/1.25 var(--serif);
+  text-decoration: none;
+}
+.solar-panel-moon:hover { color: var(--aurora); }
+.solar-panel-empty { margin-top: 1.25rem; color: var(--faint); }
+.solar-panel-enter { margin-top: 1.1rem; }
+.solar-panel-back {
+  display: block;
+  min-height: 2.75rem;
+  margin-top: 0.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+.solar-panel-back:hover { color: var(--ink); }
+.solar-panel :focus-visible { outline-color: var(--aurora); }
+.solar-panel-enter-active, .solar-panel-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
+.solar-panel-enter-from, .solar-panel-leave-to { opacity: 0; transform: translateX(0.75rem); }
+
 /* ---------------------------------------------------------------- contact --- */
 
 .page-contact { min-height: 100vh; padding: 0 var(--gx); }
@@ -795,6 +997,8 @@ html:not([data-home-js]) .sound-toggle { display: none; }
   .story.is-staged .is-hero .story-frame { padding-top: calc(var(--header-h) + max(6svh, var(--switch-clear))); }
   .story.is-staged .is-stones .story-frame { padding: 0; }
   .story.is-staged .stones.is-list { padding-top: calc(var(--header-h) + max(1.5rem, var(--switch-clear))); }
+  .story.is-staged .is-solar .story-frame { padding: 0; }
+  .story.is-staged .solar.is-list { padding-top: calc(var(--header-h) + max(1.5rem, var(--switch-clear))); }
   .is-card.align-right .story-frame { justify-items: start; }
   .hero-name { font-size: 15.4vw; }
   .beat-lines { font-size: clamp(1.75rem, 8vw, 2.75rem); }
@@ -840,6 +1044,32 @@ html:not([data-home-js]) .sound-toggle { display: none; }
   .beat-card { padding: 1.3rem 1.35rem 1.45rem; }
   .beat-block::before { inset: -1.75rem -1.25rem; }
   .stones.is-placed .stone-label { font-size: 0.75rem; letter-spacing: 0.14em; }
+  /* The solar system on a phone: one column, compact labels, the panel a bottom sheet. */
+  .solar.is-list .solar-list { grid-template-columns: minmax(0, 1fr); }
+  .solar.is-list .solar-item { padding: 0.7rem 0; }
+  .solar.is-list .solar-title { font-size: 1.5rem; }
+  .story.is-staged .solar.is-list .solar-subtitle { display: none; }
+  .solar.is-placed .solar-link,
+  .solar-moon-label { gap: 0.45em; font-size: 0.625rem; letter-spacing: 0.1em; }
+  .solar.is-placed .solar-name { gap: 0.45em; }
+  .solar-hint { bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+  .solar.is-dived .solar-hint { display: none; }
+  .solar-panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+    max-height: 55svh;
+    margin: 0;
+    padding: 1.1rem var(--gx) max(1rem, env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+  }
+  .solar-panel-title { font-size: 2.25rem; }
+  .solar-panel-moons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; }
+  .solar-panel-moon { min-height: 2.75rem; font-size: 1.0625rem; }
+  .solar-panel-enter-from, .solar-panel-leave-to { transform: translateY(1.25rem); }
 }
 
 /* Short windows (a phone on its side): a staged frame cannot scroll, so the list tightens. */
@@ -850,6 +1080,14 @@ html:not([data-home-js]) .sound-toggle { display: none; }
   .story.is-staged .stones.is-list .stone-subtitle { display: none; }
   .story.is-staged .stone-panel { bottom: 1rem; padding: 1rem 1.2rem; }
   .story.is-staged .stone-panel-title { font-size: 2rem; }
+  .story.is-staged .solar.is-list { padding-top: calc(var(--header-h) + 0.5rem); padding-bottom: 1rem; }
+  .story.is-staged .solar.is-list .solar-item { padding: 0.45rem 0; }
+  .story.is-staged .solar.is-list .solar-title { font-size: 1.25rem; }
+  .story.is-staged .solar.is-list .solar-subtitle,
+  .story.is-staged .solar.is-list .solar-pair,
+  .story.is-staged .solar.is-list .solar-moons { display: none; }
+  .solar-panel { max-height: calc(100% - var(--header-h) - var(--switch-clear)); padding: 1rem 1.2rem max(1rem, env(safe-area-inset-bottom)); }
+  .solar-panel-title { font-size: 2rem; }
   /* The card's body scrolls here: only the compact player, so the track list never fills
      the scroller and takes over its wheel and swipes. */
   .music-tracks { display: none; }
@@ -874,5 +1112,15 @@ html:not([data-home-js]) .sound-toggle { display: none; }
   .sky-still,
   .stone-panel-enter-active,
   .stone-panel-leave-active,
+  .solar-panel-enter-active,
+  .solar-panel-leave-active,
+  .solar.is-ready .solar-link,
+  .solar.is-ready .solar-moon-label,
+  .solar-hint,
   .preloader-leave-active { transition: none; }
+}
+
+/* Touch screens have no wheel: in a dive the zoom hint says nothing useful. */
+@media (hover: none) {
+  .solar.is-dived .solar-hint { display: none; }
 }

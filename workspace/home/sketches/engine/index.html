@@ -9,12 +9,12 @@
   The real engine (engine/index.js) without Nuxt. Served from workspace/home:
     npm run sketches   ->   http://127.0.0.1:8210/sketches/engine/
   URL:
-    ?u=<0..20>          jump to story time u (the page scrolls there)
+    ?u=<0..21>          jump to story time u (the page scrolls there)
     ?still=1&u=<u>      deterministic still: fixed time, no spring; sets window.__SKETCH_READY__
                         and <html data-u> once every act in the frame is loaded and drawn
     ?tier=<0..3>        fix the quality tier (else auto: detect + governor)
     ?quality=<q>        auto | high | medium | low (the app's words)
-    ?act=<id>           draw one act alone at every u: plate | gears | room | space
+    ?act=<id>           draw one act alone at every u: plate | gears | room | space | solar
     ?mode=contact       contact mode (the /contacts/ page)
     ?nomotion=1         reduced motion
     ?notext=1 or ?panel=0   no readout

@@ -10,9 +10,15 @@
 //   compact page. Only JS ever hides text, and only once it has taken over.
 // - Reduced motion (prefers-reduced-motion or ?nomotion=1): no easing, no SplitText, and
 //   frames switch on and off at their windows instead of fading.
+// - A gate (setStoryGate, utils/gate.js): one point in story time where the story stops
+//   once, the first time the visitor scrolls up to it; the page scrolls back to it and the
+//   gate's owner is told (StorySolar holds the page there while the eggs hatch). A ?at=
+//   jump, a keyboard focus jump, keyboard scrolling or the first position after load past
+//   it take the gate's instant path instead: nobody is held.
 import { nextTick, onBeforeUnmount, onMounted, reactive, watch } from 'vue';
 import { HOME_WEBGL } from '../../contract.mjs';
 import { parseFlags } from '../utils/flags.js';
+import { createStoryGate } from '../utils/gate.js';
 import { schedule } from '../utils/schedule.js';
 import { windowCentre, windowOpacity, windowPhase } from '../utils/sections.js';
 import { sceneState, setStoryProgress, whenWebglDecided } from './useScene.js';
@@ -25,6 +31,29 @@ const RISE_OUT = 38;
 
 /** Story state other components read: whether the page is staged, and the frame that is up. */
 export const storyState = reactive({ staged: false, active: -1 });
+
+/** The one gate on the story, and where the story last asked to be (u, NaN before any). */
+const gate = createStoryGate();
+let storyU = Number.NaN;
+
+/**
+ * Sets the story's gate at story time `u` (replacing any other). `onReach({ instant })` is
+ * called once: `instant: false` when the visitor scrolled up to it and the story is now
+ * held there (the page has been scrolled back to it), `instant: true` when the story got
+ * past it any other way and goes on. With `hold: false` it is always instant. A gate set
+ * while the story is already past it fires at once, instantly.
+ * @param {number} u
+ * @param {(reach: { instant: boolean }) => void} onReach
+ * @param {{ hold?: boolean }} [options]
+ */
+export function setStoryGate(u, onReach, { hold = true } = {}) {
+  gate.set(u, onReach, { hold, currentU: storyU });
+}
+
+/** Removes the gate, if any. */
+export function clearStoryGate() {
+  gate.clear();
+}
 
 const clamp01 = value => Math.min(1, Math.max(0, value));
 const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -51,6 +80,15 @@ export function useStoryMotion(storyRef) {
   let current = 0;
   let primed = false;
   let lastU = 0;
+  /** A jump (?at=, keyboard focus) is moving the page: the gate takes its instant path. */
+  let jumping = false;
+  /**
+   * The last input that could move the page was a key (keyboard users are never held). It
+   * starts true: until the first wheel, touch or press, a move is not the visitor's own (the
+   * browser restoring the scroll position on a reload or Back), so it takes the gate's
+   * instant path instead of being held.
+   */
+  let keyed = true;
 
   // ---- progress -------------------------------------------------------------------------
 
@@ -61,9 +99,35 @@ export function useStoryMotion(storyRef) {
     render(lastU);
   }
 
+  /**
+   * The story wants to be at progress p: past the gate, the gate decides (it may hold the
+   * story at the gate and scroll the page back to it).
+   * @param {number} p
+   * @param {import('../utils/gate.js').GateMove} move
+   * @returns {number} the progress to show
+   */
+  function passGate(p, move) {
+    const u = schedule.progressToU(p);
+    if (!gate.active) {
+      storyU = u;
+      return p;
+    }
+    const pass = gate.pass(u, move);
+    storyU = pass.u;
+    if (!pass.held) {
+      pass.reach?.();
+      return p;
+    }
+    const held = schedule.uToProgress(pass.u);
+    const root = storyRef.value;
+    if (root) scrollToProgress(held, root);
+    pass.reach?.();
+    return held;
+  }
+
   /** @param {number} p */
   function push(p) {
-    target = clamp01(p);
+    target = passGate(clamp01(p), jumping || keyed || !primed ? 'jump' : 'scroll');
     if (reduced || !primed) {
       primed = true;
       current = target;
@@ -172,6 +236,27 @@ export function useStoryMotion(storyRef) {
   // ---- jumps --------------------------------------------------------------------------------
 
   /**
+   * The page scroll (px) where the story is at progress p.
+   * @param {number} p
+   * @param {HTMLElement} root
+   */
+  function scrollFor(p, root) {
+    const start = trigger ? trigger.start : root.getBoundingClientRect().top + window.scrollY;
+    const end = trigger ? trigger.end : start + root.offsetHeight - window.innerHeight;
+    return start + p * (end - start);
+  }
+
+  /**
+   * Scrolls the page to progress p at once (the gate's hold).
+   * @param {number} p
+   * @param {HTMLElement} root
+   */
+  function scrollToProgress(p, root) {
+    const y = Math.max(0, Math.round(scrollFor(p, root)));
+    window.scrollTo({ top: y, left: 0, behavior: /** @type {ScrollBehavior} */ ('instant') });
+  }
+
+  /**
    * Scrolls so the story is at section-unit position u. Staged, this uses the schedule
    * (the engine's u is then the one asked for); unstaged, the sections' own boxes.
    * @param {number} u
@@ -181,9 +266,7 @@ export function useStoryMotion(storyRef) {
     const v = Math.min(schedule.count, Math.max(0, u));
     let y;
     if (storyState.staged) {
-      const start = trigger ? trigger.start : root.getBoundingClientRect().top + window.scrollY;
-      const end = trigger ? trigger.end : start + root.offsetHeight - window.innerHeight;
-      y = start + schedule.uToProgress(v) * (end - start);
+      y = scrollFor(schedule.uToProgress(v), root);
     } else {
       const sections = /** @type {HTMLElement[]} */ ([...root.querySelectorAll(':scope > .story-section')]);
       if (!sections.length) return;
@@ -191,10 +274,14 @@ export function useStoryMotion(storyRef) {
       const top = sections[i].getBoundingClientRect().top + window.scrollY;
       y = top + (v - i) * sections[i].offsetHeight;
     }
-    window.scrollTo({ top: Math.max(0, Math.round(y)), left: 0, behavior: /** @type {ScrollBehavior} */ ('instant') });
-    if (ScrollTrigger) ScrollTrigger.update();
-    if (!trigger) target = progressFromDom(root);
-    else target = clamp01(trigger.progress);
+    jumping = true;
+    try {
+      window.scrollTo({ top: Math.max(0, Math.round(y)), left: 0, behavior: /** @type {ScrollBehavior} */ ('instant') });
+      if (ScrollTrigger) ScrollTrigger.update();
+      target = passGate(trigger ? clamp01(trigger.progress) : progressFromDom(root), 'jump');
+    } finally {
+      jumping = false;
+    }
     snap();
   }
 
@@ -211,6 +298,19 @@ export function useStoryMotion(storyRef) {
   }
 
   // ---- lifecycle ----------------------------------------------------------------------------
+
+  /** Keys move the page for keyboard users; a wheel, touch or press means a pointer. */
+  function listenForInput() {
+    const onKey = () => { keyed = true; };
+    const onPointer = () => { keyed = false; };
+    const options = { capture: true, passive: true };
+    window.addEventListener('keydown', onKey, options);
+    for (const type of ['wheel', 'touchstart', 'pointerdown']) window.addEventListener(type, onPointer, options);
+    cleanups.push(() => {
+      window.removeEventListener('keydown', onKey, options);
+      for (const type of ['wheel', 'touchstart', 'pointerdown']) window.removeEventListener(type, onPointer, options);
+    });
+  }
 
   /** @param {HTMLElement} root */
   async function stage(root) {
@@ -251,6 +351,7 @@ export function useStoryMotion(storyRef) {
     if (disposed) return;
     if (webgl !== HOME_WEBGL.off) await stage(root);
     if (disposed) return;
+    listenForInput();
     if (!modules) {
       reduced = true;
       listenWithoutGsap(root);
@@ -298,5 +399,6 @@ export function useStoryMotion(storyRef) {
     frames = [];
     storyState.staged = false;
     storyState.active = -1;
+    storyU = Number.NaN;
   });
 }
