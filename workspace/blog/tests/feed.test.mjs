@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { FEED_DESCRIPTION, FEED_PATH, absoluteLinks, blogFeed, pubDate } from '../feed.mjs';
 import { BLOG_FILES, buildBlog } from '../build.mjs';
 import { blogIndex, blogPost } from '../page.mjs';
-import { POSTS } from '../posts.mjs';
+import { POSTS } from '../entries.mjs';
 
 const SITE = 'https://zelinzhu-richard.github.io';
 const post = (over = {}) => ({ slug: 'first-post', title: 'Tom & <Jerry>', date: '2026-11-12', summary: 'A "short" note.', body: '<p>Hello.</p>', ...over });
@@ -153,11 +153,11 @@ test('the pages link to the address the feed is written at, and share its descri
   assert.ok(blogIndex([]).includes(FEED_DESCRIPTION));
 });
 
-test('the build writes feed.xml next to the stylesheet', async t => {
+test('the build writes feed.xml and the stickers next to the stylesheet', async t => {
   const output = await mkdtemp(join(tmpdir(), 'blog-feed-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await buildBlog(output);
-  assert.deepEqual((await readdir(join(output, 'blog'))).sort(), [...BLOG_FILES, 'feed.xml'].sort());
+  assert.deepEqual((await readdir(join(output, 'blog'))).sort(), [...BLOG_FILES, 'feed.xml', 'stickers'].sort());
   const xml = await readFile(join(output, 'blog', 'feed.xml'), 'utf8');
   assert.equal(xml, blogFeed(POSTS));
   assertWellFormed(xml);

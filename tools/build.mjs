@@ -12,7 +12,7 @@ import { buildVideo } from '../workspace/video/build.mjs';
 import { buildSpotify } from '../workspace/spotify/build.mjs';
 import { buildRepolarisdm } from '../workspace/repolarisdm/build.mjs';
 import { buildBlog } from '../workspace/blog/build.mjs';
-import { POSTS } from '../workspace/blog/posts.mjs';
+import { POSTS } from '../workspace/blog/entries.mjs';
 import { checkPosts, postPath } from '../workspace/blog/page.mjs';
 import { buildChoices } from '../workspace/choices/build.mjs';
 import { buildDaily } from '../workspace/daily/build.mjs';

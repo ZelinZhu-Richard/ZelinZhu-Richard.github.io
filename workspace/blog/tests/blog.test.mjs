@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BLOG_HERO, blogIndex, blogPost, checkPosts, formatDate, postPath } from '../page.mjs';
-import { POSTS } from '../posts.mjs';
+import { BLOG_HERO, STICKERS, blogIndex, blogPost, checkPosts, formatDate, postPath, readingMinutes } from '../page.mjs';
+import { POSTS } from '../entries.mjs';
 
 const post = (over = {}) => ({ slug: 'first-post', title: 'Tom & <Jerry>', date: '2026-11-12', summary: 'A "short" note.', body: '<p>Hello.</p>', ...over });
 const css = await readFile(new URL('../style.css', import.meta.url), 'utf8');
@@ -90,4 +90,49 @@ test('bad posts fail the build', () => {
 
 test('dates format without time zone drift', () => {
   assert.equal(formatDate('2026-01-01'), 'Jan 1, 2026');
+});
+
+test('tips get their own chapter, 06.2 Tips, after Posts; a blog without tips has no Tips chapter', () => {
+  const tip = post({ slug: 'a-tip', title: 'A tip', date: '2026-12-07', kind: 'tip' });
+  const html = blogIndex([post(), tip]);
+  assert.ok(html.indexOf('id="posts"') < html.indexOf('id="tips"'), 'Posts comes first');
+  assert.match(html, /<a href="#tips"><span class="scale-n">06\.2<\/span> <span class="scale-name">Tips<\/span><\/a>/);
+  assert.match(html, /<span class="dial" data-count>06\.2<\/span> Tips<\/h2>/);
+  const [postsPart, tipsPart] = html.split('id="tips"');
+  assert.match(postsPart, /One post, newest first\./);
+  assert.doesNotMatch(postsPart, /\/blog\/a-tip\//, 'a tip is not listed under Posts');
+  assert.match(tipsPart, /One tip, newest first\./);
+  assert.match(tipsPart, /<a href="\/blog\/a-tip\/">A tip<\/a>/);
+  assert.doesNotMatch(blogIndex([post()]), /id="tips"|#tips/);
+  // Only tips and no posts: Posts says it is empty, Tips lists the tip.
+  assert.match(blogIndex([tip]), /No posts yet\.[\s\S]*One tip, newest first\./);
+  assert.match(blogPost(tip), /<a href="\/blog\/">Blog<\/a> · <a href="\/blog\/#tips">Tip<\/a> · <time datetime="2026-12-07">/);
+  assert.doesNotMatch(blogPost(post()), /#tips/);
+});
+
+test('a kind other than tip is refused', () => {
+  assert.throws(() => checkPosts([post({ kind: 'note' })]), /kind must be left out or 'tip'/);
+});
+
+test('the shipped tips are marked as tips and do not share a slug with a post', async () => {
+  const { TIPS } = await import('../tips.mjs');
+  for (const tip of TIPS) assert.equal(POSTS.find(p => p.slug === tip.slug)?.kind, 'tip', tip.slug);
+});
+
+test('every sticker has its drawing, and an unknown or misplaced sticker is refused', async () => {
+  for (const name of STICKERS) assert.match(await readFile(new URL(`../stickers/${name}.svg`, import.meta.url), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 120 120"/, name);
+  assert.throws(() => checkPosts([post({ icon: 'unicorn' })]), /no sticker "unicorn"/);
+  assert.throws(() => checkPosts([post({ stickers: { nowhere: 'moon' } })]), /#nowhere, which is not a heading/);
+});
+
+test('a post opens with its icon and properties; three headings or more get contents, and stickers sit by their headings', () => {
+  const body = '<h2 id="one">One</h2><p>a b c</p><h3 id="two">Two &amp; more</h3><h2 id="three">Three</h2>';
+  const html = blogPost(post({ body, icon: 'rocket', stickers: { three: 'moon' } }));
+  assert.match(html, /<img class="post-icon" src="\/blog\/stickers\/rocket\.svg" alt="" width="160" height="160" decoding="async">/);
+  assert.match(html, /<dt>Type<\/dt><dd>Essay<\/dd>[\s\S]*<dt>Reading time<\/dt><dd>1 min<\/dd>[\s\S]*<dt>Sections<\/dt><dd>2<\/dd>/);
+  assert.match(html, /<nav class="post-toc" aria-label="Contents">[\s\S]*<li class="post-toc-2"><a href="#one">One<\/a><\/li><li class="post-toc-3"><a href="#two">Two &amp; more<\/a><\/li>/);
+  assert.match(html, /<img class="sticker sticker--a" src="\/blog\/stickers\/moon\.svg" alt=""[^>]*>\n<h2 id="three">/);
+  assert.doesNotMatch(blogPost(post()), /post-toc|class="sticker/, 'a short post has neither');
+  assert.match(blogPost(post({ kind: 'tip' })), /src="\/blog\/stickers\/bolt\.svg"/, 'a tip without an icon gets the bolt');
+  assert.equal(readingMinutes('<p>' + 'word '.repeat(690) + '</p>'), 3);
 });

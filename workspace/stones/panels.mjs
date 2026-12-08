@@ -2,7 +2,7 @@
 // Built from the same data as the full pages, so the two never disagree.
 import { PARTS } from './parts.mjs';
 import { LINKS, ABOUT, EXPERIENCE, PROJECTS, PUBLICATIONS } from '../../site/content.mjs';
-import { POSTS } from '../blog/posts.mjs';
+import { POSTS } from '../blog/entries.mjs';
 import { checkPosts, formatDate, postPath } from '../blog/page.mjs';
 
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

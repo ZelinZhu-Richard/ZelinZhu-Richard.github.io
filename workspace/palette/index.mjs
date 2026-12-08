@@ -4,7 +4,7 @@
 // or any other unlisted page (workspace/palette/tests/index.test.mjs checks).
 import { PARTS } from '../stones/parts.mjs';
 import { LINKS, PROJECTS, PUBLICATIONS } from '../../site/content.mjs';
-import { POSTS } from '../blog/posts.mjs';
+import { POSTS } from '../blog/entries.mjs';
 import { checkPosts, formatDate, postPath } from '../blog/page.mjs';
 
 const num = i => String(i + 1).padStart(2, '0');

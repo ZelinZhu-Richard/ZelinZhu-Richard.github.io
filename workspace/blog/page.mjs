@@ -9,6 +9,19 @@ const PART = PARTS.findIndex(p => p.id === 'blog') + 1;
 const PLACE = `${two(PART)} / ${two(PARTS.length)}`;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// kind: absent for a post, 'tip' for a short tip (tips.mjs). Tips get their own chapter on the index.
+const KINDS = new Set([undefined, 'tip']);
+// The stickers in workspace/blog/stickers/, drawn for the blog (no emoji: site/DESIGN.md). A post may set icon (its
+// page icon, also shown on its row in the index) and stickers ({ 'heading-id': 'name' }: one in the margin beside
+// that heading). A tip without an icon gets the bolt.
+export const STICKERS = ['bolt', 'bulb', 'compass', 'flag', 'gamepad', 'megaphone', 'moon', 'rocket', 'shield', 'sparkle', 'sprout'];
+export const stickerPath = name => `/blog/stickers/${name}.svg`;
+const iconOf = post => post.icon || (post.kind === 'tip' ? 'bolt' : 'sparkle');
+const sticker = (name, className, size) => `<img class="${className}" src="${stickerPath(name)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">`;
+// About 230 words a minute, counting only the words a reader sees.
+export const readingMinutes = body => Math.max(1, Math.round(String(body).replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length / 230));
+// The post's h2 and h3 that carry an id, in order: its contents. text is the heading's HTML without its tags.
+export const headingsOf = body => [...String(body).matchAll(/<h([23]) id="([^"]+)"[^>]*>([^]*?)<\/h\1>/g)].map(([, level, id, html]) => ({ level: Number(level), id, text: html.replace(/<[^>]*>/g, '').trim() }));
 // The index's hero illustration (the asset contract in workspace/scenes). Posts have none: the title is the subject.
 export const BLOG_HERO = heroScene('blog');
 const FEED = '<a href="/blog/feed.xml">RSS feed</a>';
@@ -26,6 +39,10 @@ export function checkPosts(posts) {
     for (const key of ['slug', 'title', 'date', 'summary', 'body']) if (!post[key]) throw new Error(`Blog post ${post.slug || '?'} is missing ${key}`);
     if (!SLUG.test(post.slug)) throw new Error(`Blog slug "${post.slug}" must be lowercase letters, digits and hyphens`);
     if (!DATE.test(post.date)) throw new Error(`Blog post ${post.slug} date must be YYYY-MM-DD`);
+    if (!KINDS.has(post.kind)) throw new Error(`Blog post ${post.slug} kind must be left out or 'tip'`);
+    for (const name of [post.icon, ...Object.values(post.stickers || {})].filter(Boolean)) if (!STICKERS.includes(name)) throw new Error(`Blog post ${post.slug}: there is no sticker "${name}"`);
+    const ids = new Set(headingsOf(post.body).map(h => h.id));
+    for (const id of Object.keys(post.stickers || {})) if (!ids.has(id)) throw new Error(`Blog post ${post.slug}: a sticker is placed at #${id}, which is not a heading`);
     if (seen.has(post.slug)) throw new Error(`Blog slug "${post.slug}" is used twice`);
     seen.add(post.slug);
   }
@@ -34,20 +51,29 @@ export function checkPosts(posts) {
 
 export const postPath = post => `/blog/${post.slug}/`;
 
-// The index: the opening (title, lede, the feed) beside the illustration, then one chapter, 06.1 Posts. The list
-// keeps one dense row per post (date, title, summary); the large type is for the opening and the chapter's head.
-export function blogIndex(posts) {
-  const list = checkPosts(posts);
-  const dial = `${two(PART)}.1`;
-  const rows = list.length
-    ? `<ol class="blog-list" data-reveal="items">${list.map(p => `<li>
+// One dense row per entry (date, title, summary); the large type is for the opening and the chapter's head.
+// Each row also carries the entry's icon and its kind and length, like a row in a Notion database.
+const rowsOf = list => list.length
+  ? `<ol class="blog-list" data-reveal="items">${list.map(p => `<li>
 <time datetime="${p.date}">${formatDate(p.date)}</time>
-<div><h3><a href="${postPath(p)}">${escape(p.title)}</a></h3><p>${escape(p.summary)}</p></div>
+<div><h3><a href="${postPath(p)}">${escape(p.title)}</a></h3><p>${escape(p.summary)}</p><p class="blog-meta">${p.kind === 'tip' ? 'Tip' : 'Essay'} · ${readingMinutes(p.body)} min read</p></div>
+${sticker(iconOf(p), 'blog-row-icon', 64)}
 </li>`).join('')}</ol>`
-    : '';
-  // An empty blog says so in the chapter's lead; otherwise the lead counts the posts.
-  const lead = list.length ? `${word(list.length)} ${list.length === 1 ? 'post' : 'posts'}, newest first.` : 'No posts yet. The first ones are on the way.';
-  return `${pageScale([{ id: 'posts', n: dial, name: 'Posts' }])}
+  : '';
+const count = (n, one) => `${word(n)} ${n === 1 ? one : `${one}s`}, newest first.`;
+
+// The index: the opening (title, lede, the feed) beside the illustration, then 06.1 Posts and, once there is a tip,
+// 06.2 Tips.
+export function blogIndex(entries) {
+  const all = checkPosts(entries);
+  const list = all.filter(p => p.kind !== 'tip');
+  const tips = all.filter(p => p.kind === 'tip');
+  const dial = `${two(PART)}.1`;
+  const tipDial = `${two(PART)}.2`;
+  // An empty Posts chapter says so in its lead; otherwise the lead counts the posts.
+  const lead = list.length ? count(list.length, 'post') : 'No posts yet. The first ones are on the way.';
+  const scale = [{ id: 'posts', n: dial, name: 'Posts' }, ...(tips.length ? [{ id: 'tips', n: tipDial, name: 'Tips' }] : [])];
+  return `${pageScale(scale)}
 ${opening({
     id: 'blog-title',
     eyebrow: PLACE,
@@ -56,21 +82,44 @@ ${opening({
     after: `<p class="blog-feed" data-reveal="rise">${FEED}</p>`,
     art: BLOG_HERO,
   })}
-${chapter(dial, 'posts', 'Posts', rows, { lead })}`;
+${chapter(dial, 'posts', 'Posts', rowsOf(list), { lead })}${tips.length ? `
+${chapter(tipDial, 'tips', 'Tips', rowsOf(tips), { lead: count(tips.length, 'tip') })}` : ''}`;
 }
 
-// A post: a smaller opening (the date in the eyebrow, the title, the summary as its lede), the post as written, and
-// the way back. The body is the author's HTML, so it is not split, filled or revealed: it is simply there to read.
+// A post: a smaller opening (the date in the eyebrow, the title, the summary as its lede) with the page icon beside it
+// and the properties under it, then the post as written beside its contents, and the way back. The body is the
+// author's HTML, so it is not split, filled or revealed: it is simply there to read. Stickers go into the margin
+// beside the headings the post names.
 export function blogPost(post) {
+  const headings = headingsOf(post.body);
+  let body = post.body;
+  Object.entries(post.stickers || {}).forEach(([id, name], i) => {
+    body = body.replace(new RegExp(`(<h[23] id="${id}")`), `${sticker(name, `sticker sticker--${i % 2 ? 'b' : 'a'}`, 112)}\n$1`);
+  });
+  const props = `<dl class="post-props" data-reveal="rise">
+<div><dt>Published</dt><dd><time datetime="${post.date}">${formatDate(post.date)}</time></dd></div>
+<div><dt>Type</dt><dd>${post.kind === 'tip' ? 'Tip' : 'Essay'}</dd></div>
+<div><dt>Reading time</dt><dd>${readingMinutes(post.body)} min</dd></div>${headings.length ? `
+<div><dt>Sections</dt><dd>${headings.filter(h => h.level === 2).length || headings.length}</dd></div>` : ''}
+</dl>
+${sticker(iconOf(post), 'post-icon', 160).replace(' loading="lazy"', '')}`;
+  // Contents only where there is something to find: three headings or more.
+  const toc = headings.length >= 3 ? `<nav class="post-toc" aria-label="Contents">
+<p class="post-toc-title">Contents</p>
+<ol>${headings.map(h => `<li class="post-toc-${h.level}"><a href="#${escape(h.id)}">${h.text}</a></li>`).join('')}</ol>
+</nav>` : '';
   return `<article class="blog-post">
 ${opening({
     id: 'post-title',
-    eyebrow: `<a href="/blog/">Blog</a> · <time datetime="${post.date}">${formatDate(post.date)}</time>`,
+    eyebrow: `<a href="/blog/">Blog</a>${post.kind === 'tip' ? ' · <a href="/blog/#tips">Tip</a>' : ''} · <time datetime="${post.date}">${formatDate(post.date)}</time>`,
     title: escape(post.title),
     lede: escape(post.summary),
+    after: props,
     modifier: 'opening--post',
   })}
-<div class="blog-body">${post.body}</div>
+<div class="post-layout${toc ? ' post-layout--toc' : ''}">
+${toc ? `${toc}\n` : ''}<div class="blog-body">${body}</div>
+</div>
 <p class="blog-back"><a href="/blog/">← All posts</a> <span class="blog-feed">${FEED}</span></p>
 </article>`;
 }
