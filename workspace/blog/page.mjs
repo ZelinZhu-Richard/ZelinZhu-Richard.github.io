@@ -12,9 +12,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // kind: absent for a post, 'tip' for a short tip (tips.mjs). Tips get their own chapter on the index.
 const KINDS = new Set([undefined, 'tip']);
 // The stickers in workspace/blog/stickers/, drawn for the blog (no emoji: site/DESIGN.md). A post may set icon (its
-// page icon, also shown on its row in the index) and stickers ({ 'heading-id': 'name' }: one in the margin beside
-// that heading). A tip without an icon gets the bolt.
-export const STICKERS = ['bolt', 'bulb', 'compass', 'flag', 'gamepad', 'megaphone', 'moon', 'rocket', 'shield', 'sparkle', 'sprout'];
+// page icon, also shown on its row in the index), stickers ({ 'element-id': 'name' }: one in the margin beside the
+// heading or paragraph with that id) and egg ({ sticker, href, label }: a linked sticker after the last line, the
+// post's easter egg, shown at every width). A tip without an icon gets the bolt.
+export const STICKERS = ['atom', 'basketball', 'bolt', 'bulb', 'compass', 'dumbbell', 'egg', 'flag', 'gamepad', 'hourglass', 'megaphone', 'moon', 'puzzle', 'rocket', 'shield', 'sparkle', 'sprout', 'telescope'];
 export const stickerPath = name => `/blog/stickers/${name}.svg`;
 const iconOf = post => post.icon || (post.kind === 'tip' ? 'bolt' : 'sparkle');
 const sticker = (name, className, size) => `<img class="${className}" src="${stickerPath(name)}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async">`;
@@ -40,9 +41,10 @@ export function checkPosts(posts) {
     if (!SLUG.test(post.slug)) throw new Error(`Blog slug "${post.slug}" must be lowercase letters, digits and hyphens`);
     if (!DATE.test(post.date)) throw new Error(`Blog post ${post.slug} date must be YYYY-MM-DD`);
     if (!KINDS.has(post.kind)) throw new Error(`Blog post ${post.slug} kind must be left out or 'tip'`);
-    for (const name of [post.icon, ...Object.values(post.stickers || {})].filter(Boolean)) if (!STICKERS.includes(name)) throw new Error(`Blog post ${post.slug}: there is no sticker "${name}"`);
-    const ids = new Set(headingsOf(post.body).map(h => h.id));
-    for (const id of Object.keys(post.stickers || {})) if (!ids.has(id)) throw new Error(`Blog post ${post.slug}: a sticker is placed at #${id}, which is not a heading`);
+    for (const name of [post.icon, post.egg?.sticker, ...Object.values(post.stickers || {})].filter(Boolean)) if (!STICKERS.includes(name)) throw new Error(`Blog post ${post.slug}: there is no sticker "${name}"`);
+    const ids = new Set([...String(post.body).matchAll(/<[a-z][a-z0-9]*\s[^>]*?\bid="([^"]+)"/g)].map(m => m[1]));
+    for (const id of Object.keys(post.stickers || {})) if (!ids.has(id)) throw new Error(`Blog post ${post.slug}: a sticker is placed at #${id}, which is not in the post`);
+    if (post.egg && !(post.egg.sticker && /^https:\/\/[^\s"<>]+$/.test(post.egg.href || '') && post.egg.label)) throw new Error(`Blog post ${post.slug}: egg needs a sticker, an https href and a label`);
     if (seen.has(post.slug)) throw new Error(`Blog slug "${post.slug}" is used twice`);
     seen.add(post.slug);
   }
@@ -89,12 +91,12 @@ ${chapter(tipDial, 'tips', 'Tips', rowsOf(tips), { lead: count(tips.length, 'tip
 // A post: a smaller opening (the date in the eyebrow, the title, the summary as its lede) with the page icon beside it
 // and the properties under it, then the post as written beside its contents, and the way back. The body is the
 // author's HTML, so it is not split, filled or revealed: it is simply there to read. Stickers go into the margin
-// beside the headings the post names.
+// beside the headings and paragraphs the post names; its egg, if any, follows the last line.
 export function blogPost(post) {
   const headings = headingsOf(post.body);
   let body = post.body;
   Object.entries(post.stickers || {}).forEach(([id, name], i) => {
-    body = body.replace(new RegExp(`(<h[23] id="${id}")`), `${sticker(name, `sticker sticker--${i % 2 ? 'b' : 'a'}`, 112)}\n$1`);
+    body = body.replace(new RegExp(`(<([a-z][a-z0-9]*)\\s[^>]*?\\bid="${id}")`), (tag, all, name_) => `${sticker(name, `sticker sticker--${i % 2 ? 'b' : 'a'} sticker--at-${/^h[1-6]$/.test(name_) ? 'h' : 'p'}`, 112)}\n${all}`);
   });
   const props = `<dl class="post-props" data-reveal="rise">
 <div><dt>Published</dt><dd><time datetime="${post.date}">${formatDate(post.date)}</time></dd></div>
@@ -118,7 +120,8 @@ ${opening({
     modifier: 'opening--post',
   })}
 <div class="post-layout${toc ? ' post-layout--toc' : ''}">
-${toc ? `${toc}\n` : ''}<div class="blog-body">${body}</div>
+${toc ? `${toc}\n` : ''}<div class="blog-body">${post.egg ? body.trimEnd() : body}${post.egg ? `
+<p class="sticker-egg-line"><a class="sticker-egg" href="${escape(post.egg.href)}" target="_blank" rel="noopener noreferrer" title="${escape(post.egg.label)}" aria-label="${escape(post.egg.label)} (opens in a new tab)">${sticker(post.egg.sticker, 'sticker-egg-img', 96)}</a></p>` : ''}</div>
 </div>
 <p class="blog-back"><a href="/blog/">← All posts</a> <span class="blog-feed">${FEED}</span></p>
 </article>`;

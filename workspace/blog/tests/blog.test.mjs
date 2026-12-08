@@ -122,7 +122,7 @@ test('the shipped tips are marked as tips and do not share a slug with a post', 
 test('every sticker has its drawing, and an unknown or misplaced sticker is refused', async () => {
   for (const name of STICKERS) assert.match(await readFile(new URL(`../stickers/${name}.svg`, import.meta.url), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 120 120"/, name);
   assert.throws(() => checkPosts([post({ icon: 'unicorn' })]), /no sticker "unicorn"/);
-  assert.throws(() => checkPosts([post({ stickers: { nowhere: 'moon' } })]), /#nowhere, which is not a heading/);
+  assert.throws(() => checkPosts([post({ stickers: { nowhere: 'moon' } })]), /#nowhere, which is not in the post/);
 });
 
 test('a post opens with its icon and properties; three headings or more get contents, and stickers sit by their headings', () => {
@@ -131,8 +131,26 @@ test('a post opens with its icon and properties; three headings or more get cont
   assert.match(html, /<img class="post-icon" src="\/blog\/stickers\/rocket\.svg" alt="" width="160" height="160" decoding="async">/);
   assert.match(html, /<dt>Type<\/dt><dd>Essay<\/dd>[\s\S]*<dt>Reading time<\/dt><dd>1 min<\/dd>[\s\S]*<dt>Sections<\/dt><dd>2<\/dd>/);
   assert.match(html, /<nav class="post-toc" aria-label="Contents">[\s\S]*<li class="post-toc-2"><a href="#one">One<\/a><\/li><li class="post-toc-3"><a href="#two">Two &amp; more<\/a><\/li>/);
-  assert.match(html, /<img class="sticker sticker--a" src="\/blog\/stickers\/moon\.svg" alt=""[^>]*>\n<h2 id="three">/);
+  assert.match(html, /<img class="sticker sticker--a sticker--at-h" src="\/blog\/stickers\/moon\.svg" alt=""[^>]*>\n<h2 id="three">/);
   assert.doesNotMatch(blogPost(post()), /post-toc|class="sticker/, 'a short post has neither');
   assert.match(blogPost(post({ kind: 'tip' })), /src="\/blog\/stickers\/bolt\.svg"/, 'a tip without an icon gets the bolt');
   assert.equal(readingMinutes('<p>' + 'word '.repeat(690) + '</p>'), 3);
+});
+
+test('a sticker can sit beside a paragraph, and the egg is a linked sticker after the last line', () => {
+  const body = '<h2 id="a">A</h2><p id="story">Text.</p><p>The end.</p>';
+  const egg = { sticker: 'egg', href: 'https://www.highagency.com/', label: 'High Agency in 30 Minutes' };
+  const html = blogPost(post({ body, stickers: { a: 'moon', story: 'basketball' }, egg }));
+  assert.match(html, /<img class="sticker sticker--a sticker--at-h" src="\/blog\/stickers\/moon\.svg"[^>]*>\n<h2 id="a">/);
+  assert.match(html, /<img class="sticker sticker--b sticker--at-p" src="\/blog\/stickers\/basketball\.svg"[^>]*>\n<p id="story">/);
+  assert.match(html, /<p>The end\.<\/p>\n<p class="sticker-egg-line"><a class="sticker-egg" href="https:\/\/www\.highagency\.com\/" target="_blank" rel="noopener noreferrer" title="High Agency in 30 Minutes" aria-label="High Agency in 30 Minutes \(opens in a new tab\)"><img class="sticker-egg-img" src="\/blog\/stickers\/egg\.svg" alt=""[^>]*><\/a><\/p><\/div>/);
+  assert.doesNotMatch(blogPost(post()), /sticker-egg/);
+  assert.throws(() => checkPosts([post({ body, egg: { ...egg, href: 'http://example.com/' } })]), /egg needs a sticker, an https href and a label/);
+  assert.throws(() => checkPosts([post({ body, egg: { ...egg, sticker: 'dragon' } })]), /no sticker "dragon"/);
+});
+
+test('the published essay ends on its egg, linked to George Mack’s High Agency', () => {
+  const essay = POSTS.find(p => p.slug === 'high-agency');
+  assert.equal(essay.egg.href, 'https://www.highagency.com/');
+  assert.match(blogPost(essay), /I intend to find out\.<\/p>\n<p class="sticker-egg-line"><a class="sticker-egg" href="https:\/\/www\.highagency\.com\/"/);
 });

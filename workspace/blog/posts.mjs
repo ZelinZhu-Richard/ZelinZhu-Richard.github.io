@@ -4,7 +4,8 @@
 // body: the post itself as HTML you write (paragraphs, headings, links, images). It is not escaped.
 // A callout: <aside class="callout"><img class="callout-icon" src="/blog/stickers/bulb.svg" alt="" width="32" height="32"><p>…</p></aside>.
 // <blockquote> for a quote. h2 and h3 with an id are listed in the post's contents (from three of them).
-// Optional: icon, a sticker's name (page.mjs STICKERS), and stickers, { 'heading-id': 'name' } for the margin.
+// Optional: icon, a sticker's name (page.mjs STICKERS); stickers, { 'element-id': 'name' } for the margin beside a
+// heading or a paragraph with that id; egg, { sticker, href, label }, a linked sticker after the last line.
 export const POSTS = [
   {
     slug: 'high-agency',
@@ -13,15 +14,23 @@ export const POSTS = [
     icon: 'rocket',
     stickers: {
       'how-i-discovered-high-agency': 'gamepad',
+      'basketball-and-bedwars': 'basketball',
+      'the-five-components-of-high-agency': 'puzzle',
       'reliability-and-responsibility': 'shield',
       'resourcefulness': 'bulb',
       'initiative': 'megaphone',
       'judgment': 'compass',
       'adaptability': 'sprout',
+      'agency-vs-ambition': 'telescope',
+      'agency-vs-intelligence': 'atom',
+      'agency-vs-productivity': 'hourglass',
       'high-agency-in-the-age-of-ai': 'sparkle',
       'the-dark-side-of-high-agency': 'moon',
+      'developing-high-agency': 'dumbbell',
       'final-thoughts': 'flag',
     },
+    // The easter egg after "I intend to find out.": George Mack's essay on high agency.
+    egg: { sticker: 'egg', href: 'https://www.highagency.com/', label: 'High Agency in 30 Minutes, by George Mack' },
     summary: 'High agency is one of the scarcest resources in the world. What it is made of, how it differs from ambition, intelligence and productivity, and how to build it.',
     body: `
 <p>I believe high agency is one of the scarcest resources in the world.</p>
@@ -38,7 +47,7 @@ export const POSTS = [
 
 <p>My first couple of years in the United States were rough. I barely had friends, struggled to communicate fluently, and was unfamiliar with the environment. I had to figure things out from the ground up.</p>
 
-<p>Eventually, I became comfortable. I made friends, played basketball, and spent considerable time playing video games. A fun fact is that I was even a top-100 Roblox BedWars player at one point.</p>
+<p id="basketball-and-bedwars">Eventually, I became comfortable. I made friends, played basketball, and spent considerable time playing video games. A fun fact is that I was even a top-100 Roblox BedWars player at one point.</p>
 
 <p>But as I became comfortable, I started questioning the trajectory of my life.</p>
 
