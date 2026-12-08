@@ -26,6 +26,9 @@
 .blog-body pre{overflow-x:auto;padding:16px;border:1px solid var(--line);background:var(--stage);color:var(--on-stage);font-family:var(--font-mono);font-size:14px;line-height:1.6}
 .blog-body blockquote{margin:28px 0;padding-left:20px;border-left:1px solid var(--ink);color:var(--muted)}
 
+/* The blog's easter egg wobbles with this (its rule is below, scoped to the instrument look). */
+@keyframes egg-wobble{0%,100%{transform:rotate(-10deg)}25%{transform:rotate(6deg) scale(1.08)}50%{transform:rotate(-14deg) scale(1.08)}75%{transform:rotate(2deg) scale(1.04)}}
+
 /* ---- The instrument look (site/DESIGN.md): the opening, the chapter and the list in its tokens and sans ----
    Everything below is scoped, so a page without html[data-look="instrument"] keeps the rules above. */
 /* The feed sits under the lede, a link in the sans with the aurora underline. */
@@ -101,7 +104,17 @@ html[data-look="instrument"] .post-toc li{margin:0}
 html[data-look="instrument"] .post-toc a{display:block;padding:5px 0;font-size:14.5px;line-height:1.35;color:var(--muted);text-decoration:none}
 html[data-look="instrument"] .post-toc .post-toc-3 a{padding-left:14px;font-size:13.5px;color:var(--faint)}
 /* Stickers: die-cut, a soft shadow, a slight tilt each way. Margin only, so they never crowd the text. */
+/* They are drawings, not photographs: no frame (the body's img rule gives pictures a hairline). */
+html[data-look="instrument"] .blog-body :is(.sticker,.sticker-egg-img,.callout-icon){border:0}
 html[data-look="instrument"] .sticker{display:none}
+/* The easter egg: one linked sticker after the last line, tilted like a stamp, at every width. It wobbles when
+   pointed at (not under reduced motion), and the keyboard's focus ring shows on it like any link. */
+html[data-look="instrument"] .sticker-egg-line{margin:40px 0 0}
+html[data-look="instrument"] .sticker-egg{display:inline-block;border:0;text-decoration:none;transform:rotate(-10deg);filter:drop-shadow(0 8px 14px var(--inset))}
+html[data-look="instrument"] .sticker-egg-img{display:block;width:clamp(72px,60px + 2vw,96px);height:auto}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  html[data-look="instrument"] .sticker-egg:hover{animation:egg-wobble .6s ease-in-out}
+}
 /* The index: each row carries its icon, and its kind and length under the summary. */
 html[data-look="instrument"] .blog-list li{grid-template-columns:8.5em minmax(0,1fr) 64px;align-items:start}
 html[data-look="instrument"] .blog-row-icon{width:56px;height:56px;margin-top:2px;transform:rotate(-6deg);filter:drop-shadow(0 6px 10px var(--inset))}
@@ -113,6 +126,7 @@ html[data-look="instrument"] .blog-list .blog-meta{margin-top:10px;font-family:v
   html[data-look="instrument"] .post-toc{grid-column:2;grid-row:1;position:sticky;top:112px;align-self:start;max-height:calc(100vh - 160px);overflow-y:auto}
   html[data-look="instrument"] .sticker{display:block;position:absolute;right:calc(100% + var(--G) + 12px);width:min(112px,var(--m));height:auto;margin-top:72px;filter:drop-shadow(0 8px 14px var(--inset));transform:rotate(-8deg)}
   html[data-look="instrument"] .sticker--b{transform:rotate(7deg)}
+  html[data-look="instrument"] .sticker--at-p{margin-top:0;width:min(96px,var(--m))}
 }
 @media(max-width:1099px){
   html[data-look="instrument"] .post-toc{max-width:34em;margin:0 0 56px;padding:18px 20px;border:1px solid var(--line);background:var(--card)}
@@ -128,6 +142,6 @@ html[data-look="instrument"] .blog-list .blog-meta{margin-top:10px;font-family:v
 }
 @media (hover:hover) and (pointer:fine){html[data-look="instrument"] .post-toc a:hover{color:var(--accent)}}
 @media print{
-  html[data-look="instrument"] :is(.sticker,.post-toc,.blog-row-icon){display:none}
+  html[data-look="instrument"] :is(.sticker,.post-toc,.blog-row-icon,.sticker-egg-line){display:none}
   html[data-look="instrument"] .callout{background:none}
 }
