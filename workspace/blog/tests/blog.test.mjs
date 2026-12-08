@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { BLOG_HERO, blogIndex, blogPost, checkPosts, formatDate, postPath } from '../page.mjs';
+import { BLOG_HERO, STICKERS, blogIndex, blogPost, checkPosts, formatDate, postPath, readingMinutes } from '../page.mjs';
 import { POSTS } from '../entries.mjs';
 
 const post = (over = {}) => ({ slug: 'first-post', title: 'Tom & <Jerry>', date: '2026-11-12', summary: 'A "short" note.', body: '<p>Hello.</p>', ...over });
@@ -117,4 +117,22 @@ test('a kind other than tip is refused', () => {
 test('the shipped tips are marked as tips and do not share a slug with a post', async () => {
   const { TIPS } = await import('../tips.mjs');
   for (const tip of TIPS) assert.equal(POSTS.find(p => p.slug === tip.slug)?.kind, 'tip', tip.slug);
+});
+
+test('every sticker has its drawing, and an unknown or misplaced sticker is refused', async () => {
+  for (const name of STICKERS) assert.match(await readFile(new URL(`../stickers/${name}.svg`, import.meta.url), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 120 120"/, name);
+  assert.throws(() => checkPosts([post({ icon: 'unicorn' })]), /no sticker "unicorn"/);
+  assert.throws(() => checkPosts([post({ stickers: { nowhere: 'moon' } })]), /#nowhere, which is not a heading/);
+});
+
+test('a post opens with its icon and properties; three headings or more get contents, and stickers sit by their headings', () => {
+  const body = '<h2 id="one">One</h2><p>a b c</p><h3 id="two">Two &amp; more</h3><h2 id="three">Three</h2>';
+  const html = blogPost(post({ body, icon: 'rocket', stickers: { three: 'moon' } }));
+  assert.match(html, /<img class="post-icon" src="\/blog\/stickers\/rocket\.svg" alt="" width="160" height="160" decoding="async">/);
+  assert.match(html, /<dt>Type<\/dt><dd>Essay<\/dd>[\s\S]*<dt>Reading time<\/dt><dd>1 min<\/dd>[\s\S]*<dt>Sections<\/dt><dd>2<\/dd>/);
+  assert.match(html, /<nav class="post-toc" aria-label="Contents">[\s\S]*<li class="post-toc-2"><a href="#one">One<\/a><\/li><li class="post-toc-3"><a href="#two">Two &amp; more<\/a><\/li>/);
+  assert.match(html, /<img class="sticker sticker--a" src="\/blog\/stickers\/moon\.svg" alt=""[^>]*>\n<h2 id="three">/);
+  assert.doesNotMatch(blogPost(post()), /post-toc|class="sticker/, 'a short post has neither');
+  assert.match(blogPost(post({ kind: 'tip' })), /src="\/blog\/stickers\/bolt\.svg"/, 'a tip without an icon gets the bolt');
+  assert.equal(readingMinutes('<p>' + 'word '.repeat(690) + '</p>'), 3);
 });

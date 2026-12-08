@@ -43,6 +43,7 @@ After:  Make a clean build 10x faster than today’s baseline
   {
     slug: 'leverage-now',
     title: 'Five skills with leverage right now',
+    icon: 'megaphone',
     date: '2026-12-07',
     summary: 'Building is cheap now. The leverage is in knowing the market, finding customers and getting attention.',
     body: `
