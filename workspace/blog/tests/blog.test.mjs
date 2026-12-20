@@ -40,7 +40,10 @@ test('the feed link is styled with the site tokens, and its hover sits behind th
   assert.match(css, /\.blog-feed a\{[^}]*border-bottom:1px solid var\(--faint\)/, 'a link underline is never the divider colour');
   assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)\{\.blog-feed a:hover\{color:var\(--accent\)/);
   assert.equal(css.split('.blog-feed a:hover').length, 2, 'no hover rule outside the media query');
-  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/i, 'no colour that a token covers');
+  // One exception, asked for by the owner: the scratched-out joke's red (.joke rules only, see style.css).
+  const jokeRules = css.match(/[^{}]*\.joke[^{}]*\{[^}]*\}/g) || [];
+  assert.doesNotMatch(jokeRules.reduce((rest, rule) => rest.replace(rule, ''), css), /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(/i, 'no colour that a token covers');
+  for (const rule of jokeRules) for (const [colour] of rule.matchAll(/#[0-9a-f]{3,8}\b/gi)) assert.equal(colour.toLowerCase(), '#ff5468', rule);
 });
 
 test('the instrument rules are scoped, use its tokens and sans, and keep to the look (site/DESIGN.md)', () => {
