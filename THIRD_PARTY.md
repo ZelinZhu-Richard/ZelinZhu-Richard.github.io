@@ -1,5 +1,12 @@
 # Third-party code and provenance
 
+## Password-locked blog posts
+
+The blog uses [@noble/hashes 2.5.1](https://github.com/paulmillr/noble-hashes/releases/tag/2.5.1)
+for Argon2id. The blog's own `package.json` and lockfile pin the npm release. The six unmodified
+JavaScript modules in `workspace/blog/noble/` and their [MIT license](workspace/blog/noble/LICENSE)
+ship at `/blog/noble/`. The blog build verifies the files against a SHA-256 digest before copying them.
+
 ## Homepage and Contact page
 
 The homepage (`/`) and the Contact page (`/contacts/`) are Richard’s own Nuxt and Vue project in `workspace/home/`. It is built ahead of time with `npm run home` (in `workspace/home/`), and the output in `workspace/home/release/` is committed. The site build checks the release stamp and copies it; CI never runs Nuxt. The pages bundle these libraries, at the versions pinned in `workspace/home/package.json`:

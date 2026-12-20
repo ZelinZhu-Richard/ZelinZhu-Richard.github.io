@@ -157,7 +157,7 @@ test('the build writes feed.xml and the stickers next to the stylesheet', async 
   const output = await mkdtemp(join(tmpdir(), 'blog-feed-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await buildBlog(output);
-  assert.deepEqual((await readdir(join(output, 'blog'))).sort(), [...BLOG_FILES, 'feed.xml', 'stickers'].sort());
+  assert.deepEqual((await readdir(join(output, 'blog'))).sort(), [...BLOG_FILES, 'feed.xml', 'noble', 'stickers'].sort());
   const xml = await readFile(join(output, 'blog', 'feed.xml'), 'utf8');
   assert.equal(xml, blogFeed(POSTS));
   assertWellFormed(xml);

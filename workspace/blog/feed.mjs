@@ -1,6 +1,6 @@
 // RSS 2.0 feed for the blog. build.mjs writes it to /blog/feed.xml.
 // The same posts always give the same bytes: nothing here reads the clock.
-import { checkPosts, postPath } from './page.mjs';
+import { checkPosts, lockedNote, postPath } from './page.mjs';
 
 export const FEED_PATH = '/blog/feed.xml';
 export const FEED_TITLE = 'Richard Zhu — Blog';
@@ -49,7 +49,7 @@ function item(post) {
 <guid isPermaLink="true">${url}</guid>
 <pubDate>${pubDate(post.date)}</pubDate>
 <description>${escape(textAsHtml(post.summary))}</description>
-<content:encoded>${cdata(absoluteLinks(post.body))}</content:encoded>
+<content:encoded>${cdata(absoluteLinks(post.locked ? lockedNote(post) : post.body))}</content:encoded>
 </item>
 `;
 }
