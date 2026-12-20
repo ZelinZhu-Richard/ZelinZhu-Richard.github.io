@@ -8,7 +8,7 @@ import { POSTS } from './entries.mjs';
 const source = fileURLToPath(new URL('.', import.meta.url));
 
 // Runtime files only. The index and post pages are rendered by site/pages.mjs.
-export const BLOG_FILES = ['style.css'];
+export const BLOG_FILES = ['style.css', 'unlock.js'];
 
 export async function buildBlog(output) {
   const target = join(output, 'blog');

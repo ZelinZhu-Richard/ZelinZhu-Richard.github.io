@@ -19,6 +19,23 @@ Add an object to `POSTS` in `posts.mjs`:
 Then run `npm test` and `npm run build`. The build fails on a missing field, a bad slug or date,
 or a slug used twice. New posts are added to the sitemap, the feed and the homepage Blog panel automatically.
 
+## Lock a post with a password
+
+The repository is public, so a locked post's words never go into a committed file.
+
+1. Write the post's HTML in `_private/<slug>.html` (gitignored). Its first line may name the margin stickers:
+   `<!-- stickers: {"heading-id": "name"} -->`.
+2. Put the password in `_private/password.txt` (gitignored), or set `BLOG_PASSWORD`.
+3. In `posts.mjs`, give the post `locked: <its box>` instead of `body`, importing the box from `sealed/<slug>.mjs`
+   (start that file as `export default null;`).
+4. Run `npm run seal`. It encrypts the HTML into `sealed/<slug>.mjs` (AES-256-GCM, key by PBKDF2-SHA-512), which is
+   committed. Run it again after every edit, and after changing the password.
+
+The post's title, date, summary, icon, length and section count stay public: it is listed on `/blog/` as
+"Essay · Locked". Its page shows a password field; `unlock.js` decrypts the post in the reader's browser and nothing
+is stored, so a reload asks again. The feed and anything else that wants a body get a short "This post is locked"
+note. Anyone with the password can read it and copy it, so share the password the way you would share the text.
+
 ## Add a tip
 
 A tip is a short post. Add it to `TIPS` in `tips.mjs`, with the same fields as a post. It is listed in its own
@@ -47,4 +64,7 @@ writes it from `entries.mjs` (posts and tips together), so there is nothing to e
 | `page.mjs` | Renders the index and post bodies on the instrument look's markup (`site/instrument.mjs`): the index is an opening beside `/scenes/blog-hero.webp` and one chapter, 06.1 Posts, with one dense row per post; a post is a smaller opening and the body at the reading measure. `site/pages.mjs` wraps them in the site frame. |
 | `feed.mjs` | Builds the RSS feed as a string. No clock: the same posts give the same bytes. |
 | `style.css` | Blog styles; the instrument look's are scoped under `html[data-look="instrument"]`. |
-| `build.mjs` | Copies `style.css` and writes `feed.xml` to `dist/blog/`. |
+| `build.mjs` | Copies `style.css` and `unlock.js` and writes `feed.xml` to `dist/blog/`. |
+| `seal.mjs` | Encrypts locked posts (`npm run seal`). |
+| `unlock.js` | A locked post's page: decrypts it with the password typed in. |
+| `sealed/` | The encrypted boxes, written by `npm run seal`. |
