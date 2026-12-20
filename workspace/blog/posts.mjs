@@ -6,7 +6,19 @@
 // <blockquote> for a quote. h2 and h3 with an id are listed in the post's contents (from three of them).
 // Optional: icon, a sticker's name (page.mjs STICKERS); stickers, { 'element-id': 'name' } for the margin beside a
 // heading or a paragraph with that id; egg, { sticker, href, label }, a linked sticker after the last line.
+// Locked (password) posts: `locked` instead of body; see seal.mjs and the README.
+import neverAmbitious from './sealed/never-ambitious.mjs';
+
 export const POSTS = [
+  {
+    // Locked: the words are in _private/never-ambitious.html (gitignored), sealed by `npm run seal`.
+    slug: 'never-ambitious',
+    title: 'I was never ambitious',
+    date: '2026-12-16',
+    icon: 'sprout',
+    summary: 'Written at the age of 17, with strong emotion.',
+    locked: neverAmbitious,
+  },
   {
     slug: 'high-agency',
     title: 'The Anatomy of High Agency',

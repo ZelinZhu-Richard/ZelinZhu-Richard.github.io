@@ -16,6 +16,7 @@
     "verify": "node tools/verify.mjs dist",
     "manifest": "node tools/manifest.mjs",
     "og": "python3 workspace/og/make_cards.py",
+    "seal": "node workspace/blog/seal.mjs",
     "home": "npm --prefix workspace/home run release",
     "home:dev": "npm --prefix workspace/home run dev",
     "home:check": "npm --prefix workspace/home run check",
