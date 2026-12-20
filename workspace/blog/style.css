@@ -1,3 +1,9 @@
+/* The scratched-out joke's steps (the rules that use them are at the end, under the instrument look). */
+@keyframes joke-claim{0%,40%{color:var(--ink)}50%,88%{color:var(--faint)}97%,100%{color:var(--ink)}}
+@keyframes joke-bang{0%{opacity:0;transform:scale(0) rotate(-24deg)}6%{opacity:1;transform:scale(1.55) rotate(10deg)}10%{transform:scale(1) rotate(0)}13%{transform:rotate(-12deg)}16%{transform:rotate(10deg)}19%{transform:rotate(-6deg)}22%,88%{opacity:1;transform:none}96%,100%{opacity:0;transform:none}}
+@keyframes joke-strike-a{0%,28%{opacity:1;transform:rotate(-4deg) scaleX(0)}35%,88%{opacity:1;transform:rotate(-4deg) scaleX(1)}96%,100%{opacity:0;transform:rotate(-4deg) scaleX(1)}}
+@keyframes joke-strike-b{0%,36%{opacity:1;transform:rotate(3deg) scaleX(0)}43%,88%{opacity:1;transform:rotate(3deg) scaleX(1)}96%,100%{opacity:0;transform:rotate(3deg) scaleX(1)}}
+@keyframes joke-fix{0%,46%{opacity:0;transform:translate(-50%,-55%) rotate(-20deg) scale(2)}52%{opacity:1;transform:translate(-50%,-55%) rotate(-4deg) scale(.92)}57%,88%{opacity:1;transform:translate(-50%,-55%) rotate(-7deg) scale(1)}95%,100%{opacity:0;transform:translate(-50%,-55%) rotate(-7deg) scale(1)}}
 /* /blog/ — tokens come from /portfolio.css (site/DESIGN.md). */
 .blog{padding:0 0 96px;border-top:1px solid var(--ink)}
 .blog-list{list-style:none;margin:0;padding:0}
@@ -195,3 +201,23 @@ html[data-look="instrument"] .post-lock :is(input,button):focus-visible{outline:
 html[data-look="instrument"] .post-lock .post-lock-error{margin:12px 0 0;color:var(--ink)}
 html[data-look="instrument"] .post-lock .post-lock-error[hidden]{display:none}
 html[data-look="instrument"] .blog-body [tabindex="-1"]:focus{outline:none}
+/* A joke, scratched out: a red "!!!" pops in, two red strokes cross the claim out, and a tilted stamp lands on it.
+   Asked for by the owner as the one red on the site and the one thing in a post that loops. Like the sky, it moves
+   only under html.motion (motion welcome) while the page offers its pause button (.motion-toggle, which motion.js adds
+   only where the sky runs), stops with "Pause the sky" (html.motion-held), and otherwise shows its
+   last frame, still. Nothing around it reflows: the stamp sits over the claim, not beside it. */
+html[data-look="instrument"] .joke{position:relative;display:inline-block;white-space:nowrap}
+html[data-look="instrument"] .joke-claim{position:relative;display:inline-block;color:var(--faint)}
+html[data-look="instrument"] .joke-claim::before,html[data-look="instrument"] .joke-claim::after{content:"";position:absolute;left:-3px;right:-3px;height:2.5px;background:#ff5468;transform-origin:left center}
+html[data-look="instrument"] .joke-claim::before{top:46%;transform:rotate(-4deg)}
+html[data-look="instrument"] .joke-claim::after{top:58%;transform:rotate(3deg)}
+html[data-look="instrument"] .joke-bang{display:inline-block;margin-left:.08em;font-weight:800;font-size:1.12em;line-height:1;color:#ff5468;transform-origin:50% 80%}
+html[data-look="instrument"] .joke-fix{position:absolute;left:50%;top:50%;padding:.08em .42em .02em;border:2px solid var(--ink);background:var(--card);font-family:var(--font-mono);font-size:.74em;font-weight:700;letter-spacing:.09em;line-height:1.35;text-transform:uppercase;color:var(--ink);white-space:nowrap;pointer-events:none;transform:translate(-50%,-55%) rotate(-7deg)}
+@media screen and (prefers-reduced-motion:no-preference){
+  html[data-look="instrument"].motion:not(.motion-held):has(.motion-toggle) .joke-claim{animation:joke-claim 5.6s ease-in-out infinite}
+  html[data-look="instrument"].motion:not(.motion-held):has(.motion-toggle) .joke-bang{animation:joke-bang 5.6s ease-out infinite}
+  html[data-look="instrument"].motion:not(.motion-held):has(.motion-toggle) .joke-claim::before{animation:joke-strike-a 5.6s ease-in infinite}
+  html[data-look="instrument"].motion:not(.motion-held):has(.motion-toggle) .joke-claim::after{animation:joke-strike-b 5.6s ease-in infinite}
+  html[data-look="instrument"].motion:not(.motion-held):has(.motion-toggle) .joke-fix{animation:joke-fix 5.6s cubic-bezier(.2,1.4,.4,1) infinite}
+}
+@media print{html[data-look="instrument"] .joke-fix{background:none}}
