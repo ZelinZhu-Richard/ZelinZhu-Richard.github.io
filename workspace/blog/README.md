@@ -28,8 +28,17 @@ The repository is public, so a locked post's words never go into a committed fil
 2. Put the password in `_private/password.txt` (gitignored), or set `BLOG_PASSWORD`.
 3. In `posts.mjs`, give the post `locked: <its box>` instead of `body`, importing the box from `sealed/<slug>.mjs`
    (start that file as `export default null;`).
-4. Run `npm run seal`. It encrypts the HTML into `sealed/<slug>.mjs` (AES-256-GCM, key by PBKDF2-SHA-512), which is
-   committed. Run it again after every edit, and after changing the password.
+4. From the site root, run `npm run seal -- <slug>` with the post's slug. Commit the encrypted module in
+   `sealed/`. Reseal after changing the text, slug or password.
+
+Use a fresh, unique password from a password manager. Aim for 24 random characters or six randomly
+chosen words. The sealer requires at least 16 characters and screens for repetition and low diversity.
+Anyone can download a box and try passwords offline. Page delays only affect the current tab, and old
+boxes remain in public Git history. Reusing an old password leaves the earlier derivation cost in play.
+
+Version 3 uses Argon2id with 64 MiB, three passes and four lanes. AES-256-GCM authenticates the slug,
+format version and key derivation settings. The site ships the pinned implementation and MIT license
+from `noble/`. The site build verifies their digest and needs no package download.
 
 The post's title, date, summary, icon, length and section count stay public: it is listed on `/blog/` as
 "Essay · Locked". Its page shows a password field; `unlock.js` decrypts the post in the reader's browser and nothing
@@ -66,5 +75,6 @@ writes it from `entries.mjs` (posts and tips together), so there is nothing to e
 | `style.css` | Blog styles; the instrument look's are scoped under `html[data-look="instrument"]`. |
 | `build.mjs` | Copies `style.css` and `unlock.js` and writes `feed.xml` to `dist/blog/`. |
 | `seal.mjs` | Encrypts locked posts (`npm run seal`). |
+| `box.js` | Checks the box and shares the cryptography between the sealer and reader. |
 | `unlock.js` | A locked post's page: decrypts it with the password typed in. |
 | `sealed/` | The encrypted boxes, written by `npm run seal`. |

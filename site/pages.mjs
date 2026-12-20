@@ -581,8 +581,8 @@ ${instrumentChapter('01', 'lost', 'Where things are', indexList(indexGroup('Sect
 ${related('Or', `${link('/colophon/#everything', 'Everything on this site')}${link('/work/', 'All work')}${link('/', 'Homepage')}`)}`;
 }
 
-export function pages() {
-  const posts = checkPosts(POSTS);
+export function pages(entries = POSTS) {
+  const posts = checkPosts(entries);
   return new Map([
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses, with links to their source. His own skills will be added here.',skillsPage,{ stylesheet: '/skills/style.css', ...instrument('page') })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],

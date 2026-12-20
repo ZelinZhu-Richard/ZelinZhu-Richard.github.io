@@ -3,11 +3,11 @@
 import { PARTS } from '../stones/parts.mjs';
 import { pageScale } from '../../site/ornament.mjs';
 import { chapter, escape, heroScene, opening, two, word } from '../../site/instrument.mjs';
+import { SLUG, checkBox } from './box.js';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // The index's eyebrow is the blog's place among the seven sections, as the menu numbers them ("06 / 07").
 const PART = PARTS.findIndex(p => p.id === 'blog') + 1;
 const PLACE = `${two(PART)} / ${two(PARTS.length)}`;
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // kind: absent for a post, 'tip' for a short tip (tips.mjs). Tips get their own chapter on the index.
 const KINDS = new Set([undefined, 'tip']);
@@ -27,7 +27,25 @@ export const headingsOf = body => [...String(body).matchAll(/<h([23]) id="([^"]+
 export const BLOG_HERO = heroScene('blog');
 const FEED = '<a href="/blog/feed.xml">RSS feed</a>';
 // A locked post (seal.mjs) carries `locked`, its sealed box, instead of a body: its words are encrypted.
-const LOCK_KEYS = ['v', 'hash', 'rounds', 'salt', 'iv', 'data', 'minutes', 'sections'];
+const PUBLIC_KEYS = new Set(['slug', 'title', 'date', 'summary', 'icon', 'kind', 'locked']);
+
+// Also used by the sealer, where the first box may still be a null placeholder.
+export function checkLockSource(post) {
+  if (typeof post.slug !== 'string' || !SLUG.test(post.slug)) throw new Error('Invalid locked post slug');
+  if ('body' in post) throw new Error('A locked post’s body must not be in a committed file');
+  if (Object.keys(post).some(key => !PUBLIC_KEYS.has(key))) throw new Error('Unexpected field on a locked post');
+}
+
+function checkedBox(post) {
+  checkLockSource(post);
+  if (!post.locked || typeof post.locked !== 'object' || Array.isArray(post.locked)) throw new Error('Missing sealed post');
+  const { minutes, sections, ...box } = post.locked;
+  if (!Number.isSafeInteger(minutes) || minutes < 1 || !Number.isSafeInteger(sections) || sections < 0) {
+    throw new Error('Invalid locked post counts');
+  }
+  checkBox(box, post.slug);
+  return box;
+}
 export const minutesOf = post => (post.locked ? post.locked.minutes : readingMinutes(post.body));
 // What a feed reader or anything else that wants a body gets for a locked post.
 export const lockedNote = post => `<p>This post is locked. <a href="${postPath(post)}">Read it on the site</a> with the password.</p>`;
@@ -42,9 +60,8 @@ export const formatDate = iso => {
 export function checkPosts(posts) {
   const seen = new Set();
   for (const post of posts) {
-    for (const key of ['slug', 'title', 'date', 'summary', post.locked ? 'locked' : 'body']) if (!post[key]) throw new Error(`Blog post ${post.slug || '?'} is missing ${key}`);
-    if (post.locked && post.body) throw new Error(`Blog post ${post.slug} is locked, so its body must not be in a committed file`);
-    if (post.locked) for (const key of LOCK_KEYS) if (post.locked[key] === undefined) throw new Error(`Blog post ${post.slug}: its sealed box is missing ${key} (run npm run seal)`);
+    if ('locked' in post) checkedBox(post);
+    for (const key of ['slug', 'title', 'date', 'summary', 'locked' in post ? 'locked' : 'body']) if (!post[key]) throw new Error(`Blog post ${post.slug || '?'} is missing ${key}`);
     if (!SLUG.test(post.slug)) throw new Error(`Blog slug "${post.slug}" must be lowercase letters, digits and hyphens`);
     if (!DATE.test(post.date)) throw new Error(`Blog post ${post.slug} date must be YYYY-MM-DD`);
     if (!KINDS.has(post.kind)) throw new Error(`Blog post ${post.slug} kind must be left out or 'tip'`);
@@ -99,8 +116,9 @@ ${chapter(tipDial, 'tips', 'Tips', rowsOf(tips), { lead: count(tips.length, 'tip
 // and the properties under it, then the post as written beside its contents, and the way back. The body is the
 // author's HTML, so it is not split, filled or revealed: it is simply there to read. Stickers go into the margin
 // beside the headings and paragraphs the post names; its egg, if any, follows the last line.
+const literalId = id => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const withStickers = (body, stickers = {}) => Object.entries(stickers).reduce((html, [id, name], i) =>
-  html.replace(new RegExp(`(<([a-z][a-z0-9]*)\\s[^>]*?\\bid="${id}")`), (tag, all, element) => `${sticker(name, `sticker sticker--${i % 2 ? 'b' : 'a'} sticker--at-${/^h[1-6]$/.test(element) ? 'h' : 'p'}`, 112)}\n${all}`), body);
+  html.replace(new RegExp(`(<([a-z][a-z0-9]*)\\s[^>]*?\\bid="${literalId(id)}")`), (tag, all, element) => `${sticker(name, `sticker sticker--${i % 2 ? 'b' : 'a'} sticker--at-${/^h[1-6]$/.test(element) ? 'h' : 'p'}`, 112)}\n${all}`), body);
 const sectionsOf = headings => headings.filter(h => h.level === 2).length || headings.length;
 // Contents only where there is something to find: three headings or more.
 const tocOf = headings => (headings.length >= 3 ? `<nav class="post-toc" aria-label="Contents">
@@ -112,31 +130,34 @@ const tocOf = headings => (headings.length >= 3 ? `<nav class="post-toc" aria-la
 // the HTML's first line, <!-- stickers: {"element-id": "name"} -->, so even its section ids stay private.
 export function sealedContent(post, html) {
   const named = /^\s*<!--\s*stickers:\s*(\{[^]*?\})\s*-->/.exec(html);
-  const stickers = named ? JSON.parse(named[1]) : {};
+  let stickers;
+  try { stickers = named ? JSON.parse(named[1]) : {}; }
+  catch { throw new Error('Invalid sticker settings'); }
   const source = named ? html.slice(named[0].length) : html;
   const headings = headingsOf(source);
   for (const [id, name] of Object.entries(stickers)) {
-    if (!STICKERS.includes(name)) throw new Error(`Blog post ${post.slug}: there is no sticker "${name}"`);
-    if (!new RegExp(`<[a-z][a-z0-9]*\\s[^>]*?\\bid="${id}"`).test(source)) throw new Error(`Blog post ${post.slug}: a sticker is placed at #${id}, which is not in the post`);
+    if (!STICKERS.includes(name)) throw new Error('Unknown sticker in locked post');
+    if (!id || !new RegExp(`<[a-z][a-z0-9]*\\s[^>]*?\\bid="${literalId(id)}"`).test(source)) throw new Error('Sticker target is invalid or not in the post');
   }
   return { content: { body: withStickers(source, stickers), toc: tocOf(headings) }, minutes: readingMinutes(source), sections: sectionsOf(headings) };
 }
 
 // A locked post's page: the box and a password field. unlock.js decrypts the box and puts the post in its place.
-const LOCK = `<form class="post-lock" data-post-lock>
+// An unnamed input cannot be submitted to the server, even if the module fails to load.
+const LOCK = `<form class="post-lock" data-post-lock method="post" action="#" autocomplete="off">
 <p class="post-lock-title">Locked</p>
 <p>This one is private. Enter the password to read it.</p>
 <label for="post-password">Password</label>
-<div class="post-lock-row"><input id="post-password" name="password" type="password" autocomplete="current-password" required><button type="submit">Unlock</button></div>
+<div class="post-lock-row"><input id="post-password" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required disabled><button type="submit" disabled>Unlock</button></div>
 <p class="post-lock-error" role="alert" hidden>That password doesn’t open it.</p>
 <noscript><p>Unlocking needs JavaScript.</p></noscript>
 </form>`;
-const sealedScript = box => `<script type="application/json" id="post-sealed">${JSON.stringify({ v: box.v, hash: box.hash, rounds: box.rounds, salt: box.salt, iv: box.iv, data: box.data }).replace(/</g, '\\u003c')}</script>`;
+const sealedScript = box => `<script type="application/json" id="post-sealed">${JSON.stringify(box).replace(/</g, '\\u003c')}</script>`;
 
 export function blogPost(post) {
-  const locked = Boolean(post.locked);
+  const locked = 'locked' in post;
   const headings = locked ? [] : headingsOf(post.body);
-  const body = locked ? `${LOCK}\n${sealedScript(post.locked)}` : withStickers(post.body, post.stickers);
+  const body = locked ? `${LOCK}\n${sealedScript(checkedBox(post))}` : withStickers(post.body, post.stickers);
   const sections = locked ? post.locked.sections : headings.length && sectionsOf(headings);
   const props = `<dl class="post-props" data-reveal="rise">
 <div><dt>Published</dt><dd><time datetime="${post.date}">${formatDate(post.date)}</time></dd></div>
