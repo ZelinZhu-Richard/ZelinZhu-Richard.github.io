@@ -48,6 +48,8 @@ function publicIndex() {
     {
       group: 'Research',
       items: [
+        // workspace/paper: the paper's page on this site; the row after it is the workshop's own listing.
+        { title: 'qbench', hint: 'My paper on whether an AI research agent keeps to a 5% error rate when told to: results, poster and PDF.', href: '/research/qbench/', keywords: 'paper benchmark agents signal noise false discovery neurips pdf abstract poster preregistered 5%' },
         ...PUBLICATIONS.map(p => ({ title: p.title, hint: `${p.venue} · ${p.kind}`, href: p.href, external: true, keywords: `paper poster publication ${p.authors}` })),
         { title: 'Research Stack', hint: 'Research tools I keep, in folders by workflow and field.', href: '/github/stars/research/', keywords: 'papers tools machine learning finance econometrics' },
       ],

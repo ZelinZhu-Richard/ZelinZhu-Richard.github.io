@@ -21,6 +21,7 @@ import { buildSharkBackground } from '../workspace/ascii-sharks/build.mjs';
 import { buildStars } from '../workspace/github-stars/build.mjs';
 import { buildDukeStories } from '../workspace/duke-stories/build.mjs';
 import { buildWork } from '../workspace/work/build.mjs';
+import { buildPaper } from '../workspace/paper/build.mjs';
 import { buildStones } from '../workspace/stones/build.mjs';
 import { buildPortrait } from '../workspace/portrait/build.mjs';
 import { buildTagBubbles } from '../workspace/tag-bubbles/build.mjs';
@@ -50,6 +51,7 @@ for (const [file, html] of pages()) {
   await writeFile(`dist/${file}`, html);
 }
 await buildWork('dist');
+await buildPaper('dist');
 await buildFlash('dist');
 await buildPaperPiano('dist');
 await buildGym('dist');
@@ -91,7 +93,7 @@ const staticProblems = await buildStatic('dist');
 const zoomProblems = await buildZoom('dist');
 await buildOg('dist');
 await writeFile('dist/.nojekyll', '');
-const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/art/', '/art/zoom/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
+const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
 await writeFile('dist/sitemap.xml', sitemapXml(urls, POSTS));
 await writeFile('dist/robots.txt', 'User-agent: *\nAllow: /\nSitemap: https://zelinzhu-richard.github.io/sitemap.xml\n');
 // Last write: the Colophon's page, file and size counts are only right once everything else is in place.

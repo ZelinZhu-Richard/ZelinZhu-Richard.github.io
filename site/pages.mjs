@@ -22,6 +22,8 @@ import { indexGroup, indexItem } from '../workspace/palette/index.mjs';
 import { COLOPHON_DESCRIPTION, colophonPage } from '../workspace/colophon/page.mjs';
 import { FEED_PATH, FEED_TITLE } from '../workspace/blog/feed.mjs';
 import { citeBlock } from '../workspace/cite/bibtex.mjs';
+import { paperPage, PAPER_PATH, PAPER_TITLE, PAPER_DESCRIPTION, PAPER_HEAD } from '../workspace/paper/page.mjs';
+import { pdfBytes } from '../workspace/paper/build.mjs';
 import { spotifyCard, SPOTIFY_ASSETS } from '../workspace/spotify/card.mjs';
 import { ZOOM_PATH, ZOOM_TITLE, ZOOM_CREDIT, ZOOM_STILL } from '../workspace/zoom/page.mjs';
 
@@ -433,7 +435,7 @@ const plate = p => {
 <div><dt>Venue</dt><dd>${escape(p.venue)}</dd></div>
 <div><dt>Date</dt><dd>${escape(p.when)}</dd></div>
 </dl>
-<div class="plate-links">${link(p.href, `View on ${host}`)}${citeBlock(p)}</div>
+<div class="plate-links">${p.page ? link(p.page, 'Follow-up study, poster and PDF') : ''}${link(p.href, `View on ${host}`)}${citeBlock(p)}</div>
 </li>`;
 };
 const ledgerRow = ([id, what]) => {
@@ -598,6 +600,7 @@ export function pages(entries = POSTS) {
     ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',funPage(),{ ...SPOTIFY_ASSETS, ...instrument('fun') })],
     ['about/index.html',frame('/about/','About','About Richard Zhu, a high school senior working on computer science, economics and machine learning research.',aboutPage(),{ stylesheet: ['/portrait/portrait.css', BUBBLES.stylesheet], script: ['/portrait/about.js', BUBBLES.script], head: jsonLd(PERSON), ...instrument('about') })],
     ['research/index.html',frame('/research/','Research','Richard Zhu’s machine learning research at UNC PRIMES, his NeurIPS 2026 Agenthon workshop poster, and related projects.',researchPage(),{ ...instrument('research') })],
+    ['research/qbench/index.html',frame(PAPER_PATH,PAPER_TITLE,PAPER_DESCRIPTION,paperPage({ pdfBytes: pdfBytes() }),{ type: 'article', head: PAPER_HEAD, stylesheet: `${PAPER_PATH}style.css`, ...instrument('page') })],
     ['404.html',frame('/404.html','Page not found','This page could not be found.',lostPage(),{ script: '/palette/notfound.js', ...instrument('page') })],
   ]);
 }

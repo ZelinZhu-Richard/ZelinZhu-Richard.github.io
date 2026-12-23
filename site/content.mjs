@@ -31,6 +31,8 @@ export const PUBLICATIONS = [
     kind: 'Accepted poster',
     when: 'Dec 2026',
     href: 'https://www.agenthon.net/#posters',
+    // Its own page on this site (workspace/paper): summary, results, PDF and citation.
+    page: '/research/qbench/',
   },
 ];
 

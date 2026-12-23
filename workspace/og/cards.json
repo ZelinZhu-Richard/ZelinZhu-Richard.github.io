@@ -32,6 +32,14 @@
     "photo": false
   },
   {
+    "name": "qbench",
+    "match": { "paths": ["/research/qbench/"] },
+    "label": "Research / Paper",
+    "title": "qbench",
+    "text": "Tell an AI research agent to keep false discoveries to 5%. Does it? A benchmark where the true answer is known.",
+    "photo": false
+  },
+  {
     "name": "fun",
     "match": { "paths": ["/fun/"], "section": "fun" },
     "label": "05 / Fun",

@@ -42,7 +42,7 @@ The Colophon at `/colophon/` says how the site is made and credits what is borro
 
 Link previews use the 1200×630 cards in `workspace/og/cards/`. They are drawn by `npm run og` (a local Python script; it needs Pillow and the macOS system fonts) from `workspace/og/cards.json`, and committed. The build copies them and points each page’s `og:image` at its card; a page without its own card gets its section’s card or the site card. See [workspace/og/README.md](workspace/og/README.md).
 
-The blog publishes an RSS feed at `/blog/feed.xml` (`workspace/blog/feed.mjs`). Publications on the Research page carry a BibTeX entry built from `PUBLICATIONS` in `site/content.mjs` (`workspace/cite/`).
+The blog publishes an RSS feed at `/blog/feed.xml` (`workspace/blog/feed.mjs`). Publications on the Research page carry a BibTeX entry built from `PUBLICATIONS` in `site/content.mjs` (`workspace/cite/`). The qbench paper has its own page at `/research/qbench/`: `workspace/paper/` holds the PDF, the page, and the paper’s numbers (`qbench.mjs`, each with the table it comes from), which its tests check against each other.
 
 A missing address gets `404.html`, which lists the seven sections and suggests the nearest real page. `npm run dev` and `npm run preview` serve that page for missing paths too, as GitHub Pages does.
 
