@@ -141,9 +141,9 @@ test('Art has Sunflower, Neon Rain and its own copy of the living portrait; Abou
   assert.equal(output.get('about/index.html').match(/data-portrait-figure/g)?.length, 1);
 });
 
-test('Fun lists the three camera toys and links Flash', () => {
+test('Fun lists the fox and the three camera toys and links Flash', () => {
   const fun = pages().get('fun/index.html');
-  for (const id of ['paper-piano', 'gym', 'domain-expansion']) assert.ok(fun.includes(`id="${id}"`), id);
+  for (const id of ['fox', 'paper-piano', 'gym', 'domain-expansion']) assert.ok(fun.includes(`id="${id}"`), id);
   assert.ok(fun.includes('href="/flash/"'));
 });
 

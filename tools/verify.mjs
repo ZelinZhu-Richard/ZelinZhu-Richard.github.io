@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { FOX_BORROWS, FOX_FILES } from '../workspace/fox/build.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
@@ -23,6 +24,8 @@ const STATIC_PAGE = 'static/index.html';
 const ZOOM_PAGE = 'art/zoom/index.html';
 // "Dark Horses" (workspace/heima) likewise loads only its own files, on its page and as the homepage's opening.
 const HEIMA_PAGE = 'art/heima/index.html';
+// "Thirty-Second Fox" (workspace/fox): only its own files and Domain Expansion's hand tracking.
+const FOX_PAGE = 'fox/index.html';
 for (const { file } of files) {
   const folded = file.toLowerCase();
   if (seen.has(folded)) errors.push(`Case-sensitive filename collision: ${file}`);
@@ -93,7 +96,7 @@ for (const [file, text] of documents) {
   // The captured agency homepage is retired: nothing built may name it (THIRD_PARTY.md and asset-manifest.json do not ship).
   if (/noomo/i.test(text) || /\/cases\/|videos\/cases/.test(text)) errors.push(`Obsolete agency content in ${file}`);
   if (file.endsWith('.html')) {
-    if (file === HEIMA_PAGE || file === STATIC_PAGE || file === ZOOM_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`${file === ZOOM_PAGE ? 'The zoom piece' : file === HEIMA_PAGE ? 'Dark Horses' : 'The static page'} must not load the shark background: ${file}`); }
+    if (file === FOX_PAGE || file === HEIMA_PAGE || file === STATIC_PAGE || file === ZOOM_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`${file === ZOOM_PAGE ? 'The zoom piece' : file === HEIMA_PAGE ? 'Dark Horses' : file === FOX_PAGE ? 'Thirty-Second Fox' : 'The static page'} must not load the shark background: ${file}`); }
     else if (!text.includes('id="ascii-sharks-background"') || !text.includes('href="/ascii-sharks/background.css"') || !text.includes('src="/ascii-sharks/background.js"')) errors.push(`Shared shark background missing: ${file}`);
     // The owner requested Choices remain unlisted, alongside the existing private HQ shell.
     if (file === 'hq/index.html' || file === 'choices/index.html') { if (!/<meta name="robots" content="noindex, nofollow">/.test(text)) errors.push(`Unlisted page must be noindex: ${file}`); }
@@ -330,6 +333,19 @@ for (const file of [STATIC_PAGE, 'static/static.css', 'static/life.js', ...['sha
   const home = documents.get('index.html') || '';
   if ((home.match(/id="heima-gate"/g) || []).length !== 1 || (home.match(/<div id="heima"/g) || []).length !== 1 || home.indexOf('<div id="heima"') > home.indexOf('id="__home"')) errors.push('The homepage must carry its opening once, before its root');
   if ((documents.get('contacts/index.html') || '').includes('heima-gate')) errors.push('Only the homepage has the opening');
+}
+// "Thirty-Second Fox" (/fox/, workspace/fox/build.mjs): the game, the model and the pictures ship, and it is in the sitemap.
+// Its page says no picture and no word leaves it, so its code names no other host and requests nothing itself; the hand
+// model loads through Domain Expansion's vision.js. Fun links it, Art draws with it, and the page keeps the site's way out.
+{
+  for (const file of FOX_FILES) if (!names.has(`fox/${file}`)) errors.push(`Required output missing: fox/${file}`);
+  for (const file of FOX_BORROWS) if (!names.has(`domainexp/${file}`)) errors.push(`Thirty-Second Fox needs domainexp/${file}`);
+  if (!names.has('og/fox.png')) errors.push('Required output missing: og/fox.png');
+  if (!/<loc>https:\/\/zelinzhu-richard\.github\.io\/fox\/<\/loc>/.test(documents.get('sitemap.xml') || '')) errors.push('Thirty-Second Fox is not in the sitemap: /fox/');
+  for (const [file, text] of documents) if (file.startsWith('fox/') && /\.(?:js|css)$/.test(file) && (REMOTE.test(code(text)) || (file.endsWith('.js') ? REQUESTS.test(code(text)) : /@import|url\(/i.test(text)))) errors.push(`Another host or a request in ${file}`);
+  const text = documents.get(FOX_PAGE) || '';
+  for (const [href, label] of [['/', 'Richard Zhu'], ['/fun/', 'Back to Fun'], ['/static/', 'Switch to static page']]) if (!text.includes(`href="${href}">${label}</a>`)) errors.push(`Thirty-Second Fox needs its "${label}" link to ${href}`);
+  for (const page of ['fun/index.html', 'art/index.html']) if (!(documents.get(page) || '').includes('href="/fox/"')) errors.push(`${page} must link Thirty-Second Fox`);
 }
 // "Richard, All the Way Down" (/art/zoom/, workspace/zoom/build.mjs): the page, its stylesheet, the viewer and its maths,
 // eight scenes at 1536 x 1024, and its share card; in the sitemap. The page loads exactly its stylesheet and one module

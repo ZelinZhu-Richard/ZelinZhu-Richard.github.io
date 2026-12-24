@@ -673,11 +673,11 @@ test('room: a quarter of a window between chapters on wide screens, and the phon
 const REBUILT = {
   'about/index.html': { hero: 'about', readout: 4, chapters: ['me', 'experience', 'tools', 'more'], section: '01' },
   'projects/index.html': { hero: 'projects', readout: 3, chapters: ['nexus-tensor-alpha', 'equalvoice', 'apex-analysis'], section: '02' },
-  // Art: Richard, All the Way Down (workspace/zoom), Dark Horses (workspace/heima), the two films and the portrait: five
-  // ways in. The ten Claudes (workspace/claudes) are its sixth chapter.
-  'art/index.html': { hero: 'art', readout: 5, chapters: ['zoom', 'heima', 'sunflower', 'neon-rain', 'portrait', 'claudes'], section: '04' },
-  // Fun's readout keeps its four ways in; Favourite songs (workspace/spotify) is its fifth chapter.
-  'fun/index.html': { hero: 'fun', readout: 4, chapters: ['paper-piano', 'gym', 'domain-expansion', 'flash', 'songs'], section: '05' },
+  // Art: Richard, All the Way Down (workspace/zoom), Dark Horses (workspace/heima), What the Fox Learned (workspace/fox)
+  // and the two films: five ways in. The portrait and the ten Claudes (workspace/claudes) follow.
+  'art/index.html': { hero: 'art', readout: 5, chapters: ['zoom', 'heima', 'fox-mind', 'sunflower', 'neon-rain', 'portrait', 'claudes'], section: '04' },
+  // Fun's readout has five ways in; Favourite songs (workspace/spotify) is its sixth chapter.
+  'fun/index.html': { hero: 'fun', readout: 5, chapters: ['fox', 'paper-piano', 'gym', 'domain-expansion', 'flash', 'songs'], section: '05' },
   'video/index.html': { hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },
   'video/sunflower/index.html': { compact: true, hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },
   // workspace/paper: the qbench paper, under Research's own hero; the paper itself is its fifth chapter.
@@ -807,7 +807,7 @@ test('without JavaScript every rebuilt page is all there: nothing hidden by mark
   const has = (file, hrefs) => { for (const href of hrefs) assert.ok(all.get(file).includes(`href="${href}"`), `${file} links ${href}`); };
   has('about/index.html', ['/Zelin_Zhu_CV.pdf', '/contacts/', '/github/stars/', '/skills/', '/portrait/portrait.css', '/tag-bubbles/bubbles.css']);
   for (const id of ['projects', 'fun']) {
-    const list = id === 'projects' ? PROJECTS.filter(p => p.group === 'research') : PROJECTS.filter(p => ['paper-piano', 'gym', 'domain-expansion'].includes(p.id));
+    const list = id === 'projects' ? PROJECTS.filter(p => p.group === 'research') : PROJECTS.filter(p => ['fox', 'paper-piano', 'gym', 'domain-expansion'].includes(p.id));
     has(`${id}/index.html`, list.flatMap(p => [p.live, p.repo]));
   }
   has('fun/index.html', ['/flash/', '/art/', '/projects/', '/work/']);
@@ -840,7 +840,7 @@ test('the leads are the site\'s own copy: no new claims, Al9ha in the past, Zero
   const lead = (file, id) => /<p class="chapter-lead" data-reveal="rise" data-fill>([^<]+)<\/p>/.exec(chapterOf(all.get(file), id))[1];
   const unescape = s => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'");
   assert.equal(lead('about/index.html', 'me'), ABOUT.paragraphs[0]);
-  for (const p of PROJECTS.filter(x => ['research'].includes(x.group) || ['paper-piano', 'gym', 'domain-expansion', 'neon-rain'].includes(x.id))) {
+  for (const p of PROJECTS.filter(x => ['research'].includes(x.group) || ['fox', 'paper-piano', 'gym', 'domain-expansion', 'neon-rain'].includes(x.id))) {
     const file = p.group === 'research' ? 'projects/index.html' : p.id === 'neon-rain' ? 'art/index.html' : 'fun/index.html';
     assert.equal(unescape(lead(file, p.id)), p.oneLiner, `${file} #${p.id}`);
   }

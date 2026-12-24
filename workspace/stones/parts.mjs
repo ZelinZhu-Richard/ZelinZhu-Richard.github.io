@@ -21,7 +21,7 @@ const OWNER = [
   [/^\/projects\//, 'projects'],
   [/^\/research\//, 'research'],
   [/^\/(art|video)\//, 'art'],
-  [/^\/(fun|domainexp|ppiano|gym|flash)\//, 'fun'],
+  [/^\/(fun|fox|domainexp|ppiano|gym|flash)\//, 'fun'],
   [/^\/blog\//, 'blog'],
   [/^\/daily\//, 'daily'],
 ];

@@ -38,6 +38,7 @@ import { buildScenes } from '../workspace/scenes/build.mjs';
 import { buildStatic } from '../workspace/static/build.mjs';
 import { buildZoom } from '../workspace/zoom/build.mjs';
 import { buildHeima } from '../workspace/heima/build.mjs';
+import { buildFox } from '../workspace/fox/build.mjs';
 import { buildClaudes } from '../workspace/claudes/build.mjs';
 import { siteIndex } from '../workspace/palette/index.mjs';
 await verifyManifest();
@@ -97,9 +98,12 @@ const zoomProblems = await buildZoom('dist');
 // "Dark Horses" (/art/heima/, workspace/heima): the ink film's own page, and the same film as the homepage's opening (added to
 // dist/index.html outside the Nuxt root). Also after the sharks' pass and before the share cards.
 await buildHeima('dist');
+// "Thirty-Second Fox" (/fox/, workspace/fox): the game Fun opens and the galaxy Art draws. Also after the sharks' pass and before
+// the share cards; it uses Domain Expansion's hand tracking, built above.
+await buildFox('dist');
 await buildOg('dist');
 await writeFile('dist/.nojekyll', '');
-const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/art/heima/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
+const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/art/heima/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/fox/', '/github/stars/', ...researchUrls, '/static/'];
 await writeFile('dist/sitemap.xml', sitemapXml(urls, POSTS));
 await writeFile('dist/robots.txt', 'User-agent: *\nAllow: /\nSitemap: https://zelinzhu-richard.github.io/sitemap.xml\n');
 // Last write: the Colophon's page, file and size counts are only right once everything else is in place.

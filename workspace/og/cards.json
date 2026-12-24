@@ -76,7 +76,7 @@
     "match": { "paths": ["/work/"] },
     "label": "Work / 2025–2026",
     "title": "Things I’ve built",
-    "text": "Nine projects: quant research, AI evaluation, and six things that live on this site.",
+    "text": "Ten projects: quant research, AI evaluation, and seven things that live on this site.",
     "photo": false
   },
   {
@@ -120,6 +120,15 @@
     "text": "Nothing is settled yet. You and I are all dark horses. A twelve-second ink landscape, animated in code.",
     "photo": false,
     "picture": "workspace/heima/still.webp"
+  },
+  {
+    "name": "fox",
+    "match": { "paths": ["/fox/"] },
+    "label": "05 / Fun",
+    "title": "Thirty-Second Fox",
+    "text": "Teach a fox made of stars three signs in thirty seconds. It sees your hand, hears your words and learns.",
+    "photo": false,
+    "picture": "workspace/fox/still.webp"
   },
   {
     "name": "static",

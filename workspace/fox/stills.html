@@ -1,0 +1,13 @@
+<!doctype html><body style="background:#222"><script type=module>
+import {Fox,sprite} from './fox.js'; import {Galaxy} from './galaxy.js'; import {teaching} from './mind.js'; import {random} from './random.js';
+// Draws still.webp and mind.webp. Serve workspace/ (node tools/serve.mjs workspace), open /fox/stills.html, save the
+// two pictures and convert them to WebP. Not shipped.
+const send=(c,name)=>{c.title=name};
+const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;document.body.append(c);return [c,c.getContext('2d')]};
+{const [c,x]=make(1296,864),r=random(41);const g=x.createLinearGradient(0,0,0,864);g.addColorStop(0,'#0c0b19');g.addColorStop(1,'#1a1746');x.fillStyle=g;x.fillRect(0,0,1296,864);x.globalCompositeOperation='lighter';
+for(let i=0;i<26;i++){const X=1296*(.04+.92*i/25),W=1296*(.03+r()*.06),T=864*(.24+r()*.22);x.save();x.translate(X,864*.5);x.transform(1,0,-.18,1,0,0);x.scale(W,T);const a=x.createRadialGradient(0,.35,0,0,0,1);a.addColorStop(0,`rgb(57 232 190 / ${.04+r()*.05})`);a.addColorStop(.45,`rgb(80 110 255 / .035)`);a.addColorStop(1,'rgb(122 77 255 / 0)');x.fillStyle=a;x.fillRect(-1,-1,2,2);x.restore()}
+for(let i=0;i<420;i++){const s=.6+r()**5*2.6;x.globalAlpha=.25+r()*.6;x.drawImage(sprite(['#9db4ff','#cfd3ff','#8f8bff'][i%3]),r()*1296,r()*864,s*3.2,s*3.2)}x.globalAlpha=1;
+const f=new Fox({count:1500});f.scatter=f.strays=.03;for(let i=0;i<40;i++)f.update(.016);f.scatter=0;f.draw(x,1296*.55,720,390);await send(c,'still.png')}
+{const [c,x]=make(1296,864);const steps=teaching(20);const g=new Galaxy({signs:5,count:7500});g.set(steps.at(-1).beliefs);g.angle=1.9;g.settle();g.draw(x,1296,864,{font:17,reach:.41});await send(c,'mind.png')}
+document.title='done';
+</script>

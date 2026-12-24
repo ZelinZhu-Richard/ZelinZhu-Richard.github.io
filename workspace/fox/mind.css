@@ -1,0 +1,7 @@
+/* What the Fox Learned, on /art/: the picture, and the canvas mind.js lays over it. */
+.fox-mind-stage{position:relative;aspect-ratio:3/2;background:#0c0b19;overflow:hidden}
+.fox-mind-stage :is(img,canvas){position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+.fox-mind-stage canvas{opacity:0;transition:opacity .6s ease}
+.fox-mind-stage canvas.is-drawn{opacity:1}
+@media(max-width:560px){.fox-mind-stage{aspect-ratio:4/5}}
+@media(prefers-reduced-motion:reduce){.fox-mind-stage canvas{transition:none}}

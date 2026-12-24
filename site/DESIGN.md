@@ -249,6 +249,16 @@ corner of the window: "Switch to static page" (`STATIC_SWITCH` in `site/pages.mj
 - It is never on an unlisted page (`/choices/`, `/duke/`, `/hq/`, `/repolarisdm/`) or on `/static/` itself.
   `tools/verify.mjs` and `tests/static.test.mjs` check every built page for exactly one.
 
+## The star fox: a game off the look, and a galaxy on it
+
+`/fox/` ("Thirty-Second Fox", `workspace/fox/`) fills the window, with the bar and tokens the other full-window pieces use.
+The fox is the one bright thing; what it sees, hears and believes are three plain readouts round it. Aurora green marks
+what it does and what went well, violet what it believes, amber a scolding and the last eight seconds. How far its stars
+stray from its body is how much it has left to learn, so the drawing says what the numbers say.
+
+`/art/#fox-mind` ("What the Fox Learned") sits on the plate like any other picture: the same learner as a galaxy, running
+only while it is on screen. It holds still for reduced motion and for the page's pause button.
+
 ## The ink film: the homepage's opening, and a page off the look
 
 `/art/heima/` ("Dark Horses", `workspace/heima/`) is a twelve-second Chinese ink landscape on the saying 乾坤未定，你我皆是黑马. It

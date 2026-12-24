@@ -256,7 +256,7 @@ test('the type notes match the font stacks and the font files that ship', async 
   // their own. None of them downloads a font for its own text. The one font any of them downloads is for the cards
   // Flash makes: Instrument Serif, an open-source face it carries with it." (December 2026: the last pages built
   // outside frame() moved onto the look; /static/ and /art/zoom/ are standalone pages with one stylesheet each.)
-  assert.ok(page.includes('Every page in the index below is on this look, the GitHub stars lists, the camera toys and Flash included, apart from the homepage, the Contact page, the static page, and the zooming picture and Dark Horses on Art, which keep to plain styles of their own. None of them downloads a font for its own text.'));
+  assert.ok(page.includes('Every page in the index below is on this look, the GitHub stars lists, the camera toys and Flash included, apart from the homepage, the Contact page, the static page, and the zooming picture and Dark Horses on Art and Thirty-Second Fox on Fun, which keep to plain styles of their own. None of them downloads a font for its own text.'));
   for (const sheet of ['workspace/static/static.css', 'workspace/zoom/zoom.css']) assert.doesNotMatch(await read(sheet), /@font-face|url\(|\.woff|\.ttf|\.otf/, `${sheet} downloads no font`);
   // The pages in the index that are not on the look are exactly those four.
   const { pages } = await import('../../../site/pages.mjs');

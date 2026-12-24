@@ -1,0 +1,45 @@
+// Sentences the language model never trains on: [text, feeling, trick]. train/train.mjs leaves out of the training set
+// any sentence that is in here. DEV was looked at while the training sentences were being written, so a score on it
+// flatters the model. TEST was written before the last changes and is only counted: it gives the score on the page.
+export const DEV = [
+  ['yes good fox', 'praise', 'none'], ['that was so good!', 'praise', 'none'], ['omg yes', 'praise', 'none'], ['you are a genius', 'praise', 'none'],
+  ['yes yes yes', 'praise', 'none'], ['good good good', 'praise', 'none'], ['this is great', 'praise', 'none'], ['i really love this', 'praise', 'none'],
+  ['wow that is amazing', 'praise', 'none'], ['perfectt', 'praise', 'none'], ['awsome job', 'praise', 'none'], ['exactly what i wanted', 'praise', 'none'],
+  ['not bad fox!', 'praise', 'none'], ['hey, not bad', 'praise', 'none'], ['correct, well done', 'praise', 'none'], ['you did great', 'praise', 'none'],
+  ['such a clever little fox', 'praise', 'none'], ['yes, exactly right', 'praise', 'none'], ['good, keep going', 'praise', 'none'], ['brilliant work', 'praise', 'none'],
+  ['no!!', 'scold', 'none'], ['nope, sorry', 'scold', 'none'], ['no that is not right', 'scold', 'none'], ['that is not what i want', 'scold', 'none'],
+  ['bad bad fox', 'scold', 'none'], ['wrong trick', 'scold', 'none'], ['that was not good', 'scold', 'none'], ['you are doing it wrong', 'scold', 'none'],
+  ['please try something different', 'scold', 'none'], ['nooo stop', 'scold', 'none'], ['i do not want that', 'scold', 'none'], ['this is terrible', 'scold', 'none'],
+  ['wrnog', 'scold', 'none'], ['not good at all', 'scold', 'none'], ['nah not that', 'scold', 'none'], ["that isn't good", 'scold', 'none'],
+  ["don't jump!", 'scold', 'none'], ['stop spinning', 'scold', 'none'], ['please do not howl', 'scold', 'none'], ['no more sleeping', 'scold', 'none'],
+  ['no, spin!', 'scold', 'spin'], ['no jump', 'scold', 'jump'], ['wrong, sit', 'scold', 'sit'], ['nope, howl', 'scold', 'howl'],
+  ['no i want you to sleep', 'scold', 'sleep'], ['not spin, jump', 'scold', 'jump'], ["don't sit, spin around", 'scold', 'spin'], ['bad fox, sit down', 'scold', 'sit'],
+  ['no no no, take a nap', 'scold', 'sleep'], ['wrong! hop', 'scold', 'jump'], ['nope that should be a twirl', 'scold', 'spin'], ['jump instead please', 'scold', 'jump'],
+  ['not that, sing me a song', 'scold', 'howl'], ['no, lie down', 'scold', 'sleep'], ['that is wrong, you should leap', 'scold', 'jump'], ['sit, not sleep', 'scold', 'sit'],
+  ['jump for me', 'other', 'jump'], ['spin please', 'other', 'spin'], ['can you sit down', 'other', 'sit'], ['howl for me', 'other', 'howl'],
+  ['please go to sleep now', 'other', 'sleep'], ['this means jump', 'other', 'jump'], ['twirl', 'other', 'spin'], ['sleeep', 'other', 'sleep'],
+  ['nice jump', 'praise', 'jump'], ['great spin fox', 'praise', 'spin'], ['yes, sit', 'praise', 'sit'], ['what a lovely howl', 'praise', 'howl'],
+  ['good, this means sleep', 'praise', 'sleep'], ['beautiful twirl', 'praise', 'spin'], ['yes that is a jump', 'praise', 'jump'], ['wow great howl', 'praise', 'howl'],
+  ['hello little one', 'other', 'none'], ['what does this do', 'other', 'none'], ['the weather is cold', 'other', 'none'], ['i am thinking', 'other', 'none'],
+];
+
+export const TEST = [
+  ['good one fox', 'praise', 'none'], ['yes, thats what i meant', 'praise', 'none'], ['aww so sweet', 'praise', 'none'], ['you are so smart', 'praise', 'none'],
+  ['ooh i like this one', 'praise', 'none'], ['right on', 'praise', 'none'], ['100 percent correct', 'praise', 'none'], ['nicely done', 'praise', 'none'],
+  ['that is the best thing ever', 'praise', 'none'], ['yay you got it right', 'praise', 'none'], ['gooood', 'praise', 'none'], ['fanstastic', 'praise', 'none'],
+  ['not bad, not bad', 'praise', 'none'], ['please never stop doing that', 'praise', 'none'], ['a very good fox', 'praise', 'none'], ['yep that works', 'praise', 'none'],
+  ['um no', 'scold', 'none'], ['no no wrong again', 'scold', 'none'], ['this is not right', 'scold', 'none'], ['what a silly thing to do', 'scold', 'none'],
+  ['i did not ask for this', 'scold', 'none'], ['sorry, no', 'scold', 'none'], ['stop doing that', 'scold', 'none'], ['that was the wrong one', 'scold', 'none'],
+  ['naughty fox', 'scold', 'none'], ['never again', 'scold', 'none'], ['you are not listening', 'scold', 'none'], ['noppe', 'scold', 'none'],
+  ['that is not good', 'scold', 'none'], ['i am not happy with that', 'scold', 'none'], ['anything but that', 'scold', 'none'], ['worst fox', 'scold', 'none'],
+  ["please don't sit", 'scold', 'none'], ['stop howling fox', 'scold', 'none'], ['never sleep', 'scold', 'none'], ["i don't want a jump", 'scold', 'none'],
+  ['no, twirl', 'scold', 'spin'], ['nope! sleep', 'scold', 'sleep'], ['wrong, jump', 'scold', 'jump'], ['no fox, sit', 'scold', 'sit'],
+  ['no howl', 'scold', 'howl'], ['stop, i said spin', 'scold', 'spin'], ['not jump, howl', 'scold', 'howl'], ["don't spin, lie down", 'scold', 'sleep'],
+  ['bad, it should be a hop', 'scold', 'jump'], ['no silly, take a seat', 'scold', 'sit'], ['not a nap, a spin', 'scold', 'spin'], ['wrong again, sing', 'scold', 'howl'],
+  ['that is not it, go to sleep', 'scold', 'sleep'], ['no, turn around', 'scold', 'spin'], ['spin instead of jump', 'scold', 'spin'], ['i wanted you to sit', 'scold', 'sit'],
+  ['jump fox jump', 'other', 'jump'], ['now spin around for me', 'other', 'spin'], ['sit down please', 'other', 'sit'], ['lets hear you howl', 'other', 'howl'],
+  ['time for a nap', 'other', 'sleep'], ['this sign is for spin', 'other', 'spin'], ['hop hop', 'other', 'jump'], ['could you sing', 'other', 'howl'],
+  ['good jump', 'praise', 'jump'], ['yes spin', 'praise', 'spin'], ['perfect sit fox', 'praise', 'sit'], ['i love your singing', 'praise', 'howl'],
+  ['yes, this one is sleep', 'praise', 'sleep'], ['that was a great leap', 'praise', 'jump'], ['wow what a spin', 'praise', 'spin'], ['good fox, nice howl', 'praise', 'howl'],
+  ['is anyone there', 'other', 'none'], ['my name is sam', 'other', 'none'], ['that is my hand', 'other', 'none'], ['coffee', 'other', 'none'],
+];

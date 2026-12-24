@@ -27,6 +27,7 @@ import { pdfBytes } from '../workspace/paper/build.mjs';
 import { spotifyCard, SPOTIFY_ASSETS } from '../workspace/spotify/card.mjs';
 import { claudeOfTheDayBlock, claudeWall, CLAUDES_ASSETS } from '../workspace/claudes/page.mjs';
 import { ZOOM_PATH, ZOOM_TITLE, ZOOM_CREDIT, ZOOM_STILL } from '../workspace/zoom/page.mjs';
+import { FOX_PATH, FOX_TITLE, MIND_ASSETS, MIND_TITLE, mindFigure } from '../workspace/fox/page.mjs';
 import { HEIMA_PATH, HEIMA_TITLE, HEIMA_SAYING, HEIMA_CREDIT, HEIMA_STILL } from '../workspace/heima/page.mjs';
 
 export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, readout, shot, artifact, TRACE_SVG };
@@ -249,10 +250,10 @@ ${list.map((p, i) => projectChapter(dials[i], p)).join('\n')}
 ${related('More', `${link('/fun/', 'Fun')}${link('/research/', 'Research')}${link('/work/', 'All work')}`)}`;
 }
 
-// /fun/ (05): the three camera toys and Flash, a chapter each, under a readout of the four; then Favourite songs, my
+// /fun/ (05): Thirty-Second Fox (workspace/fox), the three camera toys and Flash, a chapter each, under a readout of the five; then Favourite songs, my
 // playlist on Spotify (workspace/spotify: a card whose player loads only when it is asked for, and the plain link).
-// The readout keeps its four ways in; the page scale marks all five chapters.
-const FUN_TOYS = ['paper-piano', 'gym', 'domain-expansion'];
+// The readout keeps its five ways in; the page scale marks all six chapters.
+const FUN_TOYS = ['fox', 'paper-piano', 'gym', 'domain-expansion'];
 function funPage() {
   const toys = FUN_TOYS.map(projectById);
   const flash = indexItem('/flash/');
@@ -267,7 +268,7 @@ ${opening({
     id: 'fun-title',
     eyebrow: place('fun'),
     title: 'Fun',
-    lede: 'Small camera toys that run in your browser. They use your webcam with MediaPipe; nothing is uploaded. Open one and try it. Also here: Flash, a card designer that needs no camera.',
+    lede: 'A fox you teach in thirty seconds, and small camera toys that run in your browser. They use your webcam with MediaPipe; nothing is uploaded. Open one and try it. Also here: Flash, a card designer that needs no camera.',
     art: SCENES.fun,
   })}
 ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'fun') })}
@@ -293,10 +294,11 @@ const portraitFigure = ({ lazy = false } = {}) => `<div class="portrait-plate" d
 </div>`;
 
 // /art/ (04): Richard, All the Way Down (a full-window piece on its own page, /art/zoom/, workspace/zoom), Dark
-// Horses (/art/heima/, workspace/heima), the two films (Sunflower, Neon Rain), then a second copy of the About page's
-// living portrait, under a readout of the five, and last the ten Claudes (workspace/claudes), one of whom stands under
-// the intro each day and then follows the mouse. The readout keeps its five ways in, as Fun's keeps its four; the page
-// scale marks all six chapters. The still links to the piece
+// Horses (/art/heima/, workspace/heima), What the Fox Learned (workspace/fox: the game's learning, drawn live), the two
+// films (Sunflower, Neon Rain), all five in the readout, then a second copy of the About page's
+// living portrait, and last the ten Claudes (workspace/claudes), one of whom stands under
+// the intro each day and then follows the mouse. The page scale marks all
+// seven chapters. The still links to the piece
 // for a pointer only: "Open the piece" below is the one link a keyboard or a screen reader meets.
 const zoomBody = () => `<figure class="shot" data-reveal="rise">
 <span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -313,6 +315,11 @@ const heimaBody = () => `<figure class="shot" data-reveal="rise">
 <p data-reveal="lines">The saying is <span lang="zh-Hans">${HEIMA_SAYING}</span>: nothing is settled yet, and you and I are all dark horses. Ink swirls, mountains form and one black horse breaks out of the rock. Then the mountains turn into a herd behind him. He wears my necklace.</p>
 <p data-reveal="lines">It is also the opening of my homepage, where his ink becomes the night sky. ${escape(HEIMA_CREDIT)}</p>
 <p class="chapter-more" data-reveal="rise">${link(HEIMA_PATH, 'Watch it')}</p>`;
+// What the Fox Learned (workspace/fox): the picture runs the learner of the game on Fun, so the two pages share a piece.
+const mindBody = () => `${mindFigure()}
+<p data-reveal="lines">This is a fox learning. Each colour is a hand sign, and each arm of the galaxy is a trick. At first the fox has no idea which sign means what, so the colours are mixed all through the disc. Every answer it gets pulls the stars of that sign towards the right arm.</p>
+<p data-reveal="lines">Nothing here is painted by hand or recorded. The learner from my game Thirty-Second Fox runs in the page, on made-up hands and typed answers, and the share of a colour in an arm is the chance the fox gives that trick. It starts again with new meanings each time.</p>
+<p class="chapter-more" data-reveal="rise">${link(FOX_PATH, 'Teach the fox yourself')}</p>`;
 function artPage() {
   const rain = projectById('neon-rain');
   const sunflower = projectById('sunflower');
@@ -320,32 +327,34 @@ function artPage() {
   const entries = [
     { id: 'zoom', dial: dial(1), name: ZOOM_TITLE, value: 'Eight scenes in a loop', note: '2026 · Image model, canvas' },
     { id: 'heima', dial: dial(2), name: HEIMA_TITLE, value: 'Twelve seconds of ink', note: '2026 · Python, WebGL' },
-    projectEntry(dial(3), sunflower),
-    projectEntry(dial(4), rain),
-    { id: 'portrait', dial: dial(5), name: 'Living portrait', value: 'Six styles, drawn in code', note: '2026 · JavaScript' },
+    { id: 'fox-mind', dial: dial(3), name: MIND_TITLE, value: 'A mind drawn as a galaxy', note: '2026 · JavaScript' },
+    projectEntry(dial(4), sunflower),
+    projectEntry(dial(5), rain),
   ];
-  const claudes = { id: 'claudes', dial: dial(6), name: 'Ten Claudes' };
-  return `${pageScale([...entries, claudes].map(e => ({ id: e.id, n: e.dial, name: e.name })))}
+  const portrait = { id: 'portrait', dial: dial(6), name: 'Living portrait' };
+  const claudes = { id: 'claudes', dial: dial(7), name: 'Ten Claudes' };
+  return `${pageScale([...entries, portrait, claudes].map(e => ({ id: e.id, n: e.dial, name: e.name })))}
 ${opening({
     id: 'art-title',
     eyebrow: place('art'),
     title: 'Art',
-    lede: 'Things I make to look at: a picture that zooms in for ever, an ink landscape that turns into horses, two short films, a portrait of me drawn in code, and ten small Claudes.',
+    lede: 'Things I make to look at: a picture that zooms in for ever, an ink landscape that turns into horses, a fox’s mind drawn as a galaxy, two short films, a portrait of me drawn in code, and ten small Claudes.',
     after: claudeOfTheDayBlock(),
     art: SCENES.art,
   })}
 ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'art') })}
 ${instrumentChapter(dial(1), 'zoom', escape(ZOOM_TITLE), zoomBody(), { kicker: 'Image model and code, 2026', lead: 'Eight scenes in a loop, each one opening into the next.' })}
 ${instrumentChapter(dial(2), 'heima', escape(HEIMA_TITLE), heimaBody(), { kicker: 'Code, 2026', lead: 'A Chinese ink landscape that comes alive.' })}
-${projectChapter(dial(3), sunflower)}
-${projectChapter(dial(4), rain)}
-${instrumentChapter(dial(5), 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
+${instrumentChapter(dial(3), 'fox-mind', MIND_TITLE, mindBody(), { kicker: 'Code, 2026', lead: 'Reinforcement learning you can watch: a galaxy that sorts itself out as a fox is taught.' })}
+${projectChapter(dial(4), sunflower)}
+${projectChapter(dial(5), rain)}
+${instrumentChapter(portrait.dial, 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
 <p data-reveal="lines">Between styles every stroke bursts outward as blue, purple and pink ink, then re-forms as the next one. The styles alternate between two selfies, and the second loop swaps them, so each style shows both poses. It is one small JavaScript module with no dependencies, and it loads only when you click.</p>
 <p data-reveal="rise">The same portrait lives on my <a href="/about/">About</a> page.</p>
 ${portraitFigure({ lazy: true })}`, { kicker: 'Code, 2026', lead: 'Click the photo and it turns into me drawn in code.' })}
 ${instrumentChapter(claudes.dial, claudes.id, claudes.name, `<p data-reveal="lines">Click one and it stops to watch your mouse for a few seconds. One of them is the Claude of the day: it waits at the top of the page, then comes along with your mouse as you scroll.</p>
 <p data-reveal="lines">Every pixel is drawn in code. This is fan art of the little Claude character by Anthropic, who did not make or endorse it.</p>`, { kicker: 'Code, 2026', lead: 'Ten small Claudes, each busy with something.', after: claudeWall() })}
-${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link(HEIMA_PATH, HEIMA_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
+${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link(HEIMA_PATH, HEIMA_TITLE)}${link(FOX_PATH, FOX_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
 }
 
 // /about/ (01): who I am (with the portrait and the two quotes I keep), Experience (its tags float as bubbles), the
@@ -608,7 +617,7 @@ export function pages(entries = POSTS) {
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses, with links to their source. His own skills will be added here.',skillsPage,{ stylesheet: '/skills/style.css', ...instrument('page') })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
     ['video/sunflower/index.html',frame('/video/sunflower/','Sunflower — Video','Sunflower: a 51-second vertical music edit by Richard Zhu, made entirely in code with Blender and three.js, about a masked hero swinging across a city at night.',videoShell(sunflowerPage, 'sunflower-title', 'opening--compact'),{ image: '/video/assets/sunflower-card.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
-    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Dark Horses, a Chinese ink landscape animated in code; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; a living portrait of him drawn in code; and ten small pixel Claudes.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: ['/portrait/portrait.css', CLAUDES_ASSETS.stylesheet], script: ['/portrait/about.js', CLAUDES_ASSETS.script], ...instrument('art') })],
+    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Dark Horses, a Chinese ink landscape animated in code; What the Fox Learned, reinforcement learning drawn as a galaxy; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; a living portrait of him drawn in code; and ten small pixel Claudes.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: ['/portrait/portrait.css', CLAUDES_ASSETS.stylesheet, MIND_ASSETS.stylesheet], script: ['/portrait/about.js', CLAUDES_ASSETS.script, MIND_ASSETS.script], ...instrument('art') })],
     ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css', ...instrument('blog') })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css', ...(p.locked ? { script: '/blog/unlock.js' } : {}), type: 'article', ...instrument('blog') })]),
     ['colophon/index.html',frame('/colophon/','Colophon',COLOPHON_DESCRIPTION,colophonPage(),{ stylesheet: '/colophon/style.css', ...instrument('page') })],
@@ -616,7 +625,7 @@ export function pages(entries = POSTS) {
     ['choices/index.html',frame('/choices/','Choices','A personal map of possible next steps.',choicesPage,{ stylesheet: '/choices/style.css', script: '/choices/tree.js', bodyClass: 'choices-page', robots: 'noindex, nofollow', referrer: 'no-referrer' })],
     ['work/index.html',frame('/work/','Work',`${WORK_COUNTS.total} projects by Richard Zhu: a quant research system, an accent-bias benchmark for speech recognition, a stock analysis app, and ${WORK_COUNTS.site.toLowerCase()} things that live on this site.`,workPage(),{ stylesheet: '/work/style.css', ...instrument('page') })],
     ['projects/index.html',frame('/projects/','Projects','Projects by Richard Zhu: Nexus Tensor Alpha, a quant research system; EqualVoice, an accent-bias benchmark for speech recognition; and Apex Analysis, an open-source stock analysis app.',projectsPage(),{ ...instrument('projects') })],
-    ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',funPage(),{ ...SPOTIFY_ASSETS, ...instrument('fun') })],
+    ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Thirty-Second Fox, Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',funPage(),{ ...SPOTIFY_ASSETS, ...instrument('fun') })],
     ['about/index.html',frame('/about/','About','About Richard Zhu, a high school senior working on computer science, economics and machine learning research.',aboutPage(),{ stylesheet: ['/portrait/portrait.css', BUBBLES.stylesheet], script: ['/portrait/about.js', BUBBLES.script], head: jsonLd(PERSON), ...instrument('about') })],
     ['research/index.html',frame('/research/','Research','Richard Zhu’s machine learning research at UNC PRIMES, his NeurIPS 2026 Agenthon workshop poster, and related projects.',researchPage(),{ ...instrument('research') })],
     ['research/qbench/index.html',frame(PAPER_PATH,PAPER_TITLE,PAPER_DESCRIPTION,paperPage({ pdfBytes: pdfBytes() }),{ type: 'article', head: PAPER_HEAD, stylesheet: `${PAPER_PATH}style.css`, ...instrument('page') })],
