@@ -52,6 +52,7 @@ const now = () => step?.example || example || { x: senses(pole), target: null, r
 function next() {
   if (mode !== 'free') stop();
   if (phase === 3 || phase === -1) {
+    chartInSteps();
     // For the pole: play some rounds, then take one move whose outcome was clearly better or worse than usual.
     if (auto && task.examples) example = task.examples[turn++ % task.examples.length];
     const e = task.name === 'act' ? task.batch(net).sort((a, b) => Math.abs(b.reward) - Math.abs(a.reward))[Math.floor(Math.random() * 6)] : example.target === null ? task.examples[0] : example;
@@ -81,12 +82,14 @@ function learnOnce(check) {
   update(net, gradient, rate()); steps++;
 }
 const note = (who, at) => { const score = task.measure(net); lines[who].push([at, score]); return score; };
+/** After a race the chart is in seconds. Training on from there counts in steps, so it starts a new chart from 0. */
+function chartInSteps() { if (lines.you.length) { lines = { you: [], algo: [] }; steps = 0; note('algo', 0); } }
 
 // ---- Running, and the race ------------------------------------------------------------------------------------------------
 function stop() { mode = 'free'; owed = 0; last = null; tour = null; label(); dirty = true; }
 function run() {
   if (mode === 'run') { stop(); say(`Stopped after ${steps} steps.`, 'Step through one example, or run it again from here.'); return; }
-  stop(); phase = -1; step = null; mode = 'run';
+  stop(); chartInSteps(); phase = -1; step = null; mode = 'run';
   say('Again and again, ten steps a second.', task.name === 'act' ? 'Each step plays eight rounds with the pole, then makes the moves that went well more likely.' : 'Each step takes all the examples forward, sends their errors back, and moves every weight at once.');
   label();
 }
@@ -346,6 +349,8 @@ netSvg.addEventListener('pointerdown', event => {
   netSvg.setPointerCapture(event.pointerId);
 });
 netSvg.addEventListener('pointermove', event => { if (drag?.id === event.pointerId && ['free', 'hand', 'run'].includes(mode)) { const by = event.clientX - drag.x - (event.clientY - drag.y); if (Math.abs(by) > 2) setWeight(drag.w + by * .025); } });
+// A finger on a line changes the weight; anywhere else in the figure it still scrolls the page.
+netSvg.addEventListener('touchstart', event => { if (drag && event.touches.length === 1 && event.cancelable) event.preventDefault(); }, { passive: false });
 for (const type of ['pointerup', 'pointercancel']) netSvg.addEventListener(type, () => { drag = null; });
 slider.addEventListener('input', () => { if (mode === 'algo' || mode === 'tour') dirty = true; else setWeight(Number(slider.value)); });
 const move = by => { const list = all(), i = list.findIndex(e => same(e, picked)); picked = list[(i + by + list.length) % list.length]; last = null; dirty = true; };
