@@ -249,6 +249,18 @@ corner of the window: "Switch to static page" (`STATIC_SWITCH` in `site/pages.mj
 - It is never on an unlisted page (`/choices/`, `/duke/`, `/hq/`, `/repolarisdm/`) or on `/static/` itself.
   `tools/verify.mjs` and `tests/static.test.mjs` check every built page for exactly one.
 
+## The ink film: the homepage's opening, and a page off the look
+
+`/art/heima/` ("Dark Horses", `workspace/heima/`) is a twelve-second Chinese ink landscape on the saying 乾坤未定，你我皆是黑马. It
+plays over the homepage on the first load of a browser session, and lives on Art, where it ends on a painting that keeps
+running. It is paper and ink, so it is off the instrument look: the page keeps the look's bar and tokens (`page.css`), and
+the opening ends in the homepage's own night (`#100f15`). The seal is the only red, and the light on the leader's
+necklace the only violet. How it is painted, timed and skipped is in `workspace/heima/README.md`.
+
+- **It never stands in the way.** A click, a key, the wheel or a touch ends the opening; Skip is the first thing the
+  keyboard reaches. It does not play for reduced motion, data saver, a link into the page, or the Back button.
+- **Reduced motion on Art.** The painting holds still until Play is pressed.
+
 ## The zooming picture: one page off the look
 
 `/art/zoom/` ("Richard, All the Way Down", `workspace/zoom/`) is a full-window picture that zooms in for ever: eight

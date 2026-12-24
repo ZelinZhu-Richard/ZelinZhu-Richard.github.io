@@ -1,0 +1,17 @@
+/* The homepage's opening (workspace/heima). Shown only while html[data-heima] is set, by the gate in the page's head. */
+#heima{display:none}
+html[data-heima] #heima{position:fixed;inset:0;z-index:1000;display:block;background:#efe9db;color:#100f15;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
+/* once the film draws, its own paper is the background, and at the end there is none */
+html[data-heima=live] #heima.is-flood{background:none}
+#heima canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+#heima.is-clear{pointer-events:none}
+#heima.is-leaving{opacity:0;transition:opacity .5s ease;pointer-events:none}
+.heima-line{position:absolute;left:clamp(1.25rem,7.4vw,7.5rem);bottom:max(1.5rem,env(safe-area-inset-bottom));margin:0;max-width:calc(100% - 9rem);font:italic 400 clamp(1rem,1.35vw,1.25rem)/1.35 "Iowan Old Style",Charter,"Bitstream Charter",Georgia,serif;color:#100f15;opacity:0;transition:opacity .8s ease}
+.is-line .heima-line{opacity:1}
+.is-flood .heima-line{opacity:0;transition-duration:.35s}
+.heima-zh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.heima-skip{position:absolute;right:clamp(1.25rem,7.4vw,7.5rem);bottom:max(1rem,env(safe-area-inset-bottom));min-width:44px;min-height:44px;margin:0 -.75rem 0 0;padding:0 .75rem;border:0;background:none;color:#3f3b3a;font:400 1rem/1 "Iowan Old Style",Charter,"Bitstream Charter",Georgia,serif;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em;cursor:pointer;transition:opacity .35s ease}
+.heima-skip:hover{color:#100f15}
+.heima-skip:focus-visible{outline:2px solid #100f15;outline-offset:-4px}
+.is-flood .heima-skip{opacity:0}
+@media print{html[data-heima] #heima{display:none}}
