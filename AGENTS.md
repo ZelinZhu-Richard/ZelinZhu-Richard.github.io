@@ -6,6 +6,7 @@ Rules for AI agents (Codex, Claude Code) working in this repository. CLAUDE.md i
 - GitHub: ZelinZhu-Richard/ZelinZhu-Richard.github.io. It is public: anything pushed here is public.
 - Live site: https://zelinzhu-richard.github.io/
 - Deploy: every push to `main` runs .github/workflows/deploy.yml (npm ci, npm test, npm run build, then GitHub Pages). Pushing or merging to `main` publishes the live site.
+- Pull requests: every pull request into `main` runs .github/workflows/check.yml (npm ci, npm test, npm run build). It publishes nothing. Wait for it to pass before merging.
 - Main checkout: ~/dev/personal_portfolio. Keep new review worktrees, reports, screenshots and other working material inside its `workspace/` folder. Leave pre-existing external worktrees alone unless Richard explicitly authorizes their use.
 
 ## Workspace and holdout
