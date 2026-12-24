@@ -134,7 +134,7 @@ test('a card says what its page says', async () => {
     ['fun', built.get('fun/index.html'), ['Small camera toys that run in your browser.', 'nothing is uploaded']],
     ['blog', built.get('blog/index.html'), ['Notes on what I’m building and learning, written as I go.']],
     ['daily', await readFile(repo('workspace/daily/pages/index.html'), 'utf8'), ['to-do list', 'Finish a task']],
-    ['work', built.get('work/index.html'), ['Nine projects', 'six things that live on this site']],
+    ['work', built.get('work/index.html'), ['Ten projects', 'seven things that live on this site']],
     ['skills', built.get('skills/index.html'), ['The AI agent skills I use, and the ones I create.']],
     ['colophon', colophonPage(), ['no npm dependencies and no framework of its own. One Node script builds it']],
     // The static page's first paragraph links a phrase in the middle, so its tags are taken out first.
@@ -159,6 +159,7 @@ test('a page gets the card for its own path, then its folder, then its section, 
   assert.equal(cardFor('/flash/').name, 'flash', 'Flash needs no camera, so it does not take the Fun card');
   assert.equal(cardFor('/ppiano/').name, 'fun', 'Paper Piano belongs to the Fun section');
   assert.equal(cardFor('/domainexp/').name, 'fun');
+  assert.equal(cardFor('/backprop/').name, 'backprop', 'Beat Backprop has its own card');
   assert.equal(cardFor('/blog/some-post/').name, 'blog');
   assert.equal(cardFor('/daily/eggs/').name, 'daily');
   assert.equal(cardFor('/colophon/').name, 'colophon');

@@ -28,6 +28,7 @@ import { spotifyCard, SPOTIFY_ASSETS } from '../workspace/spotify/card.mjs';
 import { claudeOfTheDayBlock, claudeWall, CLAUDES_ASSETS } from '../workspace/claudes/page.mjs';
 import { ZOOM_PATH, ZOOM_TITLE, ZOOM_CREDIT, ZOOM_STILL } from '../workspace/zoom/page.mjs';
 import { HEIMA_PATH, HEIMA_TITLE, HEIMA_SAYING, HEIMA_CREDIT, HEIMA_STILL } from '../workspace/heima/page.mjs';
+import { BACKPROP_PATH, BACKPROP_TITLE } from '../workspace/backprop/page.mjs';
 
 export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, readout, shot, artifact, TRACE_SVG };
 
@@ -249,10 +250,10 @@ ${list.map((p, i) => projectChapter(dials[i], p)).join('\n')}
 ${related('More', `${link('/fun/', 'Fun')}${link('/research/', 'Research')}${link('/work/', 'All work')}`)}`;
 }
 
-// /fun/ (05): the three camera toys and Flash, a chapter each, under a readout of the four; then Favourite songs, my
+// /fun/ (05): Beat Backprop (workspace/backprop), the three camera toys and Flash, a chapter each, under a readout of the five; then Favourite songs, my
 // playlist on Spotify (workspace/spotify: a card whose player loads only when it is asked for, and the plain link).
-// The readout keeps its four ways in; the page scale marks all five chapters.
-const FUN_TOYS = ['paper-piano', 'gym', 'domain-expansion'];
+// The readout has five ways in; the page scale marks all six chapters.
+const FUN_TOYS = ['backprop', 'paper-piano', 'gym', 'domain-expansion'];
 function funPage() {
   const toys = FUN_TOYS.map(projectById);
   const flash = indexItem('/flash/');
@@ -267,7 +268,7 @@ ${opening({
     id: 'fun-title',
     eyebrow: place('fun'),
     title: 'Fun',
-    lede: 'Small camera toys that run in your browser. They use your webcam with MediaPipe; nothing is uploaded. Open one and try it. Also here: Flash, a card designer that needs no camera.',
+    lede: 'A neural network you can train by hand, and small camera toys that run in your browser. The toys use your webcam with MediaPipe; nothing is uploaded. Open one and try it. Also here: Flash, a card designer that needs no camera.',
     art: SCENES.fun,
   })}
 ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'fun') })}
@@ -345,7 +346,7 @@ ${instrumentChapter(dial(5), 'portrait', 'Living portrait', `<p data-reveal="lin
 ${portraitFigure({ lazy: true })}`, { kicker: 'Code, 2026', lead: 'Click the photo and it turns into me drawn in code.' })}
 ${instrumentChapter(claudes.dial, claudes.id, claudes.name, `<p data-reveal="lines">Click one and it stops to watch your mouse for a few seconds. One of them is the Claude of the day: it waits at the top of the page, then comes along with your mouse as you scroll.</p>
 <p data-reveal="lines">Every pixel is drawn in code. This is fan art of the little Claude character by Anthropic, who did not make or endorse it.</p>`, { kicker: 'Code, 2026', lead: 'Ten small Claudes, each busy with something.', after: claudeWall() })}
-${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link(HEIMA_PATH, HEIMA_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
+${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link(HEIMA_PATH, HEIMA_TITLE)}${link(BACKPROP_PATH, BACKPROP_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
 }
 
 // /about/ (01): who I am (with the portrait and the two quotes I keep), Experience (its tags float as bubbles), the
@@ -616,7 +617,7 @@ export function pages(entries = POSTS) {
     ['choices/index.html',frame('/choices/','Choices','A personal map of possible next steps.',choicesPage,{ stylesheet: '/choices/style.css', script: '/choices/tree.js', bodyClass: 'choices-page', robots: 'noindex, nofollow', referrer: 'no-referrer' })],
     ['work/index.html',frame('/work/','Work',`${WORK_COUNTS.total} projects by Richard Zhu: a quant research system, an accent-bias benchmark for speech recognition, a stock analysis app, and ${WORK_COUNTS.site.toLowerCase()} things that live on this site.`,workPage(),{ stylesheet: '/work/style.css', ...instrument('page') })],
     ['projects/index.html',frame('/projects/','Projects','Projects by Richard Zhu: Nexus Tensor Alpha, a quant research system; EqualVoice, an accent-bias benchmark for speech recognition; and Apex Analysis, an open-source stock analysis app.',projectsPage(),{ ...instrument('projects') })],
-    ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',funPage(),{ ...SPOTIFY_ASSETS, ...instrument('fun') })],
+    ['fun/index.html',frame('/fun/','Fun','Browser toys by Richard Zhu: Beat Backprop, a neural network you train by hand, and Paper Piano, Gym and Domain Expansion. Webcam hand and pose tracking that runs locally.',funPage(),{ ...SPOTIFY_ASSETS, ...instrument('fun') })],
     ['about/index.html',frame('/about/','About','About Richard Zhu, a high school senior working on computer science, economics and machine learning research.',aboutPage(),{ stylesheet: ['/portrait/portrait.css', BUBBLES.stylesheet], script: ['/portrait/about.js', BUBBLES.script], head: jsonLd(PERSON), ...instrument('about') })],
     ['research/index.html',frame('/research/','Research','Richard Zhu’s machine learning research at UNC PRIMES, his NeurIPS 2026 Agenthon workshop poster, and related projects.',researchPage(),{ ...instrument('research') })],
     ['research/qbench/index.html',frame(PAPER_PATH,PAPER_TITLE,PAPER_DESCRIPTION,paperPage({ pdfBytes: pdfBytes() }),{ type: 'article', head: PAPER_HEAD, stylesheet: `${PAPER_PATH}style.css`, ...instrument('page') })],

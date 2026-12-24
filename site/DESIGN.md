@@ -249,6 +249,13 @@ corner of the window: "Switch to static page" (`STATIC_SWITCH` in `site/pages.mj
 - It is never on an unlisted page (`/choices/`, `/duke/`, `/hq/`, `/repolarisdm/`) or on `/static/` itself.
   `tools/verify.mjs` and `tests/static.test.mjs` check every built page for exactly one.
 
+## Beat Backprop: a bench, not a scene
+
+`/backprop/` (`workspace/backprop/`) uses the bar and tokens of the full-window pieces and nothing else from the look: no sky,
+no motion for its own sake. Numbers, hairlines and the running code are the page. Green is above zero (or going up) and
+backpropagation's line; amber is below zero (or going down) and yours. Dashes run along the network's lines only during the
+forward and backward steps, in the direction the numbers go, and stand still for reduced motion.
+
 ## The ink film: the homepage's opening, and a page off the look
 
 `/art/heima/` ("Dark Horses", `workspace/heima/`) is a twelve-second Chinese ink landscape on the saying 乾坤未定，你我皆是黑马. It

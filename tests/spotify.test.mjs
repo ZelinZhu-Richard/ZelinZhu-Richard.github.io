@@ -163,7 +163,7 @@ test('the compact card asks for the 152px player; a placeholder without its part
 });
 
 // ---- The Fun page ----
-test('Fun: Favourite songs is the fifth chapter, after Flash and before the closing links, with one placeholder', () => {
+test('Fun: Favourite songs is the sixth chapter, after Flash and before the closing links, with one placeholder', () => {
   const all = pages();
   const fun = all.get('fun/index.html');
   assert.equal((fun.match(/\sdata-spotify="/g) || []).length, 1, 'one placeholder');
@@ -171,7 +171,7 @@ test('Fun: Favourite songs is the fifth chapter, after Flash and before the clos
   const songs = between(fun, '<section id="songs" class="chapter"', '\n</section>');
   assert.ok(fun.indexOf('<section id="flash" class="chapter"') < fun.indexOf('<section id="songs" class="chapter"'), 'after Flash');
   assert.ok(fun.indexOf('<section id="songs" class="chapter"') < fun.indexOf('<aside class="related"'), 'before the closing links');
-  assert.match(songs, /<h2 id="songs-title" data-reveal="lines"><span class="dial" data-count>05\.5<\/span> Favourite songs<\/h2>/);
+  assert.match(songs, /<h2 id="songs-title" data-reveal="lines"><span class="dial" data-count>05\.6<\/span> Favourite songs<\/h2>/);
   // The card is a direct child of the chapter's body (which has no reveal hook), right after the lead, and carries no
   // reveal hook of its own, so nothing can hold its button hidden.
   assert.ok(songs.includes(`<div class="chapter-body">\n<p class="chapter-lead" data-reveal="rise" data-fill>A playlist I keep coming back to.</p>\n${spotifyCard({ id: 'songs' })}\n</div>`));
@@ -190,9 +190,9 @@ test('Fun: Favourite songs is the fifth chapter, after Flash and before the clos
   assert.ok(head.includes('<link rel="stylesheet" href="/spotify/widget.css">'));
   assert.ok(head.includes('<script type="module" src="/spotify/widget.js"></script>'));
   for (const [file, html] of all) if (file !== 'fun/index.html') assert.ok(!html.includes('/spotify/'), `${file} has no Spotify parts`);
-  // The page scale marks all five chapters; the readout keeps its four ways in.
-  assert.ok(fun.includes('<a href="#songs"><span class="scale-n">05.5</span>'));
-  assert.equal((between(fun, '<nav class="readout"', '</nav>').match(/<li><a href="#/g) || []).length, 4);
+  // The page scale marks all six chapters; the readout has its five ways in.
+  assert.ok(fun.includes('<a href="#songs"><span class="scale-n">05.6</span>'));
+  assert.equal((between(fun, '<nav class="readout"', '</nav>').match(/<li><a href="#/g) || []).length, 5);
 });
 
 test('no built page has an iframe or names Spotify, except the plain link to the playlist on Fun', async () => {
@@ -220,7 +220,7 @@ test('the homepage\'s card and Fun\'s card: one config, the same words and the s
   assert.equal(home.ui.loadPlayer, LOAD_LABEL);
   assert.equal(home.ui.playerNote, SPOTIFY_NOTE, 'the same note, which says the player is Spotify\'s own');
   assert.equal(home.ui.playerTitle, PLAYER_TITLE);
-  assert.ok(pages().get('fun/index.html').includes(`<span class="dial" data-count>05.5</span> ${home.ui.musicTitle}</h2>`), 'one name, Favourite songs');
+  assert.ok(pages().get('fun/index.html').includes(`<span class="dial" data-count>05.6</span> ${home.ui.musicTitle}</h2>`), 'one name, Favourite songs');
   const chip = await readFile(join(repoRoot, 'workspace', 'home', 'app', 'components', 'MusicChip.vue'), 'utf8');
   const iframe = chip.match(/<iframe\b[\s\S]*?\/>/)?.[0] || '';
   for (const attr of [':src="spotify.embedUrl"', ':title="ui.playerTitle"', 'width="100%"', 'loading="lazy"', `allow="${PLAYER_ALLOW}"`, `referrerpolicy="${PLAYER_REFERRER}"`]) assert.ok(iframe.includes(attr), attr);
