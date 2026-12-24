@@ -141,7 +141,7 @@ export const PROJECTS = [
     status: 'One hidden layer; it learns only small things',
     oneLiner: 'Train a neural network by hand for 15 seconds, then let backpropagation try.',
     desc: 'One small neural network with nothing hidden: every weight, every slope and the code that is running. Drag its weights by hand to get the loss down, or step through forward, loss, backward and update and read the chain rule with its real numbers. The same code learns three jobs: telling lines apart in nine pixels (computer vision), guessing the next word of your sentence (language) and balancing a pole (reinforcement learning).',
-    image: { src: '/work/shots/backprop.jpg', width: 800, height: 500, alt: 'Beat Backprop part way through a backward step: a small neural network with green and orange lines, the chain rule for one weight written out below it and the running code on the right' },
+    image: { src: '/work/shots/backprop.jpg', width: 800, height: 500, alt: 'Beat Backprop part way through a backward step: a diagram on white with arrows from nine pixels to a small neural network, to its loss, down to the chain rule for one weight written out in numbers, and back into the network' },
     tags: ['Neural networks', 'Computer vision', 'NLP', 'Reinforcement learning'],
     live: '/backprop/',
     liveLabel: 'Open Beat Backprop',

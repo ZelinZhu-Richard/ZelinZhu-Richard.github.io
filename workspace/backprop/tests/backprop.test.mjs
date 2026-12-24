@@ -86,12 +86,13 @@ test('reading: the pairs, the best possible score and the limits of a sentence',
   assert.ok(said.length === 12 && said.every(w => task.inputs.includes(w)));
 });
 
-test('the closing line is fair', () => {
+test('the closing words are fair', () => {
+  const words = (...given) => verdict(...given).join(' ');
   const both = { steps: 40, seconds: 4, weights: 30 };
-  assert.match(verdict(act(random(1)), { ...both, you: 10, youTook: 3, algo: 10 }), /^You were faster/);
-  assert.match(verdict(act(random(1)), { ...both, you: 10, youTook: 9, algo: 10 }), /^Backprop was faster/);
-  assert.match(verdict(see(), { ...both, you: .8, youTook: 15, algo: .04 }), /^Backprop wins/);
-  assert.match(verdict(act(random(1)), { ...both, you: 7, youTook: 15, algo: 5 }), /^You beat it/);
+  assert.match(words(act(random(1)), { ...both, you: 10, youTook: 3, algo: 10 }), /^You were faster/);
+  assert.match(words(act(random(1)), { ...both, you: 10, youTook: 9, algo: 10 }), /^Backprop was faster/);
+  assert.match(words(see(), { ...both, you: .8, youTook: 15, algo: .04 }), /^Backprop wins/);
+  assert.match(words(act(random(1)), { ...both, you: 7, youTook: 15, algo: 5 }), /^You beat it/);
 });
 
 test('the page: its sizes are true, it says what it leaves out, and the code it prints is the code that runs', async () => {

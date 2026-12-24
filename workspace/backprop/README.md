@@ -1,6 +1,6 @@
 # Beat Backprop
 
-A neural network bench at `/backprop/`, opened from Fun. One hidden layer of four, 30 to 67 numbers, and nothing hidden: every weight can be dragged, every slope is shown with the arithmetic behind it, and the code panel prints the functions that are running.
+A neural network as a live figure at `/backprop/`, opened from Fun. One hidden layer of four, 30 to 67 numbers, and nothing hidden: every weight can be dragged, every slope is shown with the arithmetic behind it, and the functions that are running are printed under the figure.
 
 `/backprop/?demo=1` lets backpropagation learn all three jobs in turn, in about 20 seconds.
 
@@ -16,11 +16,12 @@ A neural network bench at `/backprop/`, opened from Fun. One hidden layer of fou
 
 ## What is shown
 
-- **Step** does one example: forward, loss, backward, update. The maths panel follows the chosen weight.
+- **Step** does one example: forward, loss, backward, update. The maths follows the chosen weight. The page does this by itself (autoplay) until something is touched, except for reduced motion.
 - **Run** uses all the examples at each step (for the pole, eight rounds), ten steps a second so they can be seen.
 - **Check** moves the chosen weight by 0.0001 each way and measures the loss again. That slope should match the one from backpropagation; the tests check every weight of all three jobs.
 - **Race**: 15 seconds by hand, then backpropagation from the same random weights. A turn ends early when the job is done; if both finish, the faster one wins.
-- The dashed line for Read is the best any guess from one word can do on that sentence (its conditional entropy).
+- Keys: 1 to 3 for the job, R to race, right arrow to step, Space to run, N for new weights, A for autoplay. "keys on" turns them off.
+- The dotted line for Read is the best any guess from one word can do on that sentence (its conditional entropy).
 
 The pole's score is the mean of six fixed starts, ten seconds at most, taking the likelier push each time. New weights for the pole are drawn again until they fall within two seconds, so there is something to learn.
 

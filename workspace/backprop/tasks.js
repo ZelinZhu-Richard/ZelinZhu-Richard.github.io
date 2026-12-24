@@ -13,7 +13,7 @@ const PICTURES = [
 export function see() {
   const examples = PICTURES.map(([bits, target]) => ({ x: [...bits].map(Number), target, reward: 1 }));
   return {
-    name: 'see', rate: 1, goal: .05, inputs: Array.from({ length: 9 }, (_, i) => `px${i + 1}`), outputs: ['vertical', 'horizontal', 'diagonal'],
+    name: 'see', rate: 1, goal: .05, inputs: Array.from({ length: 9 }, (_, i) => `x${i + 1}`), outputs: ['vertical', 'horizontal', 'diagonal'],
     examples, unit: 'loss', lower: true, floor: 0,
     batch: () => examples,
     measure: net => meanLoss(net, examples),

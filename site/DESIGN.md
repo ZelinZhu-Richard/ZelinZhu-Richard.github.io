@@ -249,12 +249,15 @@ corner of the window: "Switch to static page" (`STATIC_SWITCH` in `site/pages.mj
 - It is never on an unlisted page (`/choices/`, `/duke/`, `/hq/`, `/repolarisdm/`) or on `/static/` itself.
   `tools/verify.mjs` and `tests/static.test.mjs` check every built page for exactly one.
 
-## Beat Backprop: a bench, not a scene
+## Beat Backprop: a figure, as in a paper
 
-`/backprop/` (`workspace/backprop/`) uses the bar and tokens of the full-window pieces and nothing else from the look: no sky,
-no motion for its own sake. Numbers, hairlines and the running code are the page. Green is above zero (or going up) and
-backpropagation's line; amber is below zero (or going down) and yours. Dashes run along the network's lines only during the
-forward and backward steps, in the direction the numbers go, and stand still for reduced motion.
+`/backprop/` (`workspace/backprop/`) is off the look: white, black ink and one blue, set like a figure in a paper. It is one
+loop, and the arrows are part of the content: input, network, loss, down to the slopes, and back up into the network. The
+serif carries the sentence for what is happening now, the monospace everything else, and quantities are in italic serif, all
+from fonts the reader already has. A solid box is the world; a dashed box with crop marks is a part of the loop, and turns
+blue at its step. Blue is above zero (or going up) and backpropagation's line; black is below zero (or going down) and yours.
+Dashes run along the network's lines only during the forward and backward steps, in the direction the numbers go. Autoplay
+steps through the loop until the reader touches anything; it does not start, and the dashes stand still, for reduced motion.
 
 ## The ink film: the homepage's opening, and a page off the look
 
