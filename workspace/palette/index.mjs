@@ -43,6 +43,8 @@ function publicIndex() {
         { title: 'Living portrait', hint: 'A photo of me that redraws itself in six code styles.', href: '/art/#portrait', keywords: 'ascii pixel halftone selfie' },
         // workspace/zoom: the Art page's first chapter links it too.
         { title: 'Richard, All the Way Down', hint: 'A picture that zooms in for ever: eight scenes, each opening into the next.', href: '/art/zoom/', keywords: 'infinite zoom loop scenes polar bear art' },
+        // workspace/heima: also the homepage's opening.
+        { title: 'Dark Horses', hint: 'A twelve-second ink landscape: mountains that turn out to be horses. Also my homepage’s opening.', href: '/art/heima/', keywords: '乾坤未定 你我皆是黑马 黑马 山水 shanshui ink painting horse intro opening animation art' },
       ],
     },
     {

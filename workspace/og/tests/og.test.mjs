@@ -97,7 +97,7 @@ test('a card that shows a picture names a file in the repository, and the script
   const script = await readFile(new URL('../make_cards.py', import.meta.url), 'utf8');
   assert.match(script, /^PICTURE = \(366, 244\)$/m, 'a 3:2 plate');
   const shown = cards().filter(c => c.picture);
-  assert.deepEqual(shown.map(c => [c.name, c.picture]), [['zoom', 'workspace/zoom/scenes/scene-1.webp']]);
+  assert.deepEqual(shown.map(c => [c.name, c.picture]), [['zoom', 'workspace/zoom/scenes/scene-1.webp'], ['heima', 'workspace/heima/still.webp']]);
   for (const card of shown) {
     assert.ok(!card.photo, `${card.name}: a picture or the photo, not both`);
     await readFile(repo(card.picture)).then(buf => assert.equal(buf.toString('ascii', 8, 12), 'WEBP', card.picture), () => assert.fail(`${card.name} shows ${card.picture}, which is not there yet`));

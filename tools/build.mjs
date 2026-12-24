@@ -37,6 +37,7 @@ import { buildSkyfield } from '../workspace/skyfield/build.mjs';
 import { buildScenes } from '../workspace/scenes/build.mjs';
 import { buildStatic } from '../workspace/static/build.mjs';
 import { buildZoom } from '../workspace/zoom/build.mjs';
+import { buildHeima } from '../workspace/heima/build.mjs';
 import { siteIndex } from '../workspace/palette/index.mjs';
 await verifyManifest();
 await rm('dist', { recursive: true, force: true });
@@ -91,9 +92,12 @@ const staticProblems = await buildStatic('dist');
 // stylesheet, the viewer and the scenes; tools/verify.mjs holds it to that) and before the share cards. Its scenes and
 // scenes.json are made by another step: what is missing or wrong is reported at the very end, like the static page's.
 const zoomProblems = await buildZoom('dist');
+// "Dark Horses" (/art/heima/, workspace/heima): the ink film's own page, and the same film as the homepage's opening (added to
+// dist/index.html outside the Nuxt root). Also after the sharks' pass and before the share cards.
+await buildHeima('dist');
 await buildOg('dist');
 await writeFile('dist/.nojekyll', '');
-const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
+const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/art/heima/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
 await writeFile('dist/sitemap.xml', sitemapXml(urls, POSTS));
 await writeFile('dist/robots.txt', 'User-agent: *\nAllow: /\nSitemap: https://zelinzhu-richard.github.io/sitemap.xml\n');
 // Last write: the Colophon's page, file and size counts are only right once everything else is in place.

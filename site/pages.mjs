@@ -26,6 +26,7 @@ import { paperPage, PAPER_PATH, PAPER_TITLE, PAPER_DESCRIPTION, PAPER_HEAD } fro
 import { pdfBytes } from '../workspace/paper/build.mjs';
 import { spotifyCard, SPOTIFY_ASSETS } from '../workspace/spotify/card.mjs';
 import { ZOOM_PATH, ZOOM_TITLE, ZOOM_CREDIT, ZOOM_STILL } from '../workspace/zoom/page.mjs';
+import { HEIMA_PATH, HEIMA_TITLE, HEIMA_SAYING, HEIMA_CREDIT, HEIMA_STILL } from '../workspace/heima/page.mjs';
 
 export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, readout, shot, artifact, TRACE_SVG };
 
@@ -290,8 +291,8 @@ const portraitFigure = ({ lazy = false } = {}) => `<div class="portrait-plate" d
 </figure>
 </div>`;
 
-// /art/ (04): Richard, All the Way Down (a full-window piece on its own page, /art/zoom/, workspace/zoom), the two
-// films (Sunflower, Neon Rain), then a second copy of the About page's living portrait, under a readout of the four. The still links to the piece
+// /art/ (04): Richard, All the Way Down (a full-window piece on its own page, /art/zoom/, workspace/zoom), Dark
+// Horses (/art/heima/, workspace/heima), the two films (Sunflower, Neon Rain), then a second copy of the About page's living portrait, under a readout of the five. The still links to the piece
 // for a pointer only: "Open the piece" below is the one link a keyboard or a screen reader meets.
 const zoomBody = () => `<figure class="shot" data-reveal="rise">
 <span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -300,33 +301,43 @@ const zoomBody = () => `<figure class="shot" data-reveal="rise">
 <p data-reveal="lines">Every scene has a door painted into it: a goggle lens, a dragon’s pearl, a laptop screen. Zoom into the door and the next scene fills the window; the eighth opens back into the first. A polar bear hides in each one.</p>
 <p data-reveal="lines">${escape(ZOOM_CREDIT)}</p>
 <p class="chapter-more" data-reveal="rise">${link(ZOOM_PATH, 'Open the piece')}</p>`;
+// Dark Horses (workspace/heima, /art/heima/): the ink film that also opens the homepage.
+const heimaBody = () => `<figure class="shot" data-reveal="rise">
+<span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+<a href="${HEIMA_PATH}" tabindex="-1" aria-hidden="true"><img src="${escape(HEIMA_STILL.src)}" alt="${escape(HEIMA_STILL.alt)}" width="${HEIMA_STILL.width}" height="${HEIMA_STILL.height}" loading="lazy" decoding="async"></a>
+</figure>
+<p data-reveal="lines">The saying is <span lang="zh-Hans">${HEIMA_SAYING}</span>: nothing is settled yet, and you and I are all dark horses. Ink swirls, mountains form and one black horse breaks out of the rock. Then the mountains turn into a herd behind him. He wears my necklace.</p>
+<p data-reveal="lines">It is also the opening of my homepage, where his ink becomes the night sky. ${escape(HEIMA_CREDIT)}</p>
+<p class="chapter-more" data-reveal="rise">${link(HEIMA_PATH, 'Watch it')}</p>`;
 function artPage() {
   const rain = projectById('neon-rain');
   const sunflower = projectById('sunflower');
   const dial = n => dialOf('art', n);
   const entries = [
     { id: 'zoom', dial: dial(1), name: ZOOM_TITLE, value: 'Eight scenes in a loop', note: '2026 · Image model, canvas' },
-    projectEntry(dial(2), sunflower),
-    projectEntry(dial(3), rain),
-    { id: 'portrait', dial: dial(4), name: 'Living portrait', value: 'Six styles, drawn in code', note: '2026 · JavaScript' },
+    { id: 'heima', dial: dial(2), name: HEIMA_TITLE, value: 'Twelve seconds of ink', note: '2026 · Python, WebGL' },
+    projectEntry(dial(3), sunflower),
+    projectEntry(dial(4), rain),
+    { id: 'portrait', dial: dial(5), name: 'Living portrait', value: 'Six styles, drawn in code', note: '2026 · JavaScript' },
   ];
   return `${pageScale(entries.map(e => ({ id: e.id, n: e.dial, name: e.name })))}
 ${opening({
     id: 'art-title',
     eyebrow: place('art'),
     title: 'Art',
-    lede: 'Things I make to look at: a picture that zooms in for ever, two short films, and a portrait of me drawn in code.',
+    lede: 'Things I make to look at: a picture that zooms in for ever, an ink landscape that turns into horses, two short films, and a portrait of me drawn in code.',
     art: SCENES.art,
   })}
 ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'art') })}
 ${instrumentChapter(dial(1), 'zoom', escape(ZOOM_TITLE), zoomBody(), { kicker: 'Image model and code, 2026', lead: 'Eight scenes in a loop, each one opening into the next.' })}
-${projectChapter(dial(2), sunflower)}
-${projectChapter(dial(3), rain)}
-${instrumentChapter(dial(4), 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
+${instrumentChapter(dial(2), 'heima', escape(HEIMA_TITLE), heimaBody(), { kicker: 'Code, 2026', lead: 'A Chinese ink landscape that comes alive.' })}
+${projectChapter(dial(3), sunflower)}
+${projectChapter(dial(4), rain)}
+${instrumentChapter(dial(5), 'portrait', 'Living portrait', `<p data-reveal="lines">The portrait cycles through six styles: ASCII, pencil hatching, scribble ink, halftone, neon contours and pixel art.</p>
 <p data-reveal="lines">Between styles every stroke bursts outward as blue, purple and pink ink, then re-forms as the next one. The styles alternate between two selfies, and the second loop swaps them, so each style shows both poses. It is one small JavaScript module with no dependencies, and it loads only when you click.</p>
 <p data-reveal="rise">The same portrait lives on my <a href="/about/">About</a> page.</p>
 ${portraitFigure({ lazy: true })}`, { kicker: 'Code, 2026', lead: 'Click the photo and it turns into me drawn in code.' })}
-${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
+${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link(HEIMA_PATH, HEIMA_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
 }
 
 // /about/ (01): who I am (with the portrait and the two quotes I keep), Experience (its tags float as bubbles), the
@@ -589,7 +600,7 @@ export function pages(entries = POSTS) {
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses, with links to their source. His own skills will be added here.',skillsPage,{ stylesheet: '/skills/style.css', ...instrument('page') })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
     ['video/sunflower/index.html',frame('/video/sunflower/','Sunflower — Video','Sunflower: a 51-second vertical music edit by Richard Zhu, made entirely in code with Blender and three.js, about a masked hero swinging across a city at night.',videoShell(sunflowerPage, 'sunflower-title', 'opening--compact'),{ image: '/video/assets/sunflower-card.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
-    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; and a living portrait of him drawn in code.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/portrait/portrait.css', script: '/portrait/about.js', ...instrument('art') })],
+    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Dark Horses, a Chinese ink landscape animated in code; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; and a living portrait of him drawn in code.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/portrait/portrait.css', script: '/portrait/about.js', ...instrument('art') })],
     ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css', ...instrument('blog') })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css', ...(p.locked ? { script: '/blog/unlock.js' } : {}), type: 'article', ...instrument('blog') })]),
     ['colophon/index.html',frame('/colophon/','Colophon',COLOPHON_DESCRIPTION,colophonPage(),{ stylesheet: '/colophon/style.css', ...instrument('page') })],
