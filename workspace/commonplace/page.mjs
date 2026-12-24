@@ -1,19 +1,22 @@
-// /blog/commonplace/: a library to walk through (library.js draws it) and, under it, the same books as a plain catalogue.
-// The catalogue is the source: it is written here, works without JavaScript or 3D, and the library reads it from the page.
-// site/pages.mjs wraps the body in the site frame.
-import { pageScale } from '../../site/ornament.mjs';
-import { chapter, escape, link, opening, two, word } from '../../site/instrument.mjs';
+// /blog/commonplace/: a library and nothing else. It fills the window on a page of its own (no site frame, no sky, no
+// sharks), like /art/zoom/. library.js draws it. The great book at its front is written here in full (every quote and
+// method, and how the place works), so the page also reads without JavaScript or 3D.
+// site/pages.mjs imports this through the Blog's chapter, so this module must not import site/pages.mjs.
+import { chapter, escape, link, word } from '../../site/instrument.mjs';
 import { ENTRIES, TOPICS } from './entries.mjs';
 
+const SITE = 'https://zelinzhu-richard.github.io';
 export const COMMONPLACE_PATH = '/blog/commonplace/';
 export const COMMONPLACE_TITLE = 'Commonplace';
 export const COMMONPLACE_DESCRIPTION = 'Quotes and methods on tech and startups that Richard Zhu keeps, shelved by topic in a night library you can walk through.';
+// Exactly as every page of the look writes it (STATIC_SWITCH in site/pages.mjs; the test compares the two).
+export const STATIC_LINK = '<a class="corner-link" href="/static/">Switch to static page</a>';
 export const KINDS = Object.freeze({ quote: 'Quote', method: 'Method', thought: 'My thought' });
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const KEYS = new Set(['id', 'kind', 'topic', 'title', 'person', 'role', 'source', 'text', 'steps', 'note', 'added']);
 // Ids the page itself uses.
-const RESERVED = new Set(['library', 'main', 'navigation', 'commonplace-title', 'commonplace-data', 'people']);
+const RESERVED = new Set(['main', 'book', 'contents', 'cp-title', 'cp-contents-title', 'cp-reader-title']);
 const realDay = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && new Date(`${iso}T00:00:00Z`).toISOString?.().slice(0, 10) === iso;
 export const paragraphs = entry => [].concat(entry.text);
 
@@ -45,75 +48,107 @@ export function checkEntries(entries, topics = TOPICS) {
 /** The topics that have entries, in order, each with its entries in the order they were added to the file. */
 export const shelves = (entries = ENTRIES, topics = TOPICS) =>
   topics.map(t => ({ ...t, entries: entries.filter(e => e.topic === t.id) })).filter(t => t.entries.length);
-/** Who is in it, by name, with how many books each has. */
-export function peopleOf(entries = ENTRIES) {
-  const count = new Map();
-  for (const e of entries) if (e.person) count.set(e.person, (count.get(e.person) || 0) + 1);
-  return [...count].map(([name, n]) => ({ name, n })).sort((a, b) => a.name.localeCompare(b.name));
-}
 const books = n => `${word(n)} ${n === 1 ? 'book' : 'books'}`;
+const source = e => (e.source ? `<p class="cp-source">From ${link(e.source.url, e.source.title)}${e.source.year ? `, ${e.source.year}` : ''}</p>` : '');
 
-// One book in the catalogue. The library reads its words from here (commonplace.js), so the two can't disagree.
-const sourceLine = e => (e.source ? `<p class="cp-source">From ${link(e.source.url, e.source.title)}${e.source.year ? `, ${e.source.year}` : ''}</p>` : '');
-const entry = e => `<li class="cp-entry" id="${e.id}" data-kind="${e.kind}" data-topic="${e.topic}"${e.person ? ` data-person="${escape(e.person)}"` : ''}>
+// ---- The great book: every page is written here, so it reads as a plain page without JavaScript. commonplace.js turns
+// its leaves two at a time, draws the first two on the book in the hall, and copies an entry's words from its leaf. ----
+const ABOUT = 'A commonplace book is a notebook for copying out the best things you read. This is mine, for tech and startups. I add to it as I go.';
+const WAYS = [
+  ['Read it here', 'This book holds everything in the library. Open it and turn the pages.'],
+  ['Or walk around', 'Drag to look. Click or tap the floor to walk, and a book on a shelf to take it down.'],
+];
+const titleLeaf = `<section class="cp-leaf cp-leaf--title" aria-labelledby="cp-title">
+<h2 id="cp-title">${COMMONPLACE_TITLE}</h2>
+<p data-about>${ABOUT}</p>
+<p class="cp-small">Words in quotation marks are exact. A method is in my own words, with a link to where I read it.</p>
+<p class="cp-small cp-by">Richard Zhu</p>
+</section>`;
+const waysLeaf = `<section class="cp-leaf cp-leaf--ways" aria-label="Two ways to read">
+<dl data-ways>${WAYS.map(([head, text]) => `<div><dt>${head}</dt><dd>${text}</dd></div>`).join('')}</dl>
+<p class="cp-small">With a keyboard, the arrow keys or W A S D walk, Enter takes the book in front of you, and Escape puts it back.</p>
+</section>`;
+const contentsLeaf = list => `<section class="cp-leaf cp-leaf--contents" id="contents" aria-labelledby="cp-contents-title">
+<h2 id="cp-contents-title">On the shelves</h2>
+${list.map(t => `<h3><a href="#${t.id}">${escape(t.name)}</a> <span>${books(t.entries.length)}</span></h3>
+<ol>${t.entries.map(e => `<li><a href="#${e.id}">${escape(e.title)}</a>${e.person ? ` <span>${escape(e.person)}</span>` : ''}</li>`).join('')}</ol>`).join('\n')}
+</section>`;
+const entryLeaf = (topic, first) => e => `<article class="cp-leaf cp-entry" id="${e.id}" data-kind="${e.kind}" data-topic="${topic.id}"${e.person ? ` data-person="${escape(e.person)}"` : ''} aria-labelledby="${e.id}-title">
+<p class="cp-head"${e === first ? ` id="${topic.id}"` : ''}>${escape(topic.name)}</p>
 <p class="cp-kind">${KINDS[e.kind]}</p>
-<div class="cp-words">
-<h3>${escape(e.title)}</h3>
+<h2 id="${e.id}-title">${escape(e.title)}</h2>
 ${e.kind === 'quote' ? `<blockquote cite="${escape(e.source.url)}">${paragraphs(e).map(p => `<p>${escape(p)}</p>`).join('')}</blockquote>` : paragraphs(e).map(p => `<p class="cp-text">${escape(p)}</p>`).join('\n')}${e.steps ? `
 <ol class="cp-steps">${e.steps.map(s => `<li>${escape(s)}</li>`).join('')}</ol>` : ''}${e.note ? `
 <p class="cp-note"><span>My take</span> ${escape(e.note)}</p>` : ''}${e.person ? `
 <p class="cp-person">${escape(e.person)}${e.role ? `<span>${escape(e.role)}</span>` : ''}</p>` : ''}
-${sourceLine(e)}
-</div>
-</li>`;
+${source(e)}
+</article>`;
 
-// The library's stage. It ships as a still picture with a way in; commonplace.js brings it to life where WebGL 2 runs.
-const stage = list => `<section class="cp-stage" id="library" aria-label="The library" data-library>
-<img class="cp-poster" src="${COMMONPLACE_PATH}art/library.webp" srcset="${COMMONPLACE_PATH}art/library-sm.webp 960w, ${COMMONPLACE_PATH}art/library.webp 1920w" sizes="100vw" alt="A long gothic library at night. Its stone ribs hold no roof, so the Milky Way and the northern lights show between them, over candles and tall shelves of books." width="1920" height="1080" fetchpriority="high" decoding="async">
-<div class="cp-view" data-view></div>
-<p class="cp-hover" data-hover aria-hidden="true" hidden></p>
-<div class="cp-gate" data-gate hidden><button type="button" class="cp-enter" data-enter>Walk in</button></div>
-<p class="cp-status" data-status role="status"></p>
-<div class="cp-bar" data-bar hidden>
-<nav class="cp-shelves" aria-label="Walk to a shelf">${list.map(t => `<button type="button" data-walk="${t.id}">${escape(t.name)}</button>`).join('')}</nav>
-<button type="button" data-full hidden>Full screen</button>
-</div>
-<p class="cp-help" data-help hidden></p>
-<div class="cp-reader" data-reader role="dialog" aria-modal="false" aria-labelledby="cp-reader-title" hidden></div>
-<noscript><p class="cp-noscript">Walking around needs JavaScript. Every book is in the catalogue below.</p></noscript>
-</section>`;
+// The one inline script: the class the stylesheet keys the library on, set only where modules run. If the page has loaded
+// and commonplace.js has not started, the class goes again and the book is a plain page.
+export const FALLBACK = "(function(d){if(!('noModule'in HTMLScriptElement.prototype))return;d.classList.add('js');addEventListener('load',function(){if(!d.classList.contains('cp-started'))d.classList.remove('js')})})(document.documentElement)";
 
-const filters = entries => `<form class="cp-filter" data-filter hidden>
-<label class="cp-find"><span>Find</span><input type="search" name="q" autocomplete="off" placeholder="A word, a person, an idea"></label>
-<label><span>Kind</span><select name="kind"><option value="">Everything</option>${Object.keys(KINDS).filter(k => entries.some(e => e.kind === k)).map(k => `<option value="${k}">${k === 'thought' ? 'My thoughts' : `${KINDS[k]}s`}</option>`).join('')}</select></label>
-<label><span>Person</span><select name="person"><option value="">Everyone</option>${peopleOf(entries).map(p => `<option value="${escape(p.name)}">${escape(p.name)} (${p.n})</option>`).join('')}</select></label>
-<p class="cp-found" data-found role="status"></p>
-</form>`;
-
-/** The page's body. */
+/** The whole page, as shipped (build.mjs writes it; workspace/og points og:image at the blog's card). */
 export function commonplacePage(entries = ENTRIES, topics = TOPICS) {
   checkEntries(entries, topics);
   const list = shelves(entries, topics);
-  return `${pageScale(list.map((t, i) => ({ id: t.id, n: two(i + 1), name: t.name })))}
-${opening({
-    id: 'commonplace-title',
-    eyebrow: `<a href="/blog/">Blog</a> · Quotes and methods`,
-    title: COMMONPLACE_TITLE,
-    lede: 'A commonplace book is a notebook of other people’s best lines and ideas, copied out to keep. Mine is a library, on tech and startups. Walk in and take a book off the shelf.',
-    modifier: 'opening--compact opening--folder cp-opening',
-  })}
-${stage(list)}
-${filters(entries)}
-${list.map((t, i) => chapter(two(i + 1), t.id, escape(t.name), `<ol class="cp-list">${t.entries.map(entry).join('\n')}</ol>`, { lead: `${t.line} ${books(t.entries.length)}.`, className: 'cp-shelf' })).join('\n')}
-<p class="blog-back"><a href="/blog/">← Back to the blog</a></p>`;
+  const title = `${COMMONPLACE_TITLE} — Richard Zhu`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>${escape(title)}</title>
+<meta name="description" content="${escape(COMMONPLACE_DESCRIPTION)}">
+<link rel="canonical" href="${SITE}${COMMONPLACE_PATH}">
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(COMMONPLACE_DESCRIPTION)}">
+<meta property="og:image" content="${SITE}/richard.jpg">
+<meta property="og:url" content="${SITE}${COMMONPLACE_PATH}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Richard Zhu">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0a1c">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>${FALLBACK}</script>
+<link rel="stylesheet" href="${COMMONPLACE_PATH}style.css">
+<script type="module" src="${COMMONPLACE_PATH}commonplace.js"></script>
+</head>
+<body>
+<header class="cp-top">
+<nav aria-label="Site"><a class="cp-home" href="/">Richard Zhu</a> <a href="/blog/">Back to the blog</a></nav>
+<div><button type="button" data-motion hidden>Pause motion</button> ${STATIC_LINK}</div>
+</header>
+<main id="main" data-library>
+<h1 class="cp-hidden">${COMMONPLACE_TITLE}</h1>
+<div class="cp-view" data-view></div>
+<p class="cp-hover" data-hover aria-hidden="true" hidden></p>
+<p class="cp-status" data-status role="status"></p>
+<button type="button" class="cp-skip" data-skip hidden>Skip</button>
+<nav class="cp-bar" data-bar aria-label="Places in the library" hidden><button type="button" data-great>Read the big book</button>${list.map(t => `<button type="button" data-walk="${t.id}">${escape(t.name)}</button>`).join('')}</nav>
+<div class="cp-reader" data-reader role="dialog" aria-labelledby="cp-reader-title" hidden></div>
+<div class="cp-book" id="book" data-book>
+<div class="cp-spread" data-spread tabindex="-1">
+${titleLeaf}
+${waysLeaf}
+${contentsLeaf(list)}
+${list.flatMap(t => t.entries.map(entryLeaf(t, t.entries[0]))).join('\n')}
+</div>
+<div class="cp-turn" data-turn hidden><button type="button" data-back>← Back</button><p data-page></p><button type="button" data-next>Next →</button><button type="button" data-close>Walk around</button></div>
+</div>
+</main>
+</body>
+</html>
+`;
 }
 
-/** The Blog index's chapter for it: the picture, and each shelf with its count. dial: "06.2". */
+/** The Blog index's chapter for it: the doors, and each shelf with its count. dial: "06.2". */
 export function commonplaceChapter(dial, entries = ENTRIES, topics = TOPICS) {
   const list = shelves(checkEntries(entries, topics), topics);
   if (!list.length) return '';
-  return chapter(dial, 'commonplace', 'Commonplace', `<a class="cp-door" href="${COMMONPLACE_PATH}" data-reveal="rise">
-<img src="${COMMONPLACE_PATH}art/library-sm.webp" alt="" width="960" height="540" loading="lazy" decoding="async">
+  return chapter(dial, 'commonplace', COMMONPLACE_TITLE, `<a class="cp-door" href="${COMMONPLACE_PATH}" data-reveal="rise">
+<img src="${COMMONPLACE_PATH}art/doors.webp" alt="" width="1280" height="720" loading="lazy" decoding="async">
 <span>Walk into the library <span aria-hidden="true">→</span></span>
 </a>
 <ul class="cp-topics" data-reveal="items">${list.map(t => `<li><a href="${COMMONPLACE_PATH}#${t.id}">${escape(t.name)}</a><span>${t.entries.length}</span></li>`).join('')}</ul>`, { lead: 'Quotes and methods on tech and startups, from people worth learning from. Each one is a book on a shelf.' });

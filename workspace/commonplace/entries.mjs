@@ -9,20 +9,18 @@
 // steps: optional, a method's steps, in order. note: optional, my own take on it.
 // added: 'YYYY-MM-DD', the day I shelved it.
 
-// The shelves, in the order you walk past them. A topic with no entries yet has no shelf.
+// The bookcases, in order: left, right, then the next pair further down the hall. line: what belongs on it. A topic with
+// no entries yet has no case.
 export const TOPICS = [
-  { id: 'ideas', name: 'Finding ideas', line: 'Where good companies come from.' },
-  { id: 'building', name: 'Building', line: 'First users, and a market that wants the thing.' },
-  { id: 'deciding', name: 'Deciding', line: 'Moving quickly without all the facts.' },
-  { id: 'research', name: 'Research', line: 'Choosing problems, and training models carefully.' },
-  { id: 'working', name: 'Working', line: 'What to spend effort on.' },
+  { id: 'startups', name: 'Startups', line: 'Finding ideas, first users and decisions.' },
+  { id: 'tech', name: 'Tech', line: 'Choosing problems and training models.' },
 ];
 
 export const ENTRIES = [
   {
     id: 'live-in-the-future',
     kind: 'quote',
-    topic: 'ideas',
+    topic: 'startups',
     title: 'Live in the future',
     person: 'Paul Graham',
     role: 'Co-founder of Y Combinator',
@@ -33,7 +31,7 @@ export const ENTRIES = [
   {
     id: 'notice-dont-think-up',
     kind: 'method',
-    topic: 'ideas',
+    topic: 'startups',
     title: 'Notice, don’t invent',
     person: 'Paul Graham',
     role: 'Co-founder of Y Combinator',
@@ -49,7 +47,7 @@ export const ENTRIES = [
   {
     id: 'recruit-users-by-hand',
     kind: 'method',
-    topic: 'building',
+    topic: 'startups',
     title: 'Recruit users by hand',
     person: 'Paul Graham',
     role: 'Co-founder of Y Combinator',
@@ -65,7 +63,7 @@ export const ENTRIES = [
   {
     id: 'market-first',
     kind: 'method',
-    topic: 'building',
+    topic: 'startups',
     title: 'Market comes first',
     person: 'Marc Andreessen',
     role: 'Co-founder of Netscape and Andreessen Horowitz',
@@ -81,7 +79,7 @@ export const ENTRIES = [
   {
     id: 'two-way-doors',
     kind: 'method',
-    topic: 'deciding',
+    topic: 'startups',
     title: 'Two-way doors',
     person: 'Jeff Bezos',
     role: 'Founder of Amazon',
@@ -97,7 +95,7 @@ export const ENTRIES = [
   {
     id: 'seventy-percent',
     kind: 'method',
-    topic: 'deciding',
+    topic: 'startups',
     title: 'Decide at 70%',
     person: 'Jeff Bezos',
     role: 'Founder of Amazon',
@@ -113,7 +111,7 @@ export const ENTRIES = [
   {
     id: 'important-problems',
     kind: 'method',
-    topic: 'research',
+    topic: 'tech',
     title: 'Important problems',
     person: 'Richard Hamming',
     role: 'Mathematician at Bell Labs',
@@ -129,7 +127,7 @@ export const ENTRIES = [
   {
     id: 'friday-afternoons',
     kind: 'method',
-    topic: 'research',
+    topic: 'tech',
     title: 'Friday afternoons',
     person: 'Richard Hamming',
     role: 'Mathematician at Bell Labs',
@@ -144,7 +142,7 @@ export const ENTRIES = [
   {
     id: 'training-recipe',
     kind: 'method',
-    topic: 'research',
+    topic: 'tech',
     title: 'A training recipe',
     person: 'Andrej Karpathy',
     role: 'AI researcher',
@@ -161,7 +159,7 @@ export const ENTRIES = [
   {
     id: 'compound-yourself',
     kind: 'method',
-    topic: 'working',
+    topic: 'startups',
     title: 'Compound yourself',
     person: 'Sam Altman',
     role: 'CEO of OpenAI',

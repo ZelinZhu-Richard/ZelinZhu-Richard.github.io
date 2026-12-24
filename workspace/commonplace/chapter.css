@@ -1,0 +1,9 @@
+/* Commonplace's chapter on /blog/ (page.mjs commonplaceChapter()), on the instrument look's tokens. */
+.cp-door{position:relative;display:block;margin:0 0 28px;border:1px solid var(--line-strong);color:var(--ink);text-decoration:none}
+.cp-door img{display:block;width:100%;height:auto}
+.cp-door>span{display:block;padding:14px 18px;border-top:1px solid var(--line-strong);background:var(--card);font-family:var(--font-ui);font-size:17px;font-weight:600}
+.cp-topics{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--line)}
+.cp-topics li{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 0;border-top:1px solid var(--line)}
+.cp-topics a{color:var(--ink);text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--accent);text-underline-offset:.24em}
+.cp-topics span{font-family:var(--font-mono);font-size:13px;color:var(--faint)}
+@media(hover:hover) and (pointer:fine){.cp-door:hover{border-color:var(--accent)}.cp-topics a:hover{color:var(--accent)}}

@@ -1,7 +1,9 @@
 # Commonplace
 
-`/blog/commonplace/`: quotes and methods on tech and startups, kept as books in a night library you can walk through.
-Under the library, the same books are a plain catalogue, sorted by topic, with a filter by word, kind and person.
+`/blog/commonplace/`: quotes and methods on tech and startups, kept as books in a night library you can walk through. The
+page is the library and nothing else. You come up a path at night, the doors open and the candles light, and you stand
+in front of a great open book. It says what the place is and how to walk, and it holds every entry, for anyone who
+would rather read than walk. Behind it stand the bookcases, one for each topic.
 
 ## Add a book
 
@@ -11,7 +13,7 @@ Add an object to `ENTRIES` in `entries.mjs`, then run `npm test` and `npm run bu
 {
   id: 'two-way-doors',              // lowercase letters, digits, hyphens; its link is /blog/commonplace/#two-way-doors
   kind: 'method',                   // 'quote' (exact words), 'method' (in my words) or 'thought' (my own)
-  topic: 'deciding',                // a topic's id, below
+  topic: 'startups',                // a topic's id, below
   title: 'Two-way doors',           // up to 32 characters: it is stamped on the cover
   person: 'Jeff Bezos',             // a thought needs no person and no source
   role: 'Founder of Amazon',        // optional
@@ -27,25 +29,32 @@ Open the source and check a quote's exact words before adding it; many famous qu
 two and put longer ideas in your own words as a method. The build fails on a missing field, an unknown topic, a repeated
 id or an entry by someone else without a source.
 
-**Add a topic** to `TOPICS` in the same file. It gets a bay of shelves, a banner, a button and a chapter in the
-catalogue once it has a book. A bay holds twelve books; a longer topic takes the next bay too, and the hall grows.
+It appears on its shelf, in the great book and in its contents. The first few books stand together at eye level and
+spread to the other two shelves as they come. A case holds eighteen; after that the topic takes another case.
+
+**Add a topic** to `TOPICS` in the same file. Once it has a book it gets a bookcase with its name on it and a button. The
+first two cases stand left and right of the great book, and each new pair makes the hall one bay longer.
 
 ## How it works
 
 | File | What it is |
 | --- | --- |
 | `entries.mjs` | The books and the topics. The only file to edit to add something. |
-| `page.mjs` | Checks the entries, and writes the page and its chapter on the Blog index. `site/pages.mjs` wraps the page in the site frame. |
-| `commonplace.js` | The filter, the way in and out of the library, its buttons and keys, and the open book, whose words are copied from the catalogue. |
+| `page.mjs` | Checks the entries and writes the page, with the great book's words, and the chapter on the Blog index. |
+| `commonplace.js` | The way in, the great book's page turning, the buttons and keys, and the books on the shelves, whose words are copied from the great book. |
+| `leaves.js` | Which pages show together, and entries into topics. |
 | `library.js` | The hall, in three.js. All geometry, pictures and light are made in code; there are no model or texture files. |
-| `style.css` | Styles for the page and the Blog chapter. |
+| `style.css`, `chapter.css` | The page's styles, and the Blog chapter's. The page loads no other stylesheet. |
 | `vendor/` | The parts of three.js 0.187.0 the hall uses, bundled by `vendor.mjs` (`npm ci && npm run vendor` in this folder). `build.mjs` checks its digest, so the site build and CI install nothing. |
-| `art/` | A still of the hall, shown before the hall loads, where WebGL 2 is missing, and on the Blog index. |
+| `art/` | Stills: `doors.webp` for the Blog index, `library.webp` behind the great book where the hall can't be drawn. |
 
-- On a computer the hall loads when it comes near the window. On a phone, with reduced motion or with data saver on, it
-  waits for "Walk in".
-- Phones get fewer candles and stars and no floor reflection. A slow computer first gets fewer pixels, then loses the reflection.
-- Reduced motion: no flicker, no drift, and moving to a shelf is a cut. "Pause the sky" also stills the candles.
-- Keys, while the hall has the focus: arrows or W A S D to move, R and F to look up and down, Enter to open the book ahead, Escape to close it and then to step out.
-- To retake the still, open the page, press "Walk in" and run `document.querySelector('#library').library.look({ x: 0, z: 4.6, yaw: 0, pitch: 0.13 })`,
-  then save the canvas at 16:9 as `library.webp` (1920 wide) and `library-sm.webp` (960 wide).
+- The page is written by `build.mjs`, after the sharks' pass and before the share cards, like `/art/zoom/`.
+- The way in takes about seven seconds. Skip, a press on the picture, Enter or Escape shortens it. A link to a shelf
+  (`#tech`) plays it and then walks there; a link to an entry (`#two-way-doors`) opens the great book at it at once.
+- Without JavaScript the great book is a plain page. Without WebGL 2, or with data saver on, it opens over the still.
+- Phones get fewer candles and trees and no floor reflection. A slow computer first gets fewer pixels, then loses the reflection.
+- Reduced motion: no way in, no flicker, no page turning, and moving is a cut. "Pause motion" stills the candles and the sky.
+- Keys, while the hall has the focus: arrows or W A S D to move, R and F to look up and down, Enter to open the book ahead,
+  Escape to put it back. In the great book, left and right turn the pages and Escape closes it.
+- To retake a still, run `document.querySelector('[data-library]').library.look({ x: 0, z: 4.75, yaw: 0, pitch: -0.02 })`, and
+  for the doors `look({ x: 0, z: 18.6, yaw: 0, pitch: 0.17, door: 0.42, lit: 0.5 })`, then save the canvas at 16:9.

@@ -1,22 +1,21 @@
 // The library: a night hall you walk through, drawn with three.js from code alone (no models, no pictures).
-// Stone ribs hold no roof, so the galaxy and the aurora show between them. Each topic is a bay of shelves; each entry is
-// a book standing face out on it, under a small star. commonplace.js makes one of these and owns everything that is not
-// the picture: the gate, the open book's words, the buttons.
+// Stone ribs hold no roof, so the galaxy and the aurora show between them. You come in through the doors, to a great open
+// book. Behind it stand the bookcases, one for each topic; each entry is a book standing face out on a shelf, under a
+// small star. commonplace.js makes one of these and owns everything that is not the picture: the words and the buttons.
 import * as T from './vendor/three.js';
 
-const W = 5.1;            // from the middle of the hall to the front of the shelves, in metres
+const W = 5.1;            // from the middle of the hall to its piers, in metres
 const BAY = 5.6;          // the length of one bay along the hall
-const CASE = 4.5;         // the width of a bookcase inside its bay
+const CASE = 4.5;         // the width of a bookcase
 const DEPTH = 0.42;       // how deep a shelf is
-const ROW = 0.42;         // the height between shelves
-const BASE = 0.3;         // the first shelf
-const TIER = 4.0;         // the gallery's floor
+const SHELVES = [1.94, 1.1, 2.78]; // each shelf's height, in the order they fill: eye level, under it, over it
+const TURN = 0.52;        // how far a case is turned from its wall towards the door
 const SPRING = 6.1;       // where the ribs leave the piers
 const RISE = 6.4;         // how far they climb from there
 const EYE = 1.64;
 const BOOK = { w: 0.47, h: 0.66, d: 0.09 };
 const PER_ROW = 6;
-export const PER_BAY = PER_ROW * 2;
+export const PER_CASE = PER_ROW * SHELVES.length;
 const GOLD = '#d9b872';
 const LEATHERS = ['#2f1f7d', '#0c4766', '#661c44', '#07513f', '#1f3488', '#4d2577'];
 const TAU = Math.PI * 2;
@@ -29,13 +28,19 @@ const turn = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d
 const random = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const hash = text => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
 
-/** Topics into bays: a long topic takes more than one. [{ topic, name, entries }], in walking order. */
-export function planBays(topics, perBay = PER_BAY) {
+/** Topics into bookcases: a long topic takes more than one. [{ topic, name, colour, entries }], in walking order. */
+export function planCases(topics, perCase = PER_CASE) {
   return topics.flatMap((t, i) => {
     const parts = [];
-    for (let at = 0; at < Math.max(1, t.entries.length); at += perBay) parts.push({ topic: t.id, name: t.name, colour: LEATHERS[i % LEATHERS.length], entries: t.entries.slice(at, at + perBay) });
+    for (let at = 0; at < Math.max(1, t.entries.length); at += perCase) parts.push({ topic: t.id, name: t.name, colour: LEATHERS[i % LEATHERS.length], entries: t.entries.slice(at, at + perCase) });
     return parts;
   });
+}
+/** How many books stand on each shelf of a case, in the order of SHELVES: few stand together at eye level, more spread out. */
+export function shelfRows(n) {
+  if (n <= 3) return [n, 0, 0];
+  if (n <= PER_ROW * 2) return [Math.ceil(n / 2), Math.floor(n / 2), 0];
+  const first = Math.ceil(n / 3); const second = Math.ceil((n - first) / 2); return [first, second, n - first - second];
 }
 
 // ---- Small tools: painting on canvases, and many small shapes merged into one mesh ----
@@ -67,11 +72,11 @@ class Batch {
     return this;
   }
   // A box by its middle, with its texture laid at one repeat a metre.
-  box(x, y, z, w, h, d, grain = 1) {
+  box(x, y, z, w, h, d, frame = null) {
     const g = new T.BoxGeometry(w, h, d); const uv = g.attributes.uv;
     const size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-    for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, uv.getX(i) * size[f][0] * grain + x * 0.37 + z * 0.21, uv.getY(i) * size[f][1] * grain + y * 0.53);
-    return this.add(g, new T.Matrix4().makeTranslation(x, y, z));
+    for (let f = 0; f < 6; f++) for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, uv.getX(i) * size[f][0] + x * 0.37 + z * 0.21, uv.getY(i) * size[f][1] + y * 0.53);
+    const m = new T.Matrix4().makeTranslation(x, y, z); return this.add(g, frame ? m.premultiply(frame) : m);
   }
   mesh(material) {
     const g = new T.BufferGeometry();
@@ -114,23 +119,6 @@ const runnerMap = () => paint(256, 512, (g, w, h) => {
   g.strokeStyle = '#7d6bc4'; g.lineWidth = 2;
   for (let y = 64; y < h; y += 128) { g.beginPath(); for (let i = 0; i <= 16; i++) { const a = (i / 16) * TAU; const r = i % 2 ? 11 : i % 4 ? 26 : 42; g.lineTo(w / 2 + Math.sin(a) * r, y - Math.cos(a) * r); } g.stroke(); }
 }, { repeat: true });
-// Four spines side by side, light grey so each book's own colour tints them; the strip along the foot is the pages.
-const spineMap = rnd => paint(512, 512, (g, w, h) => {
-  for (let k = 0; k < 4; k++) {
-    const x = k * 128; g.fillStyle = '#cfcfcf'; g.fillRect(x, 0, 128, 448);
-    const shade = g.createLinearGradient(x, 0, x + 128, 0); shade.addColorStop(0, 'rgb(0 0 0 / .45)'); shade.addColorStop(0.35, 'rgb(255 255 255 / .16)'); shade.addColorStop(1, 'rgb(0 0 0 / .5)');
-    g.fillStyle = shade; g.fillRect(x, 0, 128, 448);
-    const bands = [[40, 70, 370, 400], [30, 120, 210, 300, 390], [60, 80, 220, 380], [26, 44, 404, 420]][k];
-    for (const y of bands) { g.fillStyle = '#ffe9b0'; g.fillRect(x, y, 128, k === 1 ? 5 : 7); g.fillStyle = 'rgb(0 0 0 / .35)'; g.fillRect(x, y + 8, 128, 4); }
-    g.fillStyle = '#f5dc9c';
-    if (k === 0) for (let i = 0; i < 5; i++) g.fillRect(x + 34, 150 + i * 26, 60 - (i % 2) * 18, 9);
-    if (k === 1) { g.beginPath(); g.arc(x + 64, 165, 20, 0, TAU); g.fill(); g.fillRect(x + 40, 235, 48, 8); g.fillRect(x + 46, 255, 36, 8); }
-    if (k === 2) { g.fillStyle = 'rgb(0 0 0 / .5)'; g.fillRect(x + 12, 110, 104, 84); g.fillStyle = '#f5dc9c'; g.fillRect(x + 28, 130, 72, 8); g.fillRect(x + 36, 152, 56, 8); }
-    if (k === 3) for (let i = 0; i < 9; i++) { g.save(); g.translate(x + 64, 90 + i * 34); g.rotate(Math.PI / 4); g.fillRect(-8, -8, 16, 16); g.restore(); }
-  }
-  g.fillStyle = '#e6d8b8'; g.fillRect(0, 448, w, 64);
-  for (let i = 0; i < 200; i++) { g.fillStyle = `rgb(90 66 40 / ${rnd() * 0.3})`; g.fillRect(0, 448 + rnd() * 64, w, 1); }
-});
 const glowMap = () => paint(128, 128, (g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgb(255 255 255 / 1)'); r.addColorStop(0.12, 'rgb(255 255 255 / .75)'); r.addColorStop(0.35, 'rgb(255 255 255 / .16)'); r.addColorStop(1, 'rgb(255 255 255 / 0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
 
 const SERIF = 'Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif';
@@ -163,16 +151,6 @@ const coverMap = (entry, colour) => paint(512, 720, (g, w, h) => {
   const lead = size * 1.16; rows.forEach((r, i) => g.fillText(r, mid, 392 + (i - (rows.length - 1) / 2) * lead));
   g.fillRect(mid - 46, 542, 92, 2); g.font = `italic 34px ${SERIF}`; lines(g, entry.person || 'Richard Zhu', w - 150).forEach((r, i) => g.fillText(r, mid, 588 + i * 40));
 });
-const bannerMap = (name, colour) => paint(320, 720, (g, w, h) => {
-  g.fillStyle = colour; g.fillRect(0, 0, w, h);
-  const fold = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 8; i++) fold.addColorStop(i / 8, i % 2 ? 'rgb(255 255 255 / .07)' : 'rgb(0 0 0 / .22)'); g.fillStyle = fold; g.fillRect(0, 0, w, h);
-  g.strokeStyle = g.fillStyle = GOLD; g.lineWidth = 5; g.beginPath(); g.moveTo(16, 0); g.lineTo(16, h - 116); g.lineTo(w / 2, h - 26); g.lineTo(w - 16, h - 116); g.lineTo(w - 16, 0); g.stroke();
-  constellation(g, name, w / 2, 150, 112, 2.5);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 60; do { g.font = `600 ${size}px ${SERIF}`; size -= 2; } while (name.split(' ').some(p => g.measureText(p).width > w - 62));
-  const words = name.split(' '); words.forEach((p, i) => g.fillText(p, w / 2, 360 + (i - (words.length - 1) / 2) * 70));
-  star(g, w / 2, 520, 30, 8);
-});
-
 // ---- The sky: painted once into a cube (the galaxy, the far peaks), with stars and the aurora drawn live over it ----
 const NOISE = `
 float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
@@ -215,10 +193,10 @@ vec3 c=mix(vec3(.10,.95,.60),vec3(.12,.62,.78),smoothstep(.06,.36,h));c=mix(c,ve
 gl_FragColor=vec4(c*body*ray*ends*power,1.);}`,
 });
 // Points with their own size, colour and twinkle: the stars, the candle flames and the star over each kept book.
-const pointMaterial = (map, time, { fade = 0, fog = true } = {}) => new T.ShaderMaterial({
-  transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { map: { value: map }, time, scale: { value: 800 }, fade: { value: fade } },
-  vertexShader: `attribute float size,phase;attribute vec3 tint;varying vec3 c;uniform float time,scale,fade;void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
-float w=.82+.18*sin(time*(2.+phase*3.)+phase*40.)*sin(time*(1.1+phase)+phase*9.);c=tint*mix(1.,w,1.-fade);gl_PointSize=${fog ? 'size*scale/max(.4,-v.z)' : 'size*scale/800.'};}`,
+const pointMaterial = (map, time, { fade = 0, fog = true, lit = { value: -1e4 } } = {}) => new T.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { map: { value: map }, time, scale: { value: 800 }, fade: { value: fade }, lit },
+  vertexShader: `attribute float size,phase;attribute vec3 tint;varying vec3 c;uniform float time,scale,fade,lit;void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
+float w=.82+.18*sin(time*(2.+phase*3.)+phase*40.)*sin(time*(1.1+phase)+phase*9.);c=tint*mix(1.,w,1.-fade)*smoothstep(lit,lit+1.4,position.z);gl_PointSize=${fog ? 'size*scale/max(.4,-v.z)' : 'size*scale/800.'};}`,
   fragmentShader: 'uniform sampler2D map;varying vec3 c;void main(){gl_FragColor=vec4(c*texture2D(map,gl_PointCoord).a,1.);}',
 });
 function points(list, material) {
@@ -227,35 +205,37 @@ function points(list, material) {
   const mesh = new T.Points(g, material); mesh.frustumCulled = false; return mesh;
 }
 
-// ---- The books that fill the shelves ----
-// One book, one metre each way: a rounded spine towards +z, its sides and its top. variant: which spine it shows.
-function spineGeometry(variant) {
-  const profile = [[-0.5, -0.5], [-0.5, 0.34], [-0.36, 0.45], [-0.13, 0.5], [0.13, 0.5], [0.36, 0.45], [0.5, 0.34], [0.5, -0.5]];
-  const position = []; const normal = []; const uv = []; const index = [];
-  const u = x => (variant + 0.04 + (x + 0.5) * 0.92) / 4; const quad = () => { const at = position.length / 3; return [at, at + 1, at + 2, at, at + 2, at + 3]; };
-  for (let i = 0; i < profile.length - 1; i++) {
-    const [x1, z1] = profile[i]; const [x2, z2] = profile[i + 1]; const side = i === 0 || i === profile.length - 2;
-    index.push(...quad());
-    position.push(x1, 0, z1, x2, 0, z2, x2, 1, z2, x1, 1, z1);
-    const n = (x, z) => (side ? [Math.sign(x), 0, 0] : new T.Vector3(x * 1.5, 0, Math.max(0.35, z)).normalize().toArray());
-    normal.push(...n(x1, z1), ...n(x2, z2), ...n(x2, z2), ...n(x1, z1));
-    if (side) uv.push(u(-0.45), 0.13, u(-0.42), 0.13, u(-0.42), 0.14, u(-0.45), 0.14); else uv.push(u(x1), 0.128, u(x2), 0.128, u(x2), 0.998, u(x1), 0.998);
-  }
-  index.push(...quad());
-  position.push(-0.44, 0.97, 0.4, 0.44, 0.97, 0.4, 0.44, 0.97, -0.5, -0.44, 0.97, -0.5); for (let i = 0; i < 4; i++) normal.push(0, 1, 0); uv.push(0.1, 0.02, 0.9, 0.02, 0.9, 0.1, 0.1, 0.1);
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(position), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(normal), 3)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(index); return g;
-}
-const BINDINGS = ['#2c2358', '#1d2f5e', '#3d1f3f', '#4a2320', '#173f42', '#20402f', '#4b3420', '#26222f', '#5a4327', '#31255f', '#14323f', '#54304a', '#6b5a3c'];
+// ---- The great book's two open pages, as you see them from across the room. The words are the page's own (commonplace.js). ----
+const INK = '#2a2140'; const WAX = '#8c2f3c';
+const leafMap = (side, draw) => paint(1024, 1236, (g, w, h) => {
+  g.fillStyle = '#e8dcbf'; g.fillRect(0, 0, w, h); speckle(g, w, h, random(side + 5), 2600, ['rgb(120 88 40 / .05)', 'rgb(255 250 230 / .10)'], 9);
+  const gutter = g.createLinearGradient(side > 0 ? 0 : w, 0, side > 0 ? 300 : w - 300, 0); gutter.addColorStop(0, 'rgb(70 44 20 / .62)'); gutter.addColorStop(1, 'rgb(70 44 20 / 0)'); g.fillStyle = gutter; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#a98644'; g.lineWidth = 4; g.strokeRect(side > 0 ? 110 : 62, 62, w - 172, h - 124); g.lineWidth = 1.5; g.strokeRect(side > 0 ? 124 : 76, 76, w - 200, h - 152);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, side > 0 ? w / 2 + 24 : w / 2 - 24, w - 290);
+}, { anisotropy: 16 });
+const block = (g, text, x, y, width, size, lead = 1.3, style = '') => { g.font = `${style} ${size}px ${SERIF}`; for (const row of lines(g, text, width)) { g.fillText(row, x, y); y += size * lead; } return y; };
+
+// ---- Coloured glass for the front windows ----
+const GLASS = ['#2b2a9c', '#5a2fb4', '#12818a', '#1f4fc0', '#7b3aa8', '#0f6d78'];
+const roseMap = () => paint(1024, 1024, (g, w) => {
+  const c = w / 2; g.fillStyle = '#0b0920'; g.fillRect(0, 0, w, w); g.translate(c, c); g.strokeStyle = '#0b0920';
+  for (const [n, r0, r1, off] of [[24, 372, 506, 0], [12, 214, 372, 1], [12, 96, 214, 2]]) for (let i = 0; i < n; i++) { const a = (i / n) * TAU; const b = ((i + 1) / n) * TAU; g.fillStyle = i % 3 === 2 && off !== 1 ? '#d9a24a' : GLASS[(i + off * 2) % GLASS.length]; g.beginPath(); g.arc(0, 0, r1, a, b); g.arc(0, 0, r0, b, a, true); g.closePath(); g.fill(); g.lineWidth = 11; g.stroke(); }
+  for (let i = 0; i < 12; i++) { g.save(); g.rotate((i / 12 + 1 / 24) * TAU); g.fillStyle = i % 2 ? '#74d6cf' : '#a99bff'; g.beginPath(); g.ellipse(0, -300, 34, 62, 0, 0, TAU); g.fill(); g.lineWidth = 9; g.stroke(); g.restore(); }
+  g.fillStyle = '#f3c873'; star(g, 0, 0, 104, 8); g.setTransform(1, 0, 0, 1, 0, 0);
+});
+const lancetMap = () => paint(256, 1024, (g, w, h) => { g.fillStyle = '#0b0920'; g.fillRect(0, 0, w, h); for (let y = 0; y < 17; y++) for (let x = 0; x < 5; x++) { g.fillStyle = (x + y * 3) % 7 === 0 ? '#d9a24a' : GLASS[(x * 2 + y * 5) % GLASS.length]; g.save(); g.translate(x * 64 + (y % 2) * 32 - 16, y * 62); g.rotate(Math.PI / 4); g.fillRect(-20, -20, 40, 40); g.restore(); } });
 
 /**
- * topics: [{ id, name, entries: [{ id, title, person }] }]. host: the element the canvas goes into.
- * still: no motion of its own (reduced motion). lite: a phone, or a machine that asked for less.
- * on: { hover(entry | null, point), open(entry), opened(entry), closed(), walk(topicId | null) }.
+ * topics: [{ id, name, entries: [{ id, title, person }] }]. words: { title, about, ways: [[head, text]], hint }, for the
+ * great book's open pages. host: the element the canvas goes into. still: no motion of its own (reduced motion).
+ * lite: a phone, or a machine that asked for less.
+ * on: { hover(text | null, point), open(entry), opened(entry), closed(), book(), walk(topicId | null), arrived() }.
  */
-export function createLibrary({ host, topics, still = false, lite = false, on = {} }) {
-  const bays = planBays(topics);
-  const perSide = Math.max(4, Math.ceil(bays.length / 2) + 1);
-  const LENGTH = perSide * BAY; const BACK = -LENGTH; const FRONT = 6.4;
+export function createLibrary({ host, topics, words, still = false, lite = false, on = {} }) {
+  const cases = planCases(topics);
+  // One bay of shelves for each pair of cases, and one more left open, with the globe and the great window.
+  const bayCount = Math.max(2, Math.ceil(cases.length / 2) + 1);
+  const LENGTH = bayCount * BAY; const BACK = -LENGTH; const FRONT = 6.4;
   const rnd = random(1609);
   const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
@@ -264,6 +244,8 @@ export function createLibrary({ host, topics, still = false, lite = false, on = 
   const scene = new T.Scene(); scene.fog = new T.FogExp2('#0d0b22', 0.016);
   const camera = new T.PerspectiveCamera(60, 1, 0.05, 400); camera.rotation.order = 'YXZ';
   const time = { value: 0 };
+  // How far the candles have been lit: everything nearer the door than this is alight.
+  const lit = { value: BACK - 4 }; const alight = z => smooth(lit.value, lit.value + 2, z);
 
   // Sky.
   const cube = new T.WebGLCubeRenderTarget(lite ? 512 : 1024, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
@@ -291,130 +273,162 @@ export function createLibrary({ host, topics, still = false, lite = false, on = 
   const brass = new T.MeshStandardMaterial({ color: '#b98f4b', roughness: 0.32, metalness: 0.9 });
   const wax = new T.MeshStandardMaterial({ color: '#efe2c6', emissive: '#ff9f4a', emissiveIntensity: 0.34, roughness: 0.6 });
   const timber = new Batch(); const masonry = new Batch(); const metal = new Batch(); const candles = []; const flames = [];
-  const flame = (x, y, z, s = 1) => { flames.push({ at: [x, y, z], size: [0.17 * s], phase: [rnd()], tint: [3.4, 2.2, 1.0] }, { at: [x, y, z], size: [1.35 * s], phase: [rnd()], tint: [0.5, 0.22, 0.065] }); };
+  const flame = (x, y, z, s = 1) => { flames.push({ at: [x, y, z], size: [0.17 * s], phase: [rnd()], tint: [3.4, 2.2, 1.0] }, { at: [x, y, z], size: [1.35 * s], phase: [rnd()], tint: [0.5, 0.22, 0.07] }); };
+  const candle = (x, y, z, h, s = 1) => { candles.push([x, y, z, h]); flame(x, y + h + 0.055, z, s); };
+  const gilt = (text, size) => new T.MeshStandardMaterial({ color: GOLD, transparent: true, metalness: 0.5, roughness: 0.4, emissive: '#d9a24a', emissiveIntensity: 0.55, alphaMap: paint(1024, 200, (g, w, h) => { g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '14px'; do { g.font = `600 ${size}px ${SERIF}`; size -= 4; } while (g.measureText(text).width > w - 20); g.fillText(text, w / 2, h / 2); }) });
+  const move = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
 
-  // Stone: the walls, the piers, the ribs.
+  // Stone: the walls, bay by bay, the piers, the ribs. Every bay has a window: over the shelves, or down to a bench where there are none yet.
   const zOf = i => -i * BAY; // the pier in front of bay i
-  for (const s of [-1, 1]) {
-    masonry.box(s * (W + DEPTH + 0.35), 4.4, (FRONT + BACK) / 2, 0.6, 8.8, FRONT - BACK + 1);
-    masonry.box(s * (W + 0.42), 8.86, (FRONT + BACK) / 2, 1.0, 0.24, FRONT - BACK + 1); masonry.box(s * (W + 0.36), 8.62, (FRONT + BACK) / 2, 0.8, 0.24, FRONT - BACK + 1);
-    masonry.box(s * (W + 0.1), 4.3, (FRONT + 0) / 2, 0.9, 8.6, FRONT);
-  }
-  const shaft = (x, z, r, y0, y1) => { const g = new T.CylinderGeometry(r, r, y1 - y0, 10, 1, true); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6, uv.getY(i) * (y1 - y0)); masonry.add(g, new T.Matrix4().makeTranslation(x, (y0 + y1) / 2, z)); };
-  const ring = (x, z, r, y, h) => masonry.add(new T.CylinderGeometry(r, r * 0.86, h, 12), new T.Matrix4().makeTranslation(x, y, z));
-  const tube = (list, r) => masonry.add(new T.TubeGeometry(new T.CatmullRomCurve3(list.map(p => new T.Vector3(...p))), list.length * 2, r, 7));
+  const opening = (half, foot, spring, rise) => { const p = new T.Path(); p.moveTo(-half, foot); p.lineTo(half, foot); p.lineTo(half, spring); archPoints(half, rise).reverse().forEach(([x, y]) => p.lineTo(x, spring + y)); p.closePath(); return p; };
+  const shaft = (x, z, r, y0, y1) => { const g = new T.CylinderGeometry(r, r, y1 - y0, 10, 1, true); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r * 6, uv.getY(i) * (y1 - y0)); masonry.add(g, move(x, (y0 + y1) / 2, z)); };
+  const ring = (x, z, r, y, h) => masonry.add(new T.CylinderGeometry(r, r * 0.86, h, 12), move(x, y, z));
+  const tube = (list, r, to = masonry) => to.add(new T.TubeGeometry(new T.CatmullRomCurve3(list.map(p => new T.Vector3(...p))), list.length * 2, r, 7));
   const half = W - 0.12;
-  for (let i = 0; i <= perSide; i++) {
+  for (const s of [-1, 1]) {
+    masonry.box(s * (W + 0.42), 8.86, (FRONT + BACK) / 2, 1.0, 0.24, FRONT - BACK + 1); masonry.box(s * (W + 0.36), 8.62, (FRONT + BACK) / 2, 0.8, 0.24, FRONT - BACK + 1);
+    masonry.box(s * (W + 0.1), 4.3, FRONT / 2, 0.9, 8.6, FRONT);
+    for (let i = 0; i < bayCount; i++) {
+      const shelved = i * 2 + (s < 0 ? 0 : 1) < cases.length; const mid = zOf(i) - BAY / 2; const foot = shelved ? 4.9 : 1.5; const x = s * (W + 0.5);
+      const wall = new T.Shape(); wall.moveTo(-BAY / 2, 0); wall.lineTo(BAY / 2, 0); wall.lineTo(BAY / 2, 8.8); wall.lineTo(-BAY / 2, 8.8); wall.closePath(); wall.holes.push(opening(1.5, foot, 6.3, 2.1));
+      masonry.add(new T.ExtrudeGeometry(wall, { depth: 0.6, bevelEnabled: false }), new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x - 0.3, 0, mid));
+      masonry.box(x, (foot + 6.3) / 2, mid, 0.16, 6.3 - foot, 0.11); masonry.box(x - s * 0.2, foot - 0.06, mid, 0.72, 0.12, 3.3);
+      for (const a of [-0.75, 0.75]) tube(archPoints(0.73, 1.1, 8).map(([p, y]) => [x, 6.3 + y, mid + a + p]), 0.055);
+      masonry.add(new T.TorusGeometry(0.3, 0.05, 8, 28), new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x, 7.55, mid));
+      if (!shelved) { masonry.box(s * (W - 0.1), 0.24, mid, 0.62, 0.48, 3.6); masonry.box(s * (W - 0.14), 0.52, mid, 0.74, 0.08, 3.8); }
+    }
+  }
+  for (let i = 0; i <= bayCount; i++) {
     const z = zOf(i);
     for (const s of [-1, 1]) {
       masonry.box(s * (W + 0.16), 4.4, z, 0.92, 8.8, 0.78); masonry.box(s * (W + 0.1), 0.2, z, 1.16, 0.4, 1.02); masonry.box(s * (W + 0.12), 0.45, z, 1.04, 0.1, 0.9);
       shaft(s * (W - 0.34), z, 0.15, 0.4, SPRING); shaft(s * (W - 0.26), z - 0.26, 0.09, 0.4, SPRING); shaft(s * (W - 0.26), z + 0.26, 0.09, 0.4, SPRING);
-      for (const y of [0.52, TIER + 0.1, SPRING]) { ring(s * (W - 0.34), z, 0.24, y, 0.14); ring(s * (W - 0.26), z - 0.26, 0.15, y, 0.12); ring(s * (W - 0.26), z + 0.26, 0.15, y, 0.12); }
+      for (const y of [0.52, 4.1, SPRING]) { ring(s * (W - 0.34), z, 0.24, y, 0.14); ring(s * (W - 0.26), z - 0.26, 0.15, y, 0.12); ring(s * (W - 0.26), z + 0.26, 0.15, y, 0.12); }
       // A sconce on each pier.
-      metal.box(s * (W - 0.6), 2.62, z, 0.3, 0.03, 0.03); metal.add(new T.CylinderGeometry(0.085, 0.045, 0.05, 12), new T.Matrix4().makeTranslation(s * (W - 0.74), 2.65, z));
-      candles.push([s * (W - 0.74), 2.68, z, 0.19]); flame(s * (W - 0.74), 2.925, z, 1.25);
+      metal.box(s * (W - 0.6), 2.62, z, 0.3, 0.03, 0.03); metal.add(new T.CylinderGeometry(0.085, 0.045, 0.05, 12), move(s * (W - 0.74), 2.65, z)); candle(s * (W - 0.74), 2.68, z, 0.19, 1.25);
     }
     const arch = archPoints(half, RISE);
     tube(arch.map(([x, y]) => [x, SPRING + y, z]), 0.17); tube(arch.map(([x, y]) => [x * 0.975, SPRING + y * 0.975, z]), 0.085);
-    if (i < perSide) {
+    if (i < bayCount) {
       // The crossing ribs from pier to pier, and the ridge that joins the points.
-      const cross = archPoints(half, RISE);
-      for (const s of [-1, 1]) tube(cross.map(([x, y]) => [x * s, SPRING + y, z - BAY * (0.5 + x / (2 * half))]), 0.095);
+      for (const s of [-1, 1]) tube(arch.map(([x, y]) => [x * s, SPRING + y, z - BAY * (0.5 + x / (2 * half))]), 0.095);
       tube(Array.from({ length: 5 }, (_, k) => [0, SPRING + RISE, z - (BAY * k) / 4]), 0.085);
-      metal.add(new T.SphereGeometry(0.19, 14, 10), new T.Matrix4().makeTranslation(0, SPRING + RISE - 0.12, z - BAY / 2));
+      metal.add(new T.SphereGeometry(0.19, 14, 10), move(0, SPRING + RISE - 0.12, z - BAY / 2));
     }
-    metal.add(new T.SphereGeometry(0.15, 14, 10), new T.Matrix4().makeTranslation(0, SPRING + RISE - 0.2, z));
+    metal.add(new T.SphereGeometry(0.15, 14, 10), move(0, SPRING + RISE - 0.2, z));
   }
-  // The end wall: a tall pointed window onto the peaks, with its tracery.
-  const wall = new T.Shape(); wall.moveTo(-W - 1, 0); wall.lineTo(W + 1, 0); wall.lineTo(W + 1, 9); archPoints(W + 1, 5.4).reverse().forEach(([x, y]) => wall.lineTo(x, 9 + y)); wall.closePath();
-  const hole = new T.Path(); hole.moveTo(-2.9, 1.7); hole.lineTo(2.9, 1.7); hole.lineTo(2.9, 5.6); archPoints(2.9, 4.6).reverse().forEach(([x, y]) => hole.lineTo(x, 5.6 + y)); hole.closePath(); wall.holes.push(hole);
-  masonry.add(new T.ExtrudeGeometry(wall, { depth: 0.7, bevelEnabled: false }), new T.Matrix4().makeTranslation(0, 0, BACK - 0.75));
+  // The two ends of the hall: a tall window onto the peaks, and the front you come in by.
+  const gable = (width, height, rise) => { const g = new T.Shape(); g.moveTo(-width, 0); g.lineTo(width, 0); g.lineTo(width, height); archPoints(width, rise).reverse().forEach(([x, y]) => g.lineTo(x, height + y)); g.closePath(); return g; };
+  const wall = gable(W + 1, 9, 5.4); wall.holes.push(opening(2.9, 1.7, 5.6, 4.6));
+  masonry.add(new T.ExtrudeGeometry(wall, { depth: 0.7, bevelEnabled: false }), move(0, 0, BACK - 0.75));
   const wz = BACK - 0.35; const bar = list => tube(list.map(([x, y]) => [x, y, wz]), 0.06);
   for (const x of [-0.97, 0.97]) masonry.box(x, 4.15, wz, 0.13, 4.9, 0.2);
   for (const x of [-1.935, 0, 1.935]) bar(archPoints(0.9, 1.35, 8).map(([a, y]) => [x + a, 5.5 + y]));
-  bar([...archPoints(2.9, 4.6)].map(([x, y]) => [x, 5.6 + y]));
-  for (const [x, y, r] of [[0, 8.35, 0.86], [-1.12, 7.1, 0.42], [1.12, 7.1, 0.42]]) { masonry.add(new T.TorusGeometry(r, 0.055, 8, 40), new T.Matrix4().makeTranslation(x, y, wz)); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; if (r > 0.5) masonry.add(new T.TorusGeometry(r * 0.3, 0.032, 6, 18), new T.Matrix4().makeTranslation(x + Math.cos(a) * r * 0.66, y + Math.sin(a) * r * 0.66, wz)); } }
+  bar(archPoints(2.9, 4.6).map(([x, y]) => [x, 5.6 + y]));
+  for (const [x, y, r] of [[0, 8.35, 0.86], [-1.12, 7.1, 0.42], [1.12, 7.1, 0.42]]) { masonry.add(new T.TorusGeometry(r, 0.055, 8, 40), move(x, y, wz)); for (let k = 0; k < 8; k++) { const a = (k / 8) * TAU; if (r > 0.5) masonry.add(new T.TorusGeometry(r * 0.3, 0.032, 6, 18), move(x + Math.cos(a) * r * 0.66, y + Math.sin(a) * r * 0.66, wz)); } }
   masonry.box(0, 1.66, BACK + 0.08, 6.4, 0.16, 0.6);
-  // The wall behind you, with its door.
-  masonry.box(0, 4.4, FRONT + 0.4, W * 2 + 2, 8.8, 0.7);
-  for (const s of [-1, 1]) for (let k = 0; k < 5; k++) timber.box(s * (0.14 + k * 0.27), 1.75, FRONT, 0.25, 3.5 - k * k * 0.05, 0.1);
 
-  // Wood: the bookcases, both floors, and the gallery between them.
-  const places = []; // where each kept book stands
-  const fillers = [[], [], [], []];
-  const fill = (s, y, from, to, tall, thick, leftovers = true) => {
-    let at = from; const m = new T.Matrix4(); const q = new T.Quaternion(); const e = new T.Vector3(0, 1, 0);
-    while (at < to - 0.02) {
-      const run = rnd(); if (leftovers && run < 0.018) { at += 0.08 + rnd() * 0.16; continue; }
-      const w = thick * (0.55 + rnd() * 0.95); if (at + w > to) break;
-      const h = Math.min(tall - 0.035, tall * (0.62 + rnd() * 0.32)); const d = 0.24 + rnd() * 0.1;
-      const lean = leftovers && run > 0.985 ? (rnd() - 0.5) * 0.2 : 0;
-      q.setFromAxisAngle(e, -s * Math.PI / 2); if (lean) q.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), lean));
-      m.compose(new T.Vector3(s * (W + 0.03 + d / 2 + rnd() * 0.035), y, at + w / 2), q, new T.Vector3(w * 0.97, h, d));
-      const colour = new T.Color(BINDINGS[(rnd() * BINDINGS.length) | 0]).multiplyScalar(0.75 + rnd() * 0.75);
-      fillers[(rnd() * 4) | 0].push([m.clone(), colour]); at += w + (lean ? 0.03 : 0.002);
-    }
+  // The front: a doorway, a rose of coloured glass over it, a lancet each side, and two buttresses.
+  const DOOR = { half: 1.7, spring: 3.1, rise: 2.3 }; const fz = FRONT + 0.05;
+  const face = gable(W + 1.3, 9, 6.2); face.holes.push(opening(DOOR.half, 0, DOOR.spring, DOOR.rise)); const eye = new T.Path(); eye.absarc(0, 8.55, 1.45, 0, TAU, true); face.holes.push(eye);
+  const lancet = x => { const p = new T.Path(); const pts = [[-0.45, 2.3], [0.45, 2.3], [0.45, 4.6], ...archPoints(0.45, 1.05, 8).reverse().map(([a, y]) => [a, 4.6 + y])]; pts.forEach(([a, y], i) => (i ? p.lineTo(x + a, y) : p.moveTo(x + a, y))); p.closePath(); return p; };
+  for (const x of [-3.7, 3.7]) face.holes.push(lancet(x));
+  masonry.add(new T.ExtrudeGeometry(face, { depth: 0.7, bevelEnabled: false, curveSegments: 40 }), move(0, 0, fz));
+  for (const [grow, z, r] of [[0.08, 0.74, 0.12], [0.3, 0.76, 0.1], [0.5, 0.72, 0.07]]) { const h = DOOR.half + grow; const a = archPoints(h, DOOR.rise + grow); tube([[-h, 0, fz + z], [-h, 1.6, fz + z], ...a.map(([x, y]) => [x, DOOR.spring + y, fz + z]), [h, 1.6, fz + z], [h, 0, fz + z]], r); }
+  for (const r of [1.5, 1.68]) masonry.add(new T.TorusGeometry(r, 0.085, 10, 56), move(0, 8.55, fz + 0.72));
+  for (const x of [-3.7, 3.7]) tube([[x - 0.52, 2.3, fz + 0.72], [x - 0.52, 3.5, fz + 0.72], ...archPoints(0.52, 1.15, 8).map(([a, y]) => [x + a, 4.6 + y, fz + 0.72]), [x + 0.52, 3.5, fz + 0.72], [x + 0.52, 2.3, fz + 0.72]], 0.07);
+  for (const s of [-1, 1]) { masonry.box(s * 5.75, 3.6, fz + 1.1, 0.95, 7.2, 0.9); masonry.box(s * 5.75, 0.4, fz + 1.2, 1.25, 0.8, 1.2); masonry.box(s * 5.75, 7.3, fz + 1.05, 1.1, 0.2, 1.1); masonry.add(new T.ConeGeometry(0.62, 3.2, 4), new T.Matrix4().makeRotationY(Math.PI / 4).setPosition(s * 5.75, 9, fz + 1.05)); metal.add(new T.SphereGeometry(0.12, 12, 8), move(s * 5.75, 10.65, fz + 1.05)); }
+  metal.add(new T.SphereGeometry(0.22, 14, 10), move(0, 15.35, fz + 0.35));
+  const pane = (geometry, map, x, y) => { const m = new T.MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 1, roughness: 0.4, side: T.DoubleSide }); const mesh = new T.Mesh(geometry, m); mesh.position.set(x, y, fz + 0.3); scene.add(mesh); return m; };
+  const glass = [pane(new T.CircleGeometry(1.46, 48), roseMap(), 0, 8.55)]; const lancets = lancetMap(); for (const x of [-3.7, 3.7]) glass.push(pane(new T.PlaneGeometry(0.94, 3.5), lancets, x, 4.0));
+  // Its name, in gold over the doorway.
+  const sign = new T.Mesh(new T.PlaneGeometry(4.3, 0.84), gilt(words.title, 118)); sign.position.set(0, 6.42, fz + 0.72); scene.add(sign);
+  // The doors, each on its hinge, with half of a brass star.
+  const plank = new Batch(); const strap = new Batch(); const doorEdge = archPoints(DOOR.half, DOOR.rise).filter(([x]) => x >= -1e-6);
+  const leaf = new T.Shape(); leaf.moveTo(0.012, 0.03); leaf.lineTo(DOOR.half, 0.03); [...doorEdge].reverse().forEach(([x, y]) => leaf.lineTo(Math.max(0.012, x), DOOR.spring + y)); leaf.closePath();
+  plank.add(new T.ExtrudeGeometry(leaf, { depth: 0.14, bevelEnabled: false }));
+  for (const y of [0.55, 1.75, 2.95]) { strap.box(0.92, y, 0.15, 1.52, 0.1, 0.035); for (let k = 0; k < 6; k++) strap.add(new T.SphereGeometry(0.035, 8, 6), move(0.3 + k * 0.25, y, 0.175)); }
+  for (let k = 1; k < 6; k++) strap.box(k * 0.285, 1.9, 0.142, 0.012, 3.7, 0.008);
+  const emblem = new T.Shape(); emblem.moveTo(0.012, 0.62); for (let i = 1; i < 8; i++) { const a = (i / 8) * Math.PI; const r = i % 2 ? 0.2 : i === 4 ? 0.62 : 0.36; emblem.lineTo(Math.sin(a) * r, Math.cos(a) * r); } emblem.lineTo(0.012, -0.62); emblem.closePath();
+  strap.add(new T.ExtrudeGeometry(emblem, { depth: 0.05, bevelEnabled: false }), move(0, 2.35, 0.15)); strap.add(new T.TorusGeometry(0.13, 0.022, 8, 24), move(0.2, 1.25, 0.18));
+  const doors = [-1, 1].map(s => { const hinge = new T.Group(); hinge.position.set(s * DOOR.half, 0, fz + 0.28); for (const [batch, material] of [[plank, wood], [strap, brass]]) { const mesh = batch.mesh(s < 0 ? material.clone() : material); mesh.castShadow = false; mesh.scale.x = s; mesh.position.x = -s * DOOR.half; if (s < 0) mesh.material.side = T.DoubleSide; hinge.add(mesh); } scene.add(hinge); return { hinge, s }; });
+  const swing = open => { for (const { hinge, s } of doors) hinge.rotation.y = -s * open * 1.95; };
+
+  // Outside: a path with lanterns, and pines.
+  const ground = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshStandardMaterial({ color: '#343a66', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.03; ground.receiveShadow = true; scene.add(ground);
+  for (const z of [3, 6.6, 10.2]) for (const s of [-1, 1]) { const at = FRONT + z; const x = s * 2.5; masonry.box(x, 0.16, at, 0.44, 0.32, 0.44); metal.add(new T.CylinderGeometry(0.028, 0.045, 1.7, 8), move(x, 1.1, at)); metal.add(new T.CylinderGeometry(0.15, 0.1, 0.04, 6), move(x, 1.95, at)); metal.add(new T.ConeGeometry(0.2, 0.18, 6), move(x, 2.42, at)); for (let k = 0; k < 6; k++) metal.add(new T.CylinderGeometry(0.008, 0.008, 0.4, 4), move(x + Math.cos(k * TAU / 6) * 0.13, 2.15, at + Math.sin(k * TAU / 6) * 0.13)); candle(x, 1.97, at, 0.13, 1.3); }
+  const forest = new Batch(); for (let i = 0; i < (lite ? 40 : 90); i++) { const s = i % 2 ? 1 : -1; const x = s * (9.5 + rnd() ** 1.4 * 30); const z = FRONT + 15 - rnd() * 46; const h = 5 + rnd() * 7; for (let k = 0; k < 4; k++) forest.add(new T.ConeGeometry(h * (0.24 - k * 0.045), h * 0.42, 7), move(x, h * (0.24 + k * 0.2), z)); }
+  const pines = forest.mesh(new T.MeshStandardMaterial({ color: '#0e1a2c', roughness: 1 })); pines.castShadow = false; scene.add(pines);
+
+  // The bookcases: oak, turned a little towards the door, each with cupboards, three shelves and a pointed crest.
+  const blocks = []; const places = []; const doorways = []; // what you walk round; where each book stands; what a press on a case walks to
+  const flasks = [new Batch(), new Batch(), new Batch()];
+  const curio = (kind, x, y, frame) => {
+    const put = (batch, g, dy, dx = 0) => batch.add(g, frame.clone().multiply(move(x + dx, y + dy, -0.2)));
+    if (kind === 0) { for (const [dx, h] of [[-0.09, 0.2], [0.02, 0.3], [0.11, 0.14]]) { const p = new T.Vector3(x + dx, y, -0.18).applyMatrix4(frame); candle(p.x, p.y, p.z, h, 0.75); } }
+    else if (kind < 4) { const b = flasks[kind - 1]; put(b, new T.SphereGeometry(0.11, 18, 14), 0.11); put(b, new T.CylinderGeometry(0.03, 0.045, 0.16, 12), 0.26); put(metal, new T.CylinderGeometry(0.036, 0.036, 0.05, 10), 0.36); }
+    else if (kind === 4) { put(metal, new T.CylinderGeometry(0.07, 0.1, 0.04, 16), 0.02); put(metal, new T.CylinderGeometry(0.012, 0.012, 0.14, 8), 0.1); for (const a of [0, 0.7, 1.5]) metal.add(new T.TorusGeometry(0.13, 0.009, 8, 36), frame.clone().multiply(move(x, y + 0.29, -0.2)).multiply(new T.Matrix4().makeRotationFromEuler(new T.Euler(a, a * 0.8, 0)))); put(metal, new T.SphereGeometry(0.045, 14, 10), 0.29); }
+    else { for (const dy of [0.015, 0.335]) put(timber, new T.CylinderGeometry(0.1, 0.1, 0.03, 16), dy); for (const [dy, flip] of [[0.1, 0], [0.25, Math.PI]]) flasks[2].add(new T.ConeGeometry(0.075, 0.15, 16), frame.clone().multiply(move(x, y + dy, -0.2)).multiply(new T.Matrix4().makeRotationZ(flip))); for (let k = 0; k < 3; k++) metal.add(new T.CylinderGeometry(0.007, 0.007, 0.31, 6), frame.clone().multiply(move(x + Math.cos(k * TAU / 3) * 0.085, y + 0.175, -0.2 + Math.sin(k * TAU / 3) * 0.085))); }
   };
-  const rows = 8; const upperRows = 7;
-  for (let i = 0; i < perSide; i++) for (const s of [-1, 1]) {
-    const mid = zOf(i) - BAY / 2; const from = mid - CASE / 2; const to = mid + CASE / 2; const x = s * (W + DEPTH / 2);
-    const bay = bays[i * 2 + (s < 0 ? 0 : 1)]; const cols = bay?.entries.length || 0; const niches = Math.ceil(cols / PER_ROW);
-    for (const z of [from - 0.06, to + 0.06]) { timber.box(x, TIER / 2, z, DEPTH, TIER, 0.12); timber.box(s * (W - 0.03), TIER / 2, z, 0.08, TIER, 0.2); timber.box(x, TIER + 1.75, z, DEPTH, 3.5, 0.1); }
-    timber.box(s * (W + DEPTH - 0.01), TIER / 2, mid, 0.04, TIER, CASE); timber.box(s * (W + DEPTH - 0.01), TIER + 1.7, mid, 0.04, 3.4, CASE);
-    timber.box(x - s * 0.04, 0.13, mid, DEPTH + 0.1, 0.26, CASE + 0.3); timber.box(x - s * 0.05, TIER - 0.17, mid, DEPTH + 0.14, 0.12, CASE + 0.34); timber.box(x - s * 0.03, TIER - 0.32, mid, DEPTH + 0.08, 0.2, CASE + 0.24);
-    timber.box(x - s * 0.04, TIER + 3.42, mid, DEPTH + 0.12, 0.16, CASE + 0.3);
-    for (let r = 0; r < rows; r++) {
-      const y = BASE + r * ROW; const niche = r >= 2 && r < 2 + niches * 2; const second = niche && r % 2 === 1;
-      if (!second) timber.box(x, y - 0.018, mid, DEPTH, 0.036, CASE);
-      if (second) continue;
-      if (!niche) { fill(s, y, from, to, ROW, 0.056); continue; }
-      const row = bay.entries.slice(((r - 2) / 2) * PER_ROW, ((r - 2) / 2 + 1) * PER_ROW); const pitch = CASE / PER_ROW * (row.length < 4 ? 1.12 : 0.985); const wide = row.length * pitch;
-      if (wide < CASE - 0.3) { fill(s, y, from, mid - wide / 2 - 0.05, ROW * 1.86, 0.075); fill(s, y, mid + wide / 2 + 0.05, to, ROW * 1.86, 0.075); }
-      row.forEach((entry, k) => places.push({ entry, bay, s, y, z: mid + s * ((k - (row.length - 1) / 2) * pitch) }));
-    }
-    for (let r = 0; r < upperRows; r++) { const y = TIER + 0.32 + r * ROW; timber.box(x, y - 0.018, mid, DEPTH, 0.036, CASE); if (r < upperRows) fill(s, y, from, to, ROW, lite ? 0.11 : 0.078); }
-    // The gallery and its rail.
-    timber.box(s * (W - 0.42), TIER + 0.06, mid, 0.94, 0.12, BAY - 0.5); timber.box(s * (W - 0.86), TIER - 0.02, mid, 0.07, 0.24, BAY - 0.5);
-    timber.box(s * (W - 0.84), TIER + 1.0, mid, 0.09, 0.07, BAY - 0.5); timber.box(s * (W - 0.84), TIER + 0.24, mid, 0.05, 0.05, BAY - 0.5);
-    for (let k = 0; k <= 16; k++) metal.add(new T.CylinderGeometry(0.014, 0.014, 0.76, 6), new T.Matrix4().makeTranslation(s * (W - 0.84), TIER + 0.62, mid + (k / 16 - 0.5) * (BAY - 0.7)));
-  }
-  // Ladders on rails, one here and there.
-  for (const [i, s, off] of [[1, 1, 1.55], [2, -1, -1.6], [0, -1, 1.75]]) { if (i >= perSide) continue; const z = zOf(i) - BAY / 2 + off; const m = new T.Matrix4(); for (const dz of [-0.2, 0.2]) { m.makeRotationZ(s * -0.17).setPosition(s * (W - 0.34), 1.78, z + dz); timber.add(new T.BoxGeometry(0.05, 3.62, 0.04), m); } for (let k = 1; k < 11; k++) timber.box(s * (W - 0.34 - 0.305 + k * 0.0555), k * 0.32, z, 0.03, 0.03, 0.4); metal.box(s * (W - 0.05), 3.42, z, 0.03, 0.03, 2.2); }
+  cases.forEach((box, i) => {
+    const s = i % 2 ? 1 : -1; const n = new T.Vector3(-s * Math.cos(TURN), 0, Math.sin(TURN)); const yaw = Math.atan2(n.x, n.z);
+    const centre = new T.Vector3(s * (W - 1.42), 0, zOf(i >> 1) - BAY / 2); const frame = new T.Matrix4().makeRotationY(yaw).setPosition(centre); const put = (x, y, z, w, h, d) => timber.box(x, y, z, w, h, d, frame);
+    Object.assign(box, { n, yaw, centre }); const HW = CASE / 2;
+    for (const x of [-HW - 0.07, HW + 0.07]) { put(x, 1.98, -DEPTH / 2, 0.14, 3.96, DEPTH + 0.06); put(x, 1.98, 0.06, 0.2, 3.96, 0.09); put(x, 0.12, 0.06, 0.28, 0.24, 0.16); put(x, 3.86, 0.06, 0.28, 0.16, 0.16); timber.add(new T.ConeGeometry(0.13, 0.62, 4), frame.clone().multiply(new T.Matrix4().makeRotationY(Math.PI / 4).setPosition(x * 1.0, 4.42, -0.02))); metal.add(new T.SphereGeometry(0.06, 12, 8), frame.clone().multiply(move(x, 4.76, -0.02))); }
+    put(0, 2, -DEPTH - 0.02, CASE + 0.2, 4, 0.05); put(0, 0.09, 0, CASE + 0.2, 0.18, DEPTH * 2 + 0.1); put(0, SHELVES[0] - 0.03, -0.17, CASE, 0.06, DEPTH + 0.16);
+    // Cupboards.
+    for (let k = 0; k < 4; k++) { const x = (k - 1.5) * (CASE / 4); put(x, 0.62, -0.02, CASE / 4 - 0.03, 0.82, 0.05); put(x, 0.62, 0.012, CASE / 4 - 0.26, 0.58, 0.03); metal.add(new T.SphereGeometry(0.026, 10, 8), frame.clone().multiply(move(x + (k % 2 ? -1 : 1) * 0.46, 0.66, 0.035))); }
+    for (const y of SHELVES.slice(1)) put(0, y - 0.022, -DEPTH / 2, CASE, 0.044, DEPTH);
+    // The cornice, and its crest with the topic's name in gold.
+    put(0, 3.72, -0.16, CASE + 0.1, 0.16, DEPTH + 0.12); put(0, 3.98, -0.14, CASE + 0.42, 0.12, DEPTH + 0.3);
+    const crest = new T.Shape(); crest.moveTo(-1.5, 0); crest.lineTo(1.5, 0); archPoints(1.5, 1.02).reverse().forEach(([x, y]) => crest.lineTo(x, y)); crest.closePath();
+    timber.add(new T.ExtrudeGeometry(crest, { depth: 0.1, bevelEnabled: false }), frame.clone().multiply(move(0, 4.03, -0.1)));
+    const badge = new T.Shape(); for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; const r = k % 2 ? 0.045 : k % 4 ? 0.09 : 0.16; if (k) badge.lineTo(Math.sin(a) * r, Math.cos(a) * r); else badge.moveTo(0, r); } badge.closePath(); metal.add(new T.ExtrudeGeometry(badge, { depth: 0.04, bevelEnabled: false }), frame.clone().multiply(move(0, 4.76, -0.03)));
+    const title = new T.Mesh(new T.PlaneGeometry(2.1, 0.41), gilt(box.name, 118)); title.applyMatrix4(frame.clone().multiply(move(0, 4.32, 0.012))); scene.add(title);
+    // The books you keep, and on the shelves they haven't reached yet, a few things to keep them company.
+    let from = 0;
+    shelfRows(box.entries.length).forEach((count, r) => {
+      const y = SHELVES[r]; const pitch = 0.735;
+      box.entries.slice(from, from + count).forEach((entry, k) => places.push({ entry, box, n, home: new T.Vector3((k - (count - 1) / 2) * pitch, y + BOOK.h / 2 + 0.004, -0.13).applyMatrix4(frame) })); from += count;
+      const spare = (CASE - count * pitch) / 2;
+      if (!count) [5, 0, 1, 4, 2].forEach((kind, k) => curio((kind + (kind && kind < 4 ? i + r : 0)) % 6, (k - 2) * 0.92, y, frame)); else if (spare > 0.42) { curio(0, -s * (CASE / 2 - spare / 2), y, frame); curio(1 + ((r + i) % 5), s * (CASE / 2 - spare / 2), y, frame); }
+    });
+    const door = new T.Mesh(new T.BoxGeometry(CASE + 0.4, 4.1, 0.1)); door.visible = false; door.position.copy(centre).addScaledVector(n, -0.2); door.position.y = 2.05; door.rotation.y = yaw; door.updateMatrixWorld(); door.userData.box = i; doorways.push(door);
+  });
+  // A ladder on the first case.
+  if (cases[0]) { const { yaw, centre } = cases[0]; const frame = new T.Matrix4().makeRotationY(yaw).setPosition(centre).multiply(move(-2.3, 0, 0.44)).multiply(new T.Matrix4().makeRotationX(-0.14)); for (const x of [-0.19, 0.19]) timber.box(x, 1.85, 0, 0.05, 3.7, 0.06, frame); for (let k = 1; k < 12; k++) timber.box(0, k * 0.3, 0, 0.36, 0.035, 0.035, frame); }
 
-  // Reading tables down the middle, at the piers, so you can cross between them at each bay.
-  const blocks = [];
-  const tableAt = Array.from({ length: perSide - 1 }, (_, i) => zOf(i + 1)).filter((_, i) => i < perSide - 2);
-  const papers = new T.MeshStandardMaterial({ color: '#d8c9a4', roughness: 0.9 }); const paper = new Batch();
-  const shades = new Batch();
-  for (const z of tableAt) {
-    timber.box(0, 0.76, z, 1.15, 0.06, 2.3); timber.box(0, 0.68, z, 1.0, 0.1, 2.1); for (const a of [-1, 1]) { timber.box(0, 0.33, z + a * 0.85, 0.62, 0.62, 0.09); timber.box(0, 0.04, z + a * 0.85, 0.86, 0.08, 0.16); } timber.box(0, 0.2, z, 0.1, 0.09, 1.7);
-    for (const a of [-1, 1]) {
-      const lz = z + a * 0.62; metal.add(new T.CylinderGeometry(0.09, 0.11, 0.035, 18), new T.Matrix4().makeTranslation(0, 0.81, lz)); metal.add(new T.CylinderGeometry(0.014, 0.014, 0.34, 8), new T.Matrix4().makeTranslation(0, 0.98, lz));
-      const g = new T.CylinderGeometry(0.075, 0.17, 0.12, 20, 1, true); shades.add(g, new T.Matrix4().makeTranslation(0, 1.17, lz)); flame(0, 1.1, lz, 0.8);
-      // An open book beside each lamp, and a small pile.
-      for (const side of [-1, 1]) { const m = new T.Matrix4().makeRotationZ(side * 0.12).setPosition(a * 0.3 + side * 0.1, 0.815, z + a * 0.18); paper.add(new T.BoxGeometry(0.2, 0.025, 0.28), m); }
-      for (let k = 0; k < 3; k++) { const c = new T.Matrix4().makeRotationY(rnd() * 0.7 - 0.35); c.multiply(new T.Matrix4().makeRotationX(-Math.PI / 2)); c.scale(new T.Vector3(0.2 + rnd() * 0.05, 0.26 + rnd() * 0.05, 0.045)); c.setPosition(-a * 0.32, 0.79 + k * 0.047, z + a * 0.4); fillers[k].push([new T.Matrix4().makeTranslation(0, 0, 0).multiply(c), new T.Color(BINDINGS[(rnd() * BINDINGS.length) | 0])]); }
-    }
-    blocks.push({ x: 0.98, z0: z - 1.55, z1: z + 1.55, z });
-  }
+  // The great book, open on its stand, straight in front of the door.
+  const GREAT = { y: 1.0, z: 0.8, w: 1.5, h: 1.8 }; const tilt = new T.Matrix4().makeRotationX(-(Math.PI / 2 - 0.76)).setPosition(0, GREAT.y, GREAT.z); const leather = new Batch(); const edges = new Batch();
+  masonry.add(new T.CylinderGeometry(1.75, 1.9, 0.14, 8), move(0, 0.07, GREAT.z)); masonry.add(new T.CylinderGeometry(1.45, 1.55, 0.12, 8), move(0, 0.2, GREAT.z)); masonry.box(0, 0.52, GREAT.z - 0.42, 1.9, 0.9, 0.5); masonry.box(0, 0.32, GREAT.z + 0.12, 1.5, 0.36, 0.7);
+  timber.box(0, 0, -0.13, GREAT.w * 2 + 0.44, GREAT.h + 0.32, 0.1, tilt); timber.box(0, -GREAT.h / 2 - 0.13, 0.02, GREAT.w * 2 + 0.44, 0.09, 0.3, tilt);
+  leather.box(0, 0, -0.045, GREAT.w * 2 + 0.16, GREAT.h + 0.12, 0.06, tilt);
+  for (const x of [-1, 1]) for (const y of [-1, 1]) metal.box(x * (GREAT.w - 0.02), y * (GREAT.h / 2 - 0.02), -0.035, 0.26, 0.2, 0.065, tilt);
+  const rise = u => 0.1 + 0.11 * Math.sin(Math.PI * u ** 0.55) - 0.11 * Math.exp(-u * 13); const great = [];
+  const sheets = [
+    leafMap(-1, (g, x, width) => { g.fillStyle = g.strokeStyle = '#a98644'; constellation(g, words.title, x, 200, 150, 3); g.fillStyle = INK; block(g, words.title, x, 380, width + 40, 104, 1.2, '600'); g.fillStyle = '#a98644'; g.fillRect(x - 70, 470, 140, 4); g.fillStyle = INK; block(g, words.about, x, 566, width, 61, 1.36); }),
+    leafMap(1, (g, x, width) => { let y = 196; for (const [head, text] of words.ways) { g.fillStyle = WAX; y = block(g, head, x, y, width, 72, 1.25, 'italic 600') + 14; g.fillStyle = INK; y = block(g, text, x, y, width, 54, 1.32) + 62; } g.fillStyle = '#a98644'; star(g, x, Math.max(y + 10, 1000), 40, 8); }),
+  ];
+  sheets.forEach((map, k) => {
+    const s = k ? 1 : -1; const N = 28; const g = new T.PlaneGeometry(1, 1, N, 1); const p = g.attributes.position; const uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const a = uv.getX(i); const u = s > 0 ? a : 1 - a; p.setXYZ(i, s * u * GREAT.w, (uv.getY(i) - 0.5) * GREAT.h, rise(u)); } g.computeVertexNormals(); g.applyMatrix4(tilt);
+    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ map, roughness: 0.92, color: '#b9b2c4', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.3 })); mesh.receiveShadow = true; mesh.userData.great = true; scene.add(mesh); great.push(mesh);
+    // The thickness of the pages: the outer side, the head and the foot.
+    const side = points => { if (s > 0) points.reverse(); const flat = []; const normal = []; const index = []; for (let i = 0; i < points.length; i++) { const [x, y, z] = points[i]; flat.push(x, y, z, x, y, -0.02); normal.push(0, 0, 1, 0, 0, 1); if (i) { const a = i * 2 - 2; index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1); } } const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(flat), 3)); q.setAttribute('normal', new T.BufferAttribute(new Float32Array(normal), 3)); q.setIndex(index); edges.add(q, tilt); };
+    side([[s * GREAT.w, -GREAT.h / 2, rise(1)], [s * GREAT.w, GREAT.h / 2, rise(1)]]); for (const y of [-1, 1]) side(Array.from({ length: 15 }, (_, i) => [s * GREAT.w * (i / 14), (y * GREAT.h) / 2, rise(i / 14)]));
+  });
+  // A ribbon down the middle, and a candle stand each side.
+  const ribbon = new T.Mesh(new T.PlaneGeometry(0.06, GREAT.h), new T.MeshStandardMaterial({ color: '#7d2436', roughness: 0.6, side: T.DoubleSide })); ribbon.applyMatrix4(tilt.clone().multiply(move(0.04, 0, 0.045))); scene.add(ribbon);
+  for (const s of [-1, 1]) { const x = s * 2.12; const z = GREAT.z + 0.1; metal.add(new T.CylinderGeometry(0.2, 0.26, 0.05, 20), move(x, 0.03, z)); metal.add(new T.CylinderGeometry(0.022, 0.034, 1.36, 10), move(x, 0.72, z)); metal.add(new T.SphereGeometry(0.06, 12, 8), move(x, 1.0, z)); for (const [dx, h] of [[-0.2, 0], [0, 0.12], [0.2, 0]]) { if (dx) tube([[x, 1.2, z], [x + dx * 0.7, 1.18, z], [x + dx, 1.3, z], [x + dx, 1.4, z]], 0.014, metal); metal.add(new T.CylinderGeometry(0.055, 0.03, 0.03, 12), move(x + dx, 1.41 + h, z)); candle(x + dx, 1.42 + h, z, 0.2, 0.95); } }
+  blocks.push({ x: 2.05, z0: GREAT.z - 1.3, z1: GREAT.z + 1.25 });
+
   // The celestial globe under the window: brass rings round a dark sphere with the same stars on it.
   const gz = BACK + 2.5; const globe = new T.Group(); globe.position.set(0, 1.72, gz);
   const ball = new T.Mesh(new T.SphereGeometry(0.62, 48, 32), new T.MeshStandardMaterial({ roughness: 0.35, metalness: 0.15, map: paint(1024, 512, (g, w, h) => { g.fillStyle = '#171347'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgb(217 184 114 / .4)'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo((i * w) / 12, 0); g.lineTo((i * w) / 12, h); g.stroke(); } for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(0, (i * h) / 6); g.lineTo(w, (i * h) / 6); g.stroke(); } g.fillStyle = g.strokeStyle = GOLD; for (let i = 0; i < 9; i++) constellation(g, `globe ${i}`, 70 + i * 108, h * (0.3 + 0.4 * rnd()), 66, 1.4); }) }));
   globe.add(ball); const rings = [[0.8, 0, 0, 0.022], [0.86, Math.PI / 2, 0, 0.026], [0.74, 0.41, 0.5, 0.015]].map(([r, a, b, t]) => { const m = new T.Mesh(new T.TorusGeometry(r, t, 10, 72), brass); m.rotation.set(a, b, 0); globe.add(m); return m; });
   scene.add(globe);
   metal.add(new T.CylinderGeometry(0.05, 0.09, 0.56, 14), new T.Matrix4().makeTranslation(0, 0.6, gz)); masonry.add(new T.CylinderGeometry(0.62, 0.72, 0.16, 28), new T.Matrix4().makeTranslation(0, 0.24, gz)); masonry.add(new T.CylinderGeometry(1.02, 1.1, 0.16, 32), new T.Matrix4().makeTranslation(0, 0.08, gz)); metal.add(new T.CylinderGeometry(0.2, 0.34, 0.08, 20), new T.Matrix4().makeTranslation(0, 0.36, gz));
-  blocks.push({ x: 1.5, z0: gz - 1.5, z1: gz + 1.6, z: gz });
-
-  // Banners over the gallery rail: what each bay holds, readable from down the hall.
-  bays.forEach((bay, i) => {
-    if (bays.findIndex(b => b.topic === bay.topic) !== i) return;
-    const s = i % 2 ? 1 : -1; const z = zOf(i >> 1) - BAY / 2; const w = 0.98; const h = 2.2;
-    const shape = new T.Shape(); shape.moveTo(-w / 2, 0); shape.lineTo(w / 2, 0); shape.lineTo(w / 2, -h + 0.3); shape.lineTo(0, -h); shape.lineTo(-w / 2, -h + 0.3); shape.closePath();
-    const g = new T.ShapeGeometry(shape); const uv = g.attributes.uv; const p = g.attributes.position; for (let k = 0; k < uv.count; k++) uv.setXY(k, p.getX(k) / w + 0.5, 1 + p.getY(k) / h);
-    const map = bannerMap(bay.name, bay.colour); const cloth = new T.MeshStandardMaterial({ map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.32, roughness: 0.95 });
-    for (const face of [0, Math.PI]) { const mesh = new T.Mesh(g, cloth); mesh.position.set(s * (W - 1.46), TIER + 2.35, z + (face ? -0.006 : 0.006)); mesh.rotation.y = face; mesh.castShadow = true; scene.add(mesh); }
-    metal.add(new T.CylinderGeometry(0.018, 0.018, 1.7, 8), new T.Matrix4().makeRotationZ(Math.PI / 2).setPosition(s * (W - 1.18), TIER + 2.37, z)); metal.add(new T.SphereGeometry(0.045, 10, 8), new T.Matrix4().makeTranslation(s * (W - 2.04), TIER + 2.37, z));
-  });
+  blocks.push({ x: 1.5, z0: gz - 1.5, z1: gz + 1.6 });
 
   // Two star charts on the bare walls by the door.
   for (const s of [-1, 1]) {
@@ -424,12 +438,12 @@ export function createLibrary({ host, topics, still = false, lite = false, on = 
   }
 
   // Candles in the air.
-  const floating = []; for (let i = 0; i < (lite ? 40 : 84); i++) { const side = rnd() < 0.5 ? -1 : 1; floating.push({ x: side * (0.5 + rnd() * 2.7), y: 3.5 + rnd() * 3.6, z: FRONT - 3 - rnd() * (FRONT - 3 - BACK - 2.4), h: 0.16 + rnd() * 0.16, phase: rnd() }); }
+  const floating = []; for (let i = 0; i < (lite ? 28 : 56); i++) { const side = rnd() < 0.5 ? -1 : 1; floating.push({ x: side * (0.4 + rnd() * 2.9), y: 3.5 + rnd() * 3.6, z: FRONT - 1.6 - rnd() * (FRONT - 1.6 - BACK - 2.4), h: 0.16 + rnd() * 0.16, phase: rnd() }); }
   const candleMesh = new T.InstancedMesh(new T.CylinderGeometry(0.026, 0.028, 1, 10), wax, candles.length + floating.length); candleMesh.frustumCulled = false; const cm = new T.Matrix4();
   candles.forEach(([x, y, z, h], i) => candleMesh.setMatrixAt(i, cm.makeScale(1, h, 1).setPosition(x, y + h / 2, z)));
   const firstFloating = flames.length; for (const c of floating) flame(c.x, c.y, c.z, 1);
   scene.add(candleMesh);
-  const flameMaterial = pointMaterial(glow, time); const flamePoints = points(flames, flameMaterial); scene.add(flamePoints);
+  const flameMaterial = pointMaterial(glow, time, { lit }); const flamePoints = points(flames, flameMaterial); scene.add(flamePoints);
   const bob = () => {
     const at = flamePoints.geometry.attributes.position;
     floating.forEach((c, i) => { const y = c.y + Math.sin(time.value * 0.5 + c.phase * TAU) * 0.07; candleMesh.setMatrixAt(candles.length + i, cm.makeScale(1, c.h, 1).setPosition(c.x, y, c.z)); at.setY(firstFloating + i * 2, y + c.h / 2 + 0.05); at.setY(firstFloating + i * 2 + 1, y + c.h / 2 + 0.05); });
@@ -437,11 +451,10 @@ export function createLibrary({ host, topics, still = false, lite = false, on = 
   };
   bob();
 
-  // Everything merged, and the shelved books.
-  scene.add(masonry.mesh(stone), timber.mesh(wood), metal.mesh(brass), paper.mesh(papers));
-  const shade = shades.mesh(new T.MeshStandardMaterial({ color: '#0f5a46', emissive: '#1fae84', emissiveIntensity: 0.55, roughness: 0.3, side: T.DoubleSide })); shade.castShadow = false; scene.add(shade);
-  const binding = new T.MeshStandardMaterial({ map: spineMap(rnd), roughness: 0.66 });
-  fillers.forEach((list, variant) => { const mesh = new T.InstancedMesh(spineGeometry(variant), binding, list.length); list.forEach(([m, c], i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c); }); mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh); });
+  // Everything merged.
+  const edge = new T.MeshStandardMaterial({ color: '#a89a74', roughness: 0.95, side: T.DoubleSide });
+  scene.add(masonry.mesh(stone), timber.mesh(wood), metal.mesh(brass), edges.mesh(edge), leather.mesh(new T.MeshStandardMaterial({ color: '#2a1f63', roughness: 0.55 })));
+  flasks.forEach((batch, i) => { const c = ['#38c9b6', '#8a6bff', '#e7b25c'][i]; const mesh = batch.mesh(new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.1 })); mesh.castShadow = false; if (batch.index.length) scene.add(mesh); });
 
   // The floor, polished on a machine that can draw the hall twice.
   const mirror = lite ? null : new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, samples: 0 });
@@ -466,106 +479,127 @@ outgoingLight+=seen*(.07+.62*pow(1.-facing,3.))*mirrorOn;
   scene.add(new T.HemisphereLight('#6f74d8', '#2a1a12', 0.55));
   const moon = new T.DirectionalLight('#9fb2ff', 1.5); moon.position.set(9, 26, BACK * 0.5 - 14); moon.target.position.set(-1, 0, BACK * 0.5 + 3); scene.add(moon, moon.target);
   moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 }); moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.04;
-  const lamps = []; const lampCount = Math.min(lite ? 4 : 7, perSide + 1);
-  for (let i = 0; i < lampCount; i++) { const l = new T.PointLight('#ffb27a', 52, 15, 1.7); l.position.set(0, 3.0, 1.4 - (i * (LENGTH - 0.6)) / (lampCount - 1)); l.userData.base = 52; scene.add(l); lamps.push(l); }
+  const lamps = []; const lamp = (x, y, z, power, reach = 15) => { const l = new T.PointLight('#ffb27a', power, reach, 1.7); l.position.set(x, y, z); l.userData.base = power; scene.add(l); lamps.push(l); };
+  lamp(0, 3.4, 3.1, 40); for (let i = 0; i < Math.min(bayCount, lite ? 2 : 4); i++) lamp(0, 3.2, -2.6 - i * ((LENGTH - 5) / Math.max(1, Math.min(bayCount, lite ? 2 : 4) - 1)), 44);
+  cases.slice(0, lite ? 2 : 4).forEach(c => lamp(c.centre.x + c.n.x * 1.7, 2.9, c.centre.z + c.n.z * 1.7, 13, 7));
+  lamp(0, 3.6, FRONT + 4.2, 60, 18);
 
   // The kept books: covers face out, each with a star over it.
-  const kept = []; const targets = [];
+  const kept = []; const targets = [...great];
   const pageMaterial = new T.MeshStandardMaterial({ color: '#e9dcbb', roughness: 0.95, emissive: '#e9dcbb', emissiveIntensity: 0.12 });
-  for (const { entry, bay, s, y, z } of places) {
-    const map = coverMap(entry, bay.colour); const face = new T.MeshStandardMaterial({ map, color: '#8e8aa8', roughness: 0.7, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.36 }); const hide = new T.MeshStandardMaterial({ color: bay.colour, roughness: 0.6 });
+  for (const { entry, box, n, home: spot } of places) {
+    const map = coverMap(entry, box.colour); const cover = new T.MeshStandardMaterial({ map, color: '#8e8aa8', roughness: 0.7, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.36 }); const hide = new T.MeshStandardMaterial({ color: box.colour, roughness: 0.6 });
     const book = new T.Group(); const { w, h, d } = BOOK;
     const back = new T.Mesh(new T.BoxGeometry(w, h, 0.012), hide); back.position.z = -d / 2; const spine = new T.Mesh(new T.BoxGeometry(0.014, h, d), hide); spine.position.x = -w / 2;
-    const block = new T.Mesh(new T.BoxGeometry(w - 0.03, h - 0.03, d - 0.018), pageMaterial); const hinge = new T.Group(); hinge.position.set(-w / 2, 0, d / 2);
-    const front = new T.Mesh(new T.BoxGeometry(w, h, 0.012), [hide, hide, hide, hide, face, pageMaterial]); front.position.x = w / 2; hinge.add(front); book.add(back, spine, block, hinge);
-    // Leaning back a little against the shelf, facing the hall.
-    const home = { position: new T.Vector3(s * (W + 0.12), y + h / 2 + 0.004, z), rotation: new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -s * Math.PI / 2).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -0.1)) };
+    const pages = new T.Mesh(new T.BoxGeometry(w - 0.03, h - 0.03, d - 0.018), pageMaterial); const hinge = new T.Group(); hinge.position.set(-w / 2, 0, d / 2);
+    const front = new T.Mesh(new T.BoxGeometry(w, h, 0.012), [hide, hide, hide, hide, cover, pageMaterial]); front.position.x = w / 2; hinge.add(front); book.add(back, spine, pages, hinge);
+    // Leaning back a little against the case.
+    const home = { position: spot, rotation: new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), box.yaw).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -0.1)) };
     book.position.copy(home.position); book.quaternion.copy(home.rotation); scene.add(book);
-    const item = { entry, s, home, book, hinge, face, lift: 0 }; for (const mesh of [back, spine, block, front]) { mesh.userData.item = item; targets.push(mesh); } kept.push(item);
+    const item = { entry, n, yaw: box.yaw, home, book, hinge, face: cover, lift: 0 }; for (const mesh of [back, spine, pages, front]) { mesh.userData.item = item; targets.push(mesh); } kept.push(item);
   }
-  const markMaterial = pointMaterial(glow, time); const marks = kept.length ? points(kept.flatMap(({ home, s }) => { const at = [home.position.x - s * 0.16, home.position.y + BOOK.h / 2 + 0.055, home.position.z]; const phase = [rnd()]; return [{ at, size: [0.12], phase, tint: [1.6, 2.9, 2.5] }, { at, size: [0.72], phase, tint: [0.09, 0.42, 0.32] }]; }), markMaterial) : null; if (marks) scene.add(marks);
+  targets.push(...doorways);
+  const markMaterial = pointMaterial(glow, time, { lit }); const starOver = (at, k = 1) => { const phase = [rnd()]; return [{ at, size: [0.12 * k], phase, tint: [1.6, 2.9, 2.5] }, { at, size: [0.72 * k], phase, tint: [0.09, 0.42, 0.32] }]; };
+  const marks = points([...kept.flatMap(({ home, n }) => starOver([home.position.x + n.x * 0.16, home.position.y + BOOK.h / 2 + 0.055, home.position.z + n.z * 0.16])), ...starOver([0, GREAT.y + 1.02, GREAT.z - 0.72], 2.4)], markMaterial); scene.add(marks);
   renderer.shadowMap.needsUpdate = true;
+  const kindle = () => { glass.forEach(m => { m.emissiveIntensity = 0.32 + 0.75 * alight(FRONT - 1.6); }); lamps.forEach((l, i) => { l.intensity = l.userData.base * (l.position.z > FRONT ? 1 : alight(l.position.z)) * (1 + 0.05 * Math.sin(clock * 7.3 + i * 2) * Math.sin(clock * 3.1 + i)); }); };
 
   // ---- Standing, looking and walking ----
-  const me = { x: 0, z: 4.6, yaw: 0, pitch: 0.13 }; const want = { yaw: 0, pitch: 0.13 }; const pace = { x: 0, z: 0 };
-  const keys = { ahead: 0, side: 0, turn: 0, tilt: 0 }; let trip = null; let inside = false; let held = still; let open = null; let hover = null; let running = false; let dirty = true; let clock = 0; let quality = 1; let slow = 0; let frames = 0;
-  const free = (x, z) => { x = clamp(x, -W + 0.85, W - 0.85); z = clamp(z, BACK + 0.9, FRONT - 0.9); for (const b of blocks) if (Math.abs(x) < b.x && z > b.z0 && z < b.z1) { const out = b.x - Math.abs(x); const ahead = Math.min(z - b.z0, b.z1 - z); if (out <= ahead) x = (x < 0 ? -1 : 1) * b.x; else z = z - b.z0 < b.z1 - z ? b.z0 : b.z1; } return [x, z]; };
-  // From here to there, keeping to the lane beside the tables and crossing only at a bay's middle.
+  const tall = () => camera.aspect < 0.8; const start = () => ({ x: 0, z: tall() ? 5.4 : 4.75, yaw: 0, pitch: tall() ? -0.08 : -0.02 });
+  const me = { x: 0, z: 4.75, yaw: 0, pitch: -0.02 }; const want = { yaw: 0, pitch: -0.02 }; const pace = { x: 0, z: 0 };
+  const keys = { ahead: 0, side: 0, turn: 0, tilt: 0 }; let trip = null; let film = null; let inside = false; let held = still; let open = null; let reading = false; let hover = null; let running = false; let dirty = true; let clock = 0; let quality = 1; let slow = 0; let frames = 0;
+  const free = (x, z) => {
+    x = clamp(x, -W + 0.85, W - 0.85); z = clamp(z, BACK + 0.9, FRONT - 0.9);
+    for (const b of blocks) if (Math.abs(x) < b.x && z > b.z0 && z < b.z1) { const out = b.x - Math.abs(x); const ahead = Math.min(z - b.z0, b.z1 - z); if (out <= ahead) x = (x < 0 ? -1 : 1) * b.x; else z = z - b.z0 < b.z1 - z ? b.z0 : b.z1; }
+    for (const { n, centre } of cases) { const dx = x - centre.x; const dz = z - centre.z; const out = dx * n.x + dz * n.z; const along = Math.abs(dx * n.z - dz * n.x); if (along < CASE / 2 + 0.5 && out > -1.6 && out < 0.75) { x += n.x * (0.75 - out); z += n.z * (0.75 - out); } }
+    return [x, z];
+  };
+  // From here to there; a long way goes round the great book.
   function go(x, z, yaw, pitch = 0, done) {
     [x, z] = free(x, z); if (still) { Object.assign(me, { x, z, yaw, pitch }); Object.assign(want, { yaw, pitch }); trip = null; dirty = true; done?.(); return; }
-    const from = new T.Vector3(me.x, 0, me.z); const to = new T.Vector3(x, 0, z); const list = [from]; const lane = 2.5; const long = Math.abs(z - me.z) > 2.2; const side = Math.abs(me.x) > 0.9 ? Math.sign(me.x) : Math.sign(x) || 1;
-    if (long) { const step = Math.sign(z - me.z) * Math.min(1.5, Math.abs(z - me.z) * 0.3); list.push(new T.Vector3(side * lane, 0, me.z + step), new T.Vector3(side * lane, 0, z - step * 0.6)); }
+    const from = new T.Vector3(me.x, 0, me.z); const to = new T.Vector3(x, 0, z); const list = [from]; const lane = 2.6; const side = Math.abs(me.x) > 0.9 ? Math.sign(me.x) : Math.sign(x) || 1;
+    if ((z - GREAT.z) * (me.z - GREAT.z) < 0) { const step = Math.sign(z - me.z) * Math.min(1.3, Math.abs(z - me.z) * 0.3); list.push(new T.Vector3(side * lane, 0, me.z + step), new T.Vector3(side * lane, 0, z - step * 0.6)); }
     list.push(to); const path = new T.CatmullRomCurve3(list, false, 'centripetal'); const length = path.getLength();
     trip = { path, length, t: 0, for: clamp(length / 3.6, 0.7, 4.2), yaw0: me.yaw, pitch0: me.pitch, yaw, pitch, done };
   }
-  const faceBay = i => { const s = i % 2 ? 1 : -1; go(s * (W - 2.75), zOf(i >> 1) - BAY / 2, -s * Math.PI / 2, -0.03); };
-  const walkTo = topic => { const i = bays.findIndex(b => b.topic === topic); if (i >= 0) { shut(); faceBay(i); on.walk?.(topic); } };
+  const faceCase = i => { const { n, yaw, centre } = cases[i]; const far = tall() ? 2.9 : 2.75; go(centre.x + n.x * far, centre.z + n.z * far, yaw, 0.06); };
+  const walkTo = topic => { const i = cases.findIndex(c => c.topic === topic); if (i >= 0) { shut(); faceCase(i); on.walk?.(topic); } };
+  function toBook() { shut(); on.walk?.(null); setHover(null); reading = true; go(0, GREAT.z + 1.5, 0, -0.42, () => { if (reading) on.book?.(); }); }
+  function toStart() { shut(); reading = false; const s = start(); go(s.x, s.z, s.yaw, s.pitch); on.walk?.(null); }
 
   const ray = new T.Raycaster(); const at = new T.Vector2();
   const aim = (px, py) => { const r = canvas.getBoundingClientRect(); at.set(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2); camera.updateMatrixWorld(); ray.setFromCamera(at, camera); };
-  const bookUnder = () => ray.intersectObjects(targets, false).find(h => h.distance < 14)?.object.userData.item || null;
+  const under = () => ray.intersectObjects(targets, false).find(h => h.distance < 16)?.object.userData || null;
   function press(px, py) {
-    if (open) return; aim(px, py); const item = bookUnder(); if (item) { take(item); return; }
-    const { origin: o, direction: d } = ray.ray;
-    const side = Math.sign(d.x) || 1; const wallT = (side * W - o.x) / (d.x || 1e-6); const floorT = d.y < -1e-3 ? -o.y / d.y : Infinity;
-    if (floorT < wallT && floorT < 30) { const x = o.x + d.x * floorT; const z = o.z + d.z * floorT; go(x, z, still || Math.hypot(x - me.x, z - me.z) < 1 ? me.yaw : Math.atan2(-(x - me.x), -(z - me.z)), 0.02); on.walk?.(null); return; }
-    if (wallT < 40) { const z = o.z + d.z * wallT; const i = Math.floor(-z / BAY); if (i >= 0 && i < perSide) { const n = i * 2 + (side > 0 ? 1 : 0); faceBay(n); on.walk?.(bays[n]?.topic || null); } }
+    if (open || film) return; aim(px, py); const hit = under(); if (hit?.item) { take(hit.item); return; } if (hit?.great) { toBook(); return; } if (hit) { faceCase(hit.box); on.walk?.(cases[hit.box].topic); return; }
+    const { origin: o, direction: d } = ray.ray; const far = d.y < -1e-3 ? -o.y / d.y : Infinity;
+    if (far < 30) { const x = o.x + d.x * far; const z = o.z + d.z * far; go(x, z, still || Math.hypot(x - me.x, z - me.z) < 1 ? me.yaw : Math.atan2(-(x - me.x), -(z - me.z)), 0.02); on.walk?.(null); }
   }
   function take(item) {
-    if (open?.item === item) return; if (open) { open.item.t = open.t; open.item.book.visible = true; putBack(open.item); } setHover(null); const { s, home } = item;
+    if (open?.item === item) return; if (open) { open.item.t = open.t; open.item.book.visible = true; putBack(open.item); } setHover(null); reading = false; const { n, home } = item;
     open = { item, t: 0, state: 'walking' }; on.open?.(item.entry); item.lift = Math.max(item.lift, 0.001);
-    go(home.position.x - s * 1.85, home.position.z, -s * Math.PI / 2, clamp(Math.atan2(home.position.y - EYE, 1.85), -0.3, 0.2), () => { if (open?.item === item) { open.state = 'opening'; if (still) open.t = 1; } });
+    go(home.position.x + n.x * 1.85, home.position.z + n.z * 1.85, item.yaw, clamp(Math.atan2(home.position.y - EYE, 1.85), -0.3, 0.3), () => { if (open?.item === item) { open.state = 'opening'; if (still) open.t = 1; } });
   }
   const returning = new Set(); const putBack = item => { returning.add(item); };
   function shut() { if (!open) return; const { item } = open; item.t = open.t; item.book.visible = true; putBack(item); open = null; dirty = true; on.closed?.(item.entry); }
-  function setHover(item, px, py) { if (item !== hover) { hover = item; canvas.style.cursor = item ? 'pointer' : ''; dirty = true; } on.hover?.(item?.entry || null, { x: px, y: py }); }
+  function setHover(hit, px, py) { const item = hit?.item || null; if (item !== hover) { hover = item; dirty = true; } canvas.style.cursor = hit && !('box' in hit) ? 'pointer' : ''; on.hover?.(item ? [item.entry.title, item.entry.person].filter(Boolean).join(' · ') : hit?.great ? words.hint : null, { x: px, y: py }); }
+
+  // ---- Coming in: along the path, the doors swing open, and the candles light one after another ----
+  function intro() {
+    if (still || held) { arrive(); return; }
+    film = { t: 0, rate: 1 / 7 }; swing(0); lit.value = FRONT; Object.assign(me, { x: 0, z: FRONT + 13, yaw: 0, pitch: 0.2 }); kindle(); step(0); draw();
+  }
+  function arrive() { film = null; swing(1); lit.value = BACK - 4; Object.assign(me, start()); Object.assign(want, { yaw: me.yaw, pitch: me.pitch }); inside = true; kindle(); dirty = true; on.arrived?.(); }
+  function roll(dt) {
+    film.t += dt * film.rate; const t = Math.min(1, film.t); const end = start(); const k = smooth(0, 1, t);
+    me.z = mix(FRONT + 13, end.z, k); me.pitch = mix(0.2, end.pitch, smooth(0.05, 0.8, t)); swing(smooth(0.26, 0.66, t)); lit.value = mix(FRONT, BACK - 4, smooth(0.36, 0.97, t)); if (t >= 1) arrive();
+  }
 
   // ---- Pointer: drag to look, press to walk or to take a book ----
   let drag = null;
   canvas.addEventListener('pointerdown', e => { if (!inside || e.button) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (!inside) return;
-    if (drag?.id === e.pointerId) { const dx = e.clientX - drag.x; const dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6 && !open) { trip = null; const k = (camera.fov * Math.PI) / 180 / canvas.clientHeight * 1.25; want.yaw += dx * k; want.pitch = clamp(want.pitch + dy * k, -0.75, 1.25); setHover(null); dirty = true; } return; }
-    if (e.pointerType === 'mouse' && !open) { aim(e.clientX, e.clientY); setHover(bookUnder(), e.clientX, e.clientY); }
+    if (drag?.id === e.pointerId) { const dx = e.clientX - drag.x; const dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6 && !open) { reading = false; trip = null; const k = (camera.fov * Math.PI) / 180 / canvas.clientHeight * 1.25; want.yaw += dx * k; want.pitch = clamp(want.pitch + dy * k, -0.75, 1.25); setHover(null); dirty = true; } return; }
+    if (e.pointerType === 'mouse' && !open && !trip) { aim(e.clientX, e.clientY); setHover(under(), e.clientX, e.clientY); }
   });
   const lift = e => { if (drag?.id !== e.pointerId) return; const tap = drag.far <= 6 && e.type === 'pointerup'; drag = null; if (tap) press(e.clientX, e.clientY); };
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift); canvas.addEventListener('pointerleave', () => { if (!drag) setHover(null); });
 
   // ---- Every frame ----
   const front = new T.Vector3(); const spot = new T.Vector3(); const facing = new T.Quaternion();
-  function pose(item, out, swing) { // out: 0 on the shelf, 1 in your hands. swing: how far the cover is open.
+  function pose(item, out, ajar) { // out: 0 on the shelf, 1 in your hands. ajar: how far the cover is open.
     const { book, home, hinge } = item; const p = smooth(0, 1, out);
-    camera.getWorldDirection(front); const near = camera.aspect < 0.8 ? 1.25 : 0.92; spot.copy(camera.position).addScaledVector(front, near); spot.y += 0.045; spot.x += Math.cos(camera.rotation.y) * BOOK.w * 0.5 * swing; spot.z -= Math.sin(camera.rotation.y) * BOOK.w * 0.5 * swing;
-    book.position.lerpVectors(home.position, spot, p); book.position.x -= item.s * item.lift * 0.09 * (1 - p); book.position.y += Math.sin(p * Math.PI) * 0.05;
-    book.quaternion.slerpQuaternions(home.rotation, facing.copy(camera.quaternion), p); hinge.rotation.y = -swing * 2.9;
+    camera.getWorldDirection(front); const near = camera.aspect < 0.8 ? 1.25 : 0.92; spot.copy(camera.position).addScaledVector(front, near); spot.y += 0.045; spot.x += Math.cos(camera.rotation.y) * BOOK.w * 0.5 * ajar; spot.z -= Math.sin(camera.rotation.y) * BOOK.w * 0.5 * ajar;
+    book.position.lerpVectors(home.position, spot, p); book.position.addScaledVector(item.n, item.lift * 0.09 * (1 - p)); book.position.y += Math.sin(p * Math.PI) * 0.05;
+    book.quaternion.slerpQuaternions(home.rotation, facing.copy(camera.quaternion), p); hinge.rotation.y = -ajar * 2.9;
   }
   function step(dt) {
     if (!held) { time.value += dt; clock += dt; }
     let moving = false;
-    if (trip) {
+    if (film) { roll(dt); moving = true; } else if (trip) {
       trip.t = Math.min(1, trip.t + dt / trip.for); const t = smooth(0, 1, trip.t); const p = trip.path.getPointAt(t); me.x = p.x; me.z = p.z;
       const tangent = trip.path.getTangentAt(clamp(t, 0.01, 0.99)); const along = Math.atan2(-tangent.x, -tangent.z); const settle = trip.length < 2.4 ? 1 : smooth(0.4, 0.95, trip.t);
       const course = along + turn(along, trip.yaw) * settle; me.yaw = trip.yaw0 + turn(trip.yaw0, course) * smooth(0, 0.35, trip.t); me.pitch = mix(trip.pitch0, trip.pitch, t); want.yaw = me.yaw; want.pitch = me.pitch; moving = true;
       if (trip.t >= 1) { const { done } = trip; trip = null; done?.(); }
-    } else if (!open) {
-      want.yaw -= keys.turn * dt * 1.7; want.pitch = clamp(want.pitch + keys.tilt * dt, -0.75, 1.25); const k = still ? 1 : 1 - Math.exp(-dt * 14); me.yaw += (want.yaw - me.yaw) * k; me.pitch += (want.pitch - me.pitch) * k;
+    } else if (!open && inside) {
+      if (reading && (keys.ahead || keys.side || keys.turn)) reading = false; want.yaw -= keys.turn * dt * 1.7; want.pitch = clamp(want.pitch + keys.tilt * dt, -0.75, 1.25); const k = still ? 1 : 1 - Math.exp(-dt * 14); me.yaw += (want.yaw - me.yaw) * k; me.pitch += (want.pitch - me.pitch) * k;
       const run = Math.hypot(keys.ahead, keys.side) || 1; const tx = ((-Math.sin(me.yaw) * keys.ahead + Math.cos(me.yaw) * keys.side) / run) * 3.1; const tz = ((-Math.cos(me.yaw) * keys.ahead - Math.sin(me.yaw) * keys.side) / run) * 3.1; const e = still ? 1 : 1 - Math.exp(-dt * 9); pace.x += (tx - pace.x) * e; pace.z += (tz - pace.z) * e;
       if (Math.hypot(pace.x, pace.z) > 0.01) { [me.x, me.z] = free(me.x + pace.x * dt, me.z + pace.z * dt); moving = true; }
       if (Math.abs(want.yaw - me.yaw) + Math.abs(want.pitch - me.pitch) > 1e-4) moving = true;
     }
-    // Before you walk in, the view drifts a little.
-    const idle = inside || held ? 0 : 1; camera.position.set(me.x + Math.sin(clock * 0.13) * 0.35 * idle, EYE, me.z); camera.rotation.set(me.pitch, me.yaw + Math.sin(clock * 0.1) * 0.05 * idle, 0); camera.updateMatrixWorld();
+    camera.position.set(me.x, EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0); camera.updateMatrixWorld();
     for (const item of kept) { const to = item === hover ? 1 : 0; if (Math.abs(item.lift - to) > 0.002 && open?.item !== item) { item.lift += (to - item.lift) * (still ? 1 : 1 - Math.exp(-dt * 12)); if (!returning.has(item)) pose(item, 0, 0); item.face.emissiveIntensity = 0.36 + item.lift * 0.3; moving = true; } }
     if (open && open.state !== 'walking') { const was = open.t; open.t = Math.min(1, open.t + dt / 1.15); pose(open.item, open.t / 0.6 > 1 ? 1 : open.t / 0.6, smooth(0.5, 1, open.t)); if (was < 1) moving = true; else if (open.told && open.item.book.visible && (open.shown = (open.shown || 0) + dt) > 0.4) { open.item.book.visible = false; dirty = true; } if (open.t >= 0.86 && !open.told) { open.told = true; on.opened?.(open.item.entry); } }
     for (const item of returning) { item.t = still ? 0 : Math.max(0, (item.t || 0) - dt / 0.8); pose(item, Math.min(1, item.t / 0.6), smooth(0.5, 1, item.t)); if (item.t <= 0) { returning.delete(item); item.lift = 0; pose(item, 0, 0); } moving = true; }
-    if (!held) { bob(); globe.rotation.y += dt * 0.06; lamps.forEach((l, i) => { l.intensity = l.userData.base * (1 + 0.05 * Math.sin(clock * 7.3 + i * 2) * Math.sin(clock * 3.1 + i)); }); }
+    if (!held) { bob(); globe.rotation.y += dt * 0.06; kindle(); }
     return moving;
   }
   const flip = new T.Matrix4().makeScale(1, -1, 1);
   function draw() {
     if (mirror && mirrorOn.value) {
       mirrorCamera.projectionMatrix.copy(camera.projectionMatrix); mirrorCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse); mirrorCamera.matrixWorld.copy(flip).multiply(camera.matrixWorld).multiply(flip); mirrorCamera.matrixWorldInverse.copy(mirrorCamera.matrixWorld).invert();
-      floor.visible = runner.visible = false; const exposure = renderer.toneMapping; renderer.toneMapping = 0; renderer.setRenderTarget(mirror); renderer.render(scene, mirrorCamera); renderer.setRenderTarget(null); renderer.toneMapping = exposure; floor.visible = runner.visible = true;
+      floor.visible = runner.visible = ground.visible = false; const exposure = renderer.toneMapping; renderer.toneMapping = 0; renderer.setRenderTarget(mirror); renderer.render(scene, mirrorCamera); renderer.setRenderTarget(null); renderer.toneMapping = exposure; floor.visible = runner.visible = ground.visible = true;
     }
     renderer.render(scene, camera); dirty = false;
   }
@@ -586,15 +620,23 @@ outgoingLight+=seen*(.07+.62*pow(1.-facing,3.))*mirrorOn;
 
   return {
     canvas,
-    enter() { inside = true; dirty = true; }, leave() { inside = false; Object.assign(keys, { ahead: 0, side: 0, turn: 0, tilt: 0 }); shut(); dirty = true; },
-    keys, walkTo, shut,
-    /** Opens a book by its id, or the one you are looking at. */
-    take(id) { const item = id ? kept.find(k => k.entry.id === id) : null; if (item) { take(item); return true; } const r = canvas.getBoundingClientRect(); aim(r.left + r.width / 2, r.top + r.height / 2); let best = bookUnder(); if (!best) { let near = 0.3; for (const k of kept) { const to = k.home.position.clone().sub(camera.position); const far = to.length(); const off = to.normalize().angleTo(camera.getWorldDirection(new T.Vector3())); if (far < 6 && off < near) { near = off; best = k; } } } if (best) take(best); return Boolean(best); },
+    keys, walkTo, toBook, toStart, shut, intro,
+    /** Straight inside, with no film. */
+    skipTo: arrive,
+    /** The rest of the way in, quickly. */
+    skip() { if (film) film.rate = Math.max(film.rate, (1 - film.t) / 0.9); },
+    /** Opens a book by its id, or the one you are looking at (the great book too). */
+    take(id) {
+      if (film) return false; const item = id ? kept.find(k => k.entry.id === id) : null; if (item) { take(item); return true; }
+      const r = canvas.getBoundingClientRect(); aim(r.left + r.width / 2, r.top + r.height / 2); const hit = under(); let best = hit?.item || null; if (hit?.great) { toBook(); return true; }
+      if (!best) { let near = 0.3; const ahead = camera.getWorldDirection(new T.Vector3()); for (const k of kept) { const to = k.home.position.clone().sub(camera.position); const far = to.length(); const off = to.normalize().angleTo(ahead); if (far < 5 && off < near) { near = off; best = k; } } }
+      if (best) take(best); else if (Math.hypot(me.x, me.z - GREAT.z) < 5 && Math.cos(me.yaw) > 0.8 && me.z > GREAT.z) { toBook(); return true; } return Boolean(best);
+    },
     hold(value) { held = still || value; dirty = true; },
     run(value) { if (value === running) return; running = value; if (value) { last = performance.now(); requestAnimationFrame(frame); } },
     /** For taking stills and for tests: put the eye somewhere and draw one frame there. */
-    look(p) { Object.assign(me, p); want.yaw = me.yaw; want.pitch = me.pitch; trip = null; step(0); draw(); },
-    stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: slow, quality, mirror: mirrorOn.value, bays: bays.length, books: kept.length, at: { ...me } }),
+    look(p) { Object.assign(me, p); want.yaw = me.yaw; want.pitch = me.pitch; trip = null; film = null; swing(p.door ?? 1); lit.value = p.lit ?? BACK - 4; inside = true; kindle(); step(0); draw(); },
+    stats: () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ms: slow, quality, mirror: mirrorOn.value, cases: cases.length, books: kept.length, at: { ...me } }),
     dispose() { running = false; resize.disconnect(); renderer.dispose(); canvas.remove(); },
   };
 }

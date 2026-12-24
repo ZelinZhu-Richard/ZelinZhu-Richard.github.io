@@ -23,6 +23,7 @@ const STATIC_PAGE = 'static/index.html';
 const ZOOM_PAGE = 'art/zoom/index.html';
 // "Dark Horses" (workspace/heima) likewise loads only its own files, on its page and as the homepage's opening.
 const HEIMA_PAGE = 'art/heima/index.html';
+const COMMONPLACE_PAGE = 'blog/commonplace/index.html';
 for (const { file } of files) {
   const folded = file.toLowerCase();
   if (seen.has(folded)) errors.push(`Case-sensitive filename collision: ${file}`);
@@ -93,7 +94,7 @@ for (const [file, text] of documents) {
   // The captured agency homepage is retired: nothing built may name it (THIRD_PARTY.md and asset-manifest.json do not ship).
   if (/noomo/i.test(text) || /\/cases\/|videos\/cases/.test(text)) errors.push(`Obsolete agency content in ${file}`);
   if (file.endsWith('.html')) {
-    if (file === HEIMA_PAGE || file === STATIC_PAGE || file === ZOOM_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`${file === ZOOM_PAGE ? 'The zoom piece' : file === HEIMA_PAGE ? 'Dark Horses' : 'The static page'} must not load the shark background: ${file}`); }
+    if (file === COMMONPLACE_PAGE || file === HEIMA_PAGE || file === STATIC_PAGE || file === ZOOM_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`${file === ZOOM_PAGE ? 'The zoom piece' : file === COMMONPLACE_PAGE ? 'Commonplace' : file === HEIMA_PAGE ? 'Dark Horses' : 'The static page'} must not load the shark background: ${file}`); }
     else if (!text.includes('id="ascii-sharks-background"') || !text.includes('href="/ascii-sharks/background.css"') || !text.includes('src="/ascii-sharks/background.js"')) errors.push(`Shared shark background missing: ${file}`);
     // The owner requested Choices remain unlisted, alongside the existing private HQ shell.
     if (file === 'hq/index.html' || file === 'choices/index.html') { if (!/<meta name="robots" content="noindex, nofollow">/.test(text)) errors.push(`Unlisted page must be noindex: ${file}`); }
@@ -146,7 +147,7 @@ for (const file of ['claudes.js', 'scenes.js', 'days.js', 'claudes.css', ...['sn
 for (const dir of ['now/', 'experiments/']) if ([...names].some(n => n.startsWith(dir))) errors.push(`Retired page still built: /${dir}`);
 for (const file of ['choices/index.html', 'choices/style.css', 'choices/tree.js']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 // The palette, the colophon it falls back to, the share cards and the feed.
-for (const file of ['palette/palette.js', 'palette/search.js', 'palette/notfound.js', 'palette/palette.css', 'palette/index.js', 'colophon/index.html', 'colophon/style.css', 'og/site.png', 'og/about.png', 'og/projects.png', 'og/research.png', 'og/fun.png', 'og/flash.png', 'og/blog.png', 'og/daily.png', 'og/work.png', 'og/skills.png', 'og/stars.png', 'og/research-stack.png', 'og/colophon.png', 'blog/feed.xml', 'blog/commonplace/index.html', 'blog/commonplace/library.js', 'blog/commonplace/vendor/three.js', 'blog/commonplace/vendor/THREE-LICENSE.txt', 'blog/commonplace/art/library.webp']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+for (const file of ['palette/palette.js', 'palette/search.js', 'palette/notfound.js', 'palette/palette.css', 'palette/index.js', 'colophon/index.html', 'colophon/style.css', 'og/site.png', 'og/about.png', 'og/projects.png', 'og/research.png', 'og/fun.png', 'og/flash.png', 'og/blog.png', 'og/daily.png', 'og/work.png', 'og/skills.png', 'og/stars.png', 'og/research-stack.png', 'og/colophon.png', 'blog/feed.xml', 'blog/commonplace/index.html', 'blog/commonplace/style.css', 'blog/commonplace/chapter.css', 'blog/commonplace/commonplace.js', 'blog/commonplace/leaves.js', 'blog/commonplace/library.js', 'blog/commonplace/vendor/three.js', 'blog/commonplace/vendor/THREE-LICENSE.txt', 'blog/commonplace/art/library.webp', 'blog/commonplace/art/doors.webp']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 // The index the palette ships must never point at an unlisted page (it is JavaScript, so the HTML link checks do not
 // see it). Destinations only: a blog post may have "duke" in its title or slug.
 if (/"href":\s*"\/(?:choices|duke|hq|repolarisdm)(?:[\/?#"])/.test(documents.get('palette/index.js') || '')) errors.push('Unlisted page listed in palette/index.js');

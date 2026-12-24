@@ -68,7 +68,6 @@ await buildClaudes('dist');
 await buildSkills('dist');
 await buildRepolarisdm('dist');
 await buildBlog('dist');
-await buildCommonplace('dist');
 await buildColophon('dist');
 await buildChoices('dist');
 await buildDaily('dist');
@@ -99,6 +98,9 @@ const zoomProblems = await buildZoom('dist');
 // "Dark Horses" (/art/heima/, workspace/heima): the ink film's own page, and the same film as the homepage's opening (added to
 // dist/index.html outside the Nuxt root). Also after the sharks' pass and before the share cards.
 await buildHeima('dist');
+// "Commonplace" (/blog/commonplace/, workspace/commonplace): the library, a full-window page of its own. Also after the
+// sharks' pass and before the share cards.
+await buildCommonplace('dist');
 await buildOg('dist');
 await writeFile('dist/.nojekyll', '');
 const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/art/heima/', '/fun/', '/blog/', '/blog/commonplace/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/github/stars/', ...researchUrls, '/static/'];
