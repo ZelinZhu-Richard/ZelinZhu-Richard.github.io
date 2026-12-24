@@ -7,6 +7,10 @@ for Argon2id. The blog's own `package.json` and lockfile pin the npm release. Th
 JavaScript modules in `workspace/blog/noble/` and their [MIT license](workspace/blog/noble/LICENSE)
 ship at `/blog/noble/`. The blog build verifies the files against a SHA-256 digest before copying them.
 
+## Commonplace
+
+The library at `/blog/commonplace/` uses [three.js 0.187.0](https://threejs.org/), MIT, © 2010-2026 three.js authors. `workspace/commonplace/vendor/three.js` is a bundle of the parts it uses, made by `workspace/commonplace/vendor.mjs` from the npm release its lockfile pins; the license ships beside it as `THREE-LICENSE.txt`, and the build checks the bundle's SHA-256 digest. The hall itself has no downloaded models or pictures. The entries paraphrase or briefly quote the sources they link to.
+
 ## Homepage and Contact page
 
 The homepage (`/`) and the Contact page (`/contacts/`) are Richard’s own Nuxt and Vue project in `workspace/home/`. It is built ahead of time with `npm run home` (in `workspace/home/`), and the output in `workspace/home/release/` is committed. The site build checks the release stamp and copies it; CI never runs Nuxt. The pages bundle these libraries, at the versions pinned in `workspace/home/package.json`:

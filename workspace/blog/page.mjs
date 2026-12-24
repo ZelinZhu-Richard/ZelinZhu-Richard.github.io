@@ -4,6 +4,7 @@ import { PARTS } from '../stones/parts.mjs';
 import { pageScale } from '../../site/ornament.mjs';
 import { chapter, escape, heroScene, opening, two, word } from '../../site/instrument.mjs';
 import { SLUG, checkBox } from './box.js';
+import { commonplaceChapter } from '../commonplace/page.mjs';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // The index's eyebrow is the blog's place among the seven sections, as the menu numbers them ("06 / 07").
 const PART = PARTS.findIndex(p => p.id === 'blog') + 1;
@@ -63,6 +64,7 @@ export function checkPosts(posts) {
     if ('locked' in post) checkedBox(post);
     for (const key of ['slug', 'title', 'date', 'summary', 'locked' in post ? 'locked' : 'body']) if (!post[key]) throw new Error(`Blog post ${post.slug || '?'} is missing ${key}`);
     if (!SLUG.test(post.slug)) throw new Error(`Blog slug "${post.slug}" must be lowercase letters, digits and hyphens`);
+    if (post.slug === 'commonplace') throw new Error('Blog slug "commonplace" is the library’s address (workspace/commonplace)');
     if (!DATE.test(post.date)) throw new Error(`Blog post ${post.slug} date must be YYYY-MM-DD`);
     if (!KINDS.has(post.kind)) throw new Error(`Blog post ${post.slug} kind must be left out or 'tip'`);
     for (const name of [post.icon, post.egg?.sticker, ...Object.values(post.stickers || {})].filter(Boolean)) if (!STICKERS.includes(name)) throw new Error(`Blog post ${post.slug}: there is no sticker "${name}"`);
@@ -89,16 +91,17 @@ ${sticker(iconOf(p), 'blog-row-icon', 64)}
 const count = (n, one) => `${word(n)} ${n === 1 ? one : `${one}s`}, newest first.`;
 
 // The index: the opening (title, lede, the feed) beside the illustration, then 06.1 Posts and, once there is a tip,
-// 06.2 Tips.
+// 06.2 Tips, then Commonplace (workspace/commonplace), the quotes and methods, numbered after them.
 export function blogIndex(entries) {
   const all = checkPosts(entries);
   const list = all.filter(p => p.kind !== 'tip');
   const tips = all.filter(p => p.kind === 'tip');
   const dial = `${two(PART)}.1`;
   const tipDial = `${two(PART)}.2`;
+  const shelfDial = `${two(PART)}.${tips.length ? 3 : 2}`;
   // An empty Posts chapter says so in its lead; otherwise the lead counts the posts.
   const lead = list.length ? count(list.length, 'post') : 'No posts yet. The first ones are on the way.';
-  const scale = [{ id: 'posts', n: dial, name: 'Posts' }, ...(tips.length ? [{ id: 'tips', n: tipDial, name: 'Tips' }] : [])];
+  const scale = [{ id: 'posts', n: dial, name: 'Posts' }, ...(tips.length ? [{ id: 'tips', n: tipDial, name: 'Tips' }] : []), { id: 'commonplace', n: shelfDial, name: 'Commonplace' }];
   return `${pageScale(scale)}
 ${opening({
     id: 'blog-title',
@@ -109,7 +112,8 @@ ${opening({
     art: BLOG_HERO,
   })}
 ${chapter(dial, 'posts', 'Posts', rowsOf(list), { lead })}${tips.length ? `
-${chapter(tipDial, 'tips', 'Tips', rowsOf(tips), { lead: count(tips.length, 'tip') })}` : ''}`;
+${chapter(tipDial, 'tips', 'Tips', rowsOf(tips), { lead: count(tips.length, 'tip') })}` : ''}
+${commonplaceChapter(shelfDial)}`;
 }
 
 // A post: a smaller opening (the date in the eyebrow, the title, the summary as its lede) with the page icon beside it

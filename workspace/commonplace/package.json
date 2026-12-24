@@ -1,0 +1,8 @@
+{
+  "name": "commonplace",
+  "private": true,
+  "type": "module",
+  "description": "Pins the three.js that vendor/three.js is bundled from. The site build needs no install.",
+  "scripts": { "vendor": "node vendor.mjs" },
+  "devDependencies": { "esbuild": "0.25.0", "three": "0.187.0" }
+}

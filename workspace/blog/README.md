@@ -51,6 +51,11 @@ A tip is a short post. Add it to `TIPS` in `tips.mjs`, with the same fields as a
 chapter on `/blog/`, 06.2 Tips (shown once there is a tip), its page's eyebrow reads "Blog · Tip", and it goes into
 the feed, the sitemap and the homepage panel like any post. Slugs are shared: a tip and a post can't use the same one.
 
+## Commonplace
+
+The index's last chapter, and the page `/blog/commonplace/`, hold quotes and methods from other people. They are not posts and are
+not in the feed: see [`workspace/commonplace/`](../commonplace/README.md).
+
 ## Feed
 
 `/blog/feed.xml` is an RSS 2.0 feed of every post, newest first, with the full post body. The build

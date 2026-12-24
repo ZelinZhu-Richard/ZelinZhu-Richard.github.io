@@ -60,6 +60,8 @@ function publicIndex() {
       group: 'Writing',
       items: [
         ...posts.map(p => ({ title: p.title, hint: `${formatDate(p.date)} · ${p.summary}`, href: postPath(p) })),
+        // workspace/commonplace
+        { title: 'Commonplace', hint: 'Quotes and methods on tech and startups, as a night library you can walk through.', href: '/blog/commonplace/', keywords: 'quotes library books startup methods founders bookshelf thoughts' },
         { title: 'RSS feed', hint: 'New blog posts, delivered to a feed reader.', href: '/blog/feed.xml', keywords: 'subscribe atom rss' },
       ],
     },

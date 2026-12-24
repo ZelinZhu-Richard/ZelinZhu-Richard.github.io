@@ -16,6 +16,7 @@ import { videoPage } from '../workspace/video/page.mjs';
 import { sunflowerPage } from '../workspace/video/sunflower.mjs';
 import { blogIndex, blogPost, checkPosts, postPath } from '../workspace/blog/page.mjs';
 import { POSTS } from '../workspace/blog/entries.mjs';
+import { COMMONPLACE_DESCRIPTION, COMMONPLACE_PATH, COMMONPLACE_TITLE, commonplacePage } from '../workspace/commonplace/page.mjs';
 import { choicesPage } from '../workspace/choices/page.mjs';
 import { PARTS, stoneNav } from '../workspace/stones/parts.mjs';
 import { indexGroup, indexItem } from '../workspace/palette/index.mjs';
@@ -609,7 +610,9 @@ export function pages(entries = POSTS) {
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
     ['video/sunflower/index.html',frame('/video/sunflower/','Sunflower — Video','Sunflower: a 51-second vertical music edit by Richard Zhu, made entirely in code with Blender and three.js, about a masked hero swinging across a city at night.',videoShell(sunflowerPage, 'sunflower-title', 'opening--compact'),{ image: '/video/assets/sunflower-card.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
     ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Dark Horses, a Chinese ink landscape animated in code; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; a living portrait of him drawn in code; and ten small pixel Claudes.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: ['/portrait/portrait.css', CLAUDES_ASSETS.stylesheet], script: ['/portrait/about.js', CLAUDES_ASSETS.script], ...instrument('art') })],
-    ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css', ...instrument('blog') })],
+    ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: ['/blog/style.css', `${COMMONPLACE_PATH}style.css`], ...instrument('blog') })],
+    // workspace/commonplace: the quotes and methods, as a library to walk through and a catalogue.
+    ['blog/commonplace/index.html',frame(COMMONPLACE_PATH,COMMONPLACE_TITLE,COMMONPLACE_DESCRIPTION,commonplacePage(),{ stylesheet: ['/blog/style.css', `${COMMONPLACE_PATH}style.css`], script: `${COMMONPLACE_PATH}commonplace.js`, ...instrument('blog') })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css', ...(p.locked ? { script: '/blog/unlock.js' } : {}), type: 'article', ...instrument('blog') })]),
     ['colophon/index.html',frame('/colophon/','Colophon',COLOPHON_DESCRIPTION,colophonPage(),{ stylesheet: '/colophon/style.css', ...instrument('page') })],
     // Unlisted, on the older look, exactly as it was (AGENTS.md).
