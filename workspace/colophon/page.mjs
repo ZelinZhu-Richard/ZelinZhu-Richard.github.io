@@ -66,6 +66,11 @@ const CREDITS = [
     links: [['/art/zoom/', 'Richard, All the Way Down']],
   },
   {
+    name: 'The ten Claudes',
+    text: 'The pixel scenes at the end of Art are fan art of the small Claude character by Anthropic, who did not make or endorse them. They are drawn and animated in code written for this site.',
+    links: [['/art/#claudes', 'Ten Claudes']],
+  },
+  {
     name: 'Hand and pose tracking',
     text: 'The camera toys use Google’s MediaPipe, and Paper Piano also uses OpenCV.js. Both run in your browser; no video is uploaded.',
   },
