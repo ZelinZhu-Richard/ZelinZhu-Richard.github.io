@@ -40,6 +40,8 @@ Richard, All the Way Down at `/art/zoom/` is a picture that zooms in for ever: e
 
 Dark Horses at `/art/heima/` is a twelve-second Chinese ink landscape animated in code (乾坤未定，你我皆是黑马), and the homepage's opening: `workspace/heima/build.mjs` adds it to the built `index.html`, outside the Nuxt app, so `workspace/home/` does not change. It plays once per browser session; `/?intro=1` plays it again and `/?intro=0` leaves it out. See [workspace/heima/README.md](workspace/heima/README.md).
 
+Beat Backprop at `/backprop/` is a neural network with every weight, slope and line of code on show: train it by hand for 15 seconds, step through backpropagation, or let it run. The same code learns a vision, a language and a reinforcement learning job, and `/backprop/?demo=1` plays all three. See [workspace/backprop/README.md](workspace/backprop/README.md).
+
 The Colophon at `/colophon/` says how the site is made and credits what is borrowed. Its copy lives in `workspace/colophon/page.mjs`; the page counts on it are filled in by the build.
 
 Link previews use the 1200×630 cards in `workspace/og/cards/`. They are drawn by `npm run og` (a local Python script; it needs Pillow and the macOS system fonts) from `workspace/og/cards.json`, and committed. The build copies them and points each page’s `og:image` at its card; a page without its own card gets its section’s card or the site card. See [workspace/og/README.md](workspace/og/README.md).

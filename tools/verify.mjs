@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { BACKPROP_FILES } from '../workspace/backprop/build.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { extname } from 'node:path';
@@ -23,6 +24,8 @@ const STATIC_PAGE = 'static/index.html';
 const ZOOM_PAGE = 'art/zoom/index.html';
 // "Dark Horses" (workspace/heima) likewise loads only its own files, on its page and as the homepage's opening.
 const HEIMA_PAGE = 'art/heima/index.html';
+// "Beat Backprop" (workspace/backprop): only its own files.
+const BACKPROP_PAGE = 'backprop/index.html';
 for (const { file } of files) {
   const folded = file.toLowerCase();
   if (seen.has(folded)) errors.push(`Case-sensitive filename collision: ${file}`);
@@ -93,7 +96,7 @@ for (const [file, text] of documents) {
   // The captured agency homepage is retired: nothing built may name it (THIRD_PARTY.md and asset-manifest.json do not ship).
   if (/noomo/i.test(text) || /\/cases\/|videos\/cases/.test(text)) errors.push(`Obsolete agency content in ${file}`);
   if (file.endsWith('.html')) {
-    if (file === HEIMA_PAGE || file === STATIC_PAGE || file === ZOOM_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`${file === ZOOM_PAGE ? 'The zoom piece' : file === HEIMA_PAGE ? 'Dark Horses' : 'The static page'} must not load the shark background: ${file}`); }
+    if (file === BACKPROP_PAGE || file === HEIMA_PAGE || file === STATIC_PAGE || file === ZOOM_PAGE) { if (/ascii-sharks/.test(text)) errors.push(`${file === ZOOM_PAGE ? 'The zoom piece' : file === HEIMA_PAGE ? 'Dark Horses' : file === BACKPROP_PAGE ? 'Beat Backprop' : 'The static page'} must not load the shark background: ${file}`); }
     else if (!text.includes('id="ascii-sharks-background"') || !text.includes('href="/ascii-sharks/background.css"') || !text.includes('src="/ascii-sharks/background.js"')) errors.push(`Shared shark background missing: ${file}`);
     // The owner requested Choices remain unlisted, alongside the existing private HQ shell.
     if (file === 'hq/index.html' || file === 'choices/index.html') { if (!/<meta name="robots" content="noindex, nofollow">/.test(text)) errors.push(`Unlisted page must be noindex: ${file}`); }
@@ -330,6 +333,17 @@ for (const file of [STATIC_PAGE, 'static/static.css', 'static/life.js', ...['sha
   const home = documents.get('index.html') || '';
   if ((home.match(/id="heima-gate"/g) || []).length !== 1 || (home.match(/<div id="heima"/g) || []).length !== 1 || home.indexOf('<div id="heima"') > home.indexOf('id="__home"')) errors.push('The homepage must carry its opening once, before its root');
   if ((documents.get('contacts/index.html') || '').includes('heima-gate')) errors.push('Only the homepage has the opening');
+}
+// "Beat Backprop" (/backprop/, workspace/backprop/build.mjs): its files ship and it is in the sitemap. Its page says nothing
+// you type is sent anywhere, so its code names no other host and requests nothing. Fun and Art link it.
+{
+  for (const file of BACKPROP_FILES) if (!names.has(`backprop/${file}`)) errors.push(`Required output missing: backprop/${file}`);
+  if (!names.has('og/backprop.png')) errors.push('Required output missing: og/backprop.png');
+  if (!/<loc>https:\/\/zelinzhu-richard\.github\.io\/backprop\/<\/loc>/.test(documents.get('sitemap.xml') || '')) errors.push('Beat Backprop is not in the sitemap: /backprop/');
+  for (const [file, text] of documents) if (file.startsWith('backprop/') && /\.(?:js|css)$/.test(file) && (REMOTE.test(code(text).replace('http://www.w3.org/2000/svg', '')) || (file.endsWith('.js') ? REQUESTS.test(code(text)) : /@import|url\(/i.test(text)))) errors.push(`Another host or a request in ${file}`);
+  const text = documents.get(BACKPROP_PAGE) || '';
+  for (const [href, label] of [['/', 'Richard Zhu'], ['/fun/', 'Back to Fun'], ['/static/', 'Switch to static page']]) if (!text.includes(`href="${href}">${label}</a>`)) errors.push(`Beat Backprop needs its "${label}" link to ${href}`);
+  for (const page of ['fun/index.html', 'art/index.html']) if (!(documents.get(page) || '').includes('href="/backprop/"')) errors.push(`${page} must link Beat Backprop`);
 }
 // "Richard, All the Way Down" (/art/zoom/, workspace/zoom/build.mjs): the page, its stylesheet, the viewer and its maths,
 // eight scenes at 1536 x 1024, and its share card; in the sitemap. The page loads exactly its stylesheet and one module
