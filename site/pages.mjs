@@ -25,6 +25,7 @@ import { citeBlock } from '../workspace/cite/bibtex.mjs';
 import { paperPage, PAPER_PATH, PAPER_TITLE, PAPER_DESCRIPTION, PAPER_HEAD } from '../workspace/paper/page.mjs';
 import { pdfBytes } from '../workspace/paper/build.mjs';
 import { spotifyCard, SPOTIFY_ASSETS } from '../workspace/spotify/card.mjs';
+import { claudeOfTheDayBlock, claudeWall, CLAUDES_ASSETS } from '../workspace/claudes/page.mjs';
 import { ZOOM_PATH, ZOOM_TITLE, ZOOM_CREDIT, ZOOM_STILL } from '../workspace/zoom/page.mjs';
 
 export { escape, two, word, series, yearOf, link, rule, SCENES, SCENE_SMALL, HERO_KEYS, HERO_SIZES, HERO_SIZES_COMPACT, HERO_SIZES_FOLDER, heroScene, scenePicture, heroArt, crumbTrail, opening, readout, shot, artifact, TRACE_SVG };
@@ -291,7 +292,9 @@ const portraitFigure = ({ lazy = false } = {}) => `<div class="portrait-plate" d
 </div>`;
 
 // /art/ (04): Richard, All the Way Down (a full-window piece on its own page, /art/zoom/, workspace/zoom), the two
-// films (Sunflower, Neon Rain), then a second copy of the About page's living portrait, under a readout of the four. The still links to the piece
+// films (Sunflower, Neon Rain), then a second copy of the About page's living portrait, under a readout of the four, and
+// last the ten Claudes (workspace/claudes), one of whom stands under the intro each day and then follows the mouse. The
+// readout keeps its four ways in, as Fun's does; the page scale marks all five chapters. The still links to the piece
 // for a pointer only: "Open the piece" below is the one link a keyboard or a screen reader meets.
 const zoomBody = () => `<figure class="shot" data-reveal="rise">
 <span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -310,12 +313,14 @@ function artPage() {
     projectEntry(dial(3), rain),
     { id: 'portrait', dial: dial(4), name: 'Living portrait', value: 'Six styles, drawn in code', note: '2026 · JavaScript' },
   ];
-  return `${pageScale(entries.map(e => ({ id: e.id, n: e.dial, name: e.name })))}
+  const claudes = { id: 'claudes', dial: dial(5), name: 'Ten Claudes' };
+  return `${pageScale([...entries, claudes].map(e => ({ id: e.id, n: e.dial, name: e.name })))}
 ${opening({
     id: 'art-title',
     eyebrow: place('art'),
     title: 'Art',
-    lede: 'Things I make to look at: a picture that zooms in for ever, two short films, and a portrait of me drawn in code.',
+    lede: 'Things I make to look at: a picture that zooms in for ever, two short films, a portrait of me drawn in code, and ten small Claudes.',
+    after: claudeOfTheDayBlock(),
     art: SCENES.art,
   })}
 ${readout(entries, { variant: PARTS.findIndex(p => p.id === 'art') })}
@@ -326,6 +331,8 @@ ${instrumentChapter(dial(4), 'portrait', 'Living portrait', `<p data-reveal="lin
 <p data-reveal="lines">Between styles every stroke bursts outward as blue, purple and pink ink, then re-forms as the next one. The styles alternate between two selfies, and the second loop swaps them, so each style shows both poses. It is one small JavaScript module with no dependencies, and it loads only when you click.</p>
 <p data-reveal="rise">The same portrait lives on my <a href="/about/">About</a> page.</p>
 ${portraitFigure({ lazy: true })}`, { kicker: 'Code, 2026', lead: 'Click the photo and it turns into me drawn in code.' })}
+${instrumentChapter(claudes.dial, claudes.id, claudes.name, `<p data-reveal="lines">Click one and it stops to watch your mouse for a few seconds. One of them is the Claude of the day: it waits at the top of the page, then comes along with your mouse as you scroll.</p>
+<p data-reveal="lines">Every pixel is drawn in code. This is fan art of the little Claude character by Anthropic, who did not make or endorse it.</p>`, { kicker: 'Code, 2026', lead: 'Ten small Claudes, each busy with something.', after: claudeWall() })}
 ${related('More', `${link(ZOOM_PATH, ZOOM_TITLE)}${link('/video/sunflower/', 'Sunflower')}${link('/video/', 'Neon Rain')}${link('/fun/', 'Fun')}${link('/about/', 'About me')}`)}`;
 }
 
@@ -589,7 +596,7 @@ export function pages(entries = POSTS) {
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses, with links to their source. His own skills will be added here.',skillsPage,{ stylesheet: '/skills/style.css', ...instrument('page') })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
     ['video/sunflower/index.html',frame('/video/sunflower/','Sunflower — Video','Sunflower: a 51-second vertical music edit by Richard Zhu, made entirely in code with Blender and three.js, about a masked hero swinging across a city at night.',videoShell(sunflowerPage, 'sunflower-title', 'opening--compact'),{ image: '/video/assets/sunflower-card.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
-    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; and a living portrait of him drawn in code.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/portrait/portrait.css', script: '/portrait/about.js', ...instrument('art') })],
+    ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; a living portrait of him drawn in code; and ten small pixel Claudes.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: ['/portrait/portrait.css', CLAUDES_ASSETS.stylesheet], script: ['/portrait/about.js', CLAUDES_ASSETS.script], ...instrument('art') })],
     ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css', ...instrument('blog') })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css', ...(p.locked ? { script: '/blog/unlock.js' } : {}), type: 'article', ...instrument('blog') })]),
     ['colophon/index.html',frame('/colophon/','Colophon',COLOPHON_DESCRIPTION,colophonPage(),{ stylesheet: '/colophon/style.css', ...instrument('page') })],

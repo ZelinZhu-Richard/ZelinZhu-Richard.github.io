@@ -1,0 +1,28 @@
+/* The ten Claudes on /art/: the Claude of the day under the intro, the wall of scenes, and the one that floats. */
+.claude-day{margin-top:auto;padding-top:clamp(28px,5vh,56px);width:min(304px,100%)}
+.claude-scene{position:relative;display:block;width:100%;aspect-ratio:4/3;margin:0;padding:0;border:1px solid var(--line-strong);border-radius:0;background:var(--inset);overflow:hidden}
+.claude-scene :is(img,canvas){position:absolute;inset:0;display:block;width:100%;height:100%;image-rendering:pixelated}
+.claude-scene img{object-fit:cover;object-position:50% 100%}
+.claude-scene canvas{opacity:0}
+.claude-scene canvas.is-drawn{opacity:1}
+.claude-day p{margin:12px 0 0;font-family:var(--font-ui);font-size:15px;line-height:1.5;color:var(--muted)}
+.claude-day a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:.24em}
+.claude-wall{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 20px;min-width:0;margin:8px 0 0;padding:0;list-style:none}
+.claude-wall li{min-width:0;margin:0;padding:0}
+.claude-wall li:first-child{grid-column:1/-1}
+.claude-wall li:first-child .claude-scene{aspect-ratio:7/3}
+.claude-wall button{cursor:pointer;touch-action:manipulation}
+.claude-wall button:disabled{cursor:default;opacity:1}
+.claude-wall p{margin:10px 0 0;font-family:var(--font-ui);font-size:15px;line-height:1.45;color:var(--muted)}
+.claude-buddy{position:fixed;left:0;top:0;z-index:28;pointer-events:none;image-rendering:pixelated;will-change:transform}
+@media(hover:hover) and (pointer:fine){.claude-wall button:not(:disabled):hover{border-color:var(--accent)}}
+@media(max-width:899px){
+  .claude-wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}
+  .claude-wall li:last-child{grid-column:1/-1}
+  .claude-wall li:last-child .claude-scene{aspect-ratio:7/3}
+}
+@media(max-width:480px){
+  .claude-wall li:is(:first-child,:last-child) .claude-scene{aspect-ratio:4/3}
+  .claude-wall p{font-size:14px}
+}
+@media print{.claude-buddy,.claude-day{display:none}}
