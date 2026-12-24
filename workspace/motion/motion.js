@@ -952,11 +952,12 @@ export function boot(win = globalThis.window) {
 
   measure();
 
-  // ---- A visitor's pause for what moves by itself (WCAG 2.2.2): the sky's drift and, on About, the tag bubbles ----
+  // ---- A visitor's pause for what moves by itself (WCAG 2.2.2): the sky's drift, About's tag bubbles, Art's Claudes ----
   // A button at the end of the footer's last line (from 1280px, CORNER_GROUP, in the window's corner above the way to
-  // the static page), made only where something does move by itself: the sky once it runs and drifts, and the bubbles.
+  // the static page), made only where something does move by itself: the sky once it runs and drifts, the bubbles, and
+  // the Claudes.
   // Pressed (aria-pressed), it holds the sky still where it is and stops the bubbles (html.motion-held,
-  // which workspace/tag-bubbles/bubbles.js reads, and a 'motion-held' event on the document); the choice is kept for the
+  // which workspace/tag-bubbles/bubbles.js and workspace/claudes/claudes.js read, and a 'motion-held' event on the document); the choice is kept for the
   // next page (localStorage, where there is one). Under reduced motion nothing drifts, so there is no button.
   let held = false;
   try { held = win.localStorage?.getItem(HELD_KEY) === '1'; } catch { /* storage is optional */ }
@@ -964,9 +965,10 @@ export function boot(win = globalThis.window) {
   let liveSky = null;
   let toggle = null;
   const bubbles = Boolean(doc.querySelector('.experience .tags'));
+  const claudes = Boolean(doc.querySelector('[data-claudes]'));
   const offerPause = () => {
     if (reduce.matches) return;
-    const label = liveSky && bubbles ? 'Pause the sky and bubbles' : liveSky ? 'Pause the sky' : 'Pause the bubbles';
+    const label = `Pause the ${[liveSky && 'sky', bubbles && 'bubbles', claudes && 'Claudes'].filter(Boolean).join(' and ')}`;
     if (toggle) { toggle.textContent = label; return; }
     const foot = doc.querySelector('.footer-bottom');
     if (!foot) return;
@@ -991,7 +993,7 @@ export function boot(win = globalThis.window) {
     place();
     wide.addEventListener?.('change', place);
   };
-  if (bubbles) offerPause();
+  if (bubbles || claudes) offerPause();
 
   // ---- After the first paint and the load: the live sky, then Canvas UI ----
   const afterLoad = fn => {

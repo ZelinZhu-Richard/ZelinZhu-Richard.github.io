@@ -673,8 +673,9 @@ test('room: a quarter of a window between chapters on wide screens, and the phon
 const REBUILT = {
   'about/index.html': { hero: 'about', readout: 4, chapters: ['me', 'experience', 'tools', 'more'], section: '01' },
   'projects/index.html': { hero: 'projects', readout: 3, chapters: ['nexus-tensor-alpha', 'equalvoice', 'apex-analysis'], section: '02' },
-  // Art: Richard, All the Way Down (workspace/zoom), Dark Horses (workspace/heima), the two films and the portrait: five ways in.
-  'art/index.html': { hero: 'art', readout: 5, chapters: ['zoom', 'heima', 'sunflower', 'neon-rain', 'portrait'], section: '04' },
+  // Art: Richard, All the Way Down (workspace/zoom), Dark Horses (workspace/heima), the two films and the portrait: five
+  // ways in. The ten Claudes (workspace/claudes) are its sixth chapter.
+  'art/index.html': { hero: 'art', readout: 5, chapters: ['zoom', 'heima', 'sunflower', 'neon-rain', 'portrait', 'claudes'], section: '04' },
   // Fun's readout keeps its four ways in; Favourite songs (workspace/spotify) is its fifth chapter.
   'fun/index.html': { hero: 'fun', readout: 4, chapters: ['paper-piano', 'gym', 'domain-expansion', 'flash', 'songs'], section: '05' },
   'video/index.html': { hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },

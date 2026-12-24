@@ -16,7 +16,7 @@ export const HEIMA_CREDIT = 'Painted and animated in code: every mountain, horse
 export const HEIMA_DESCRIPTION = 'Dark Horses: a twelve-second ink landscape by Richard Zhu on the saying 乾坤未定，你我皆是黑马. One black horse breaks out of the mountains, and the mountains turn into a herd behind him.';
 export const HEIMA_STILL = Object.freeze({
   src: `${HEIMA_PATH}still.webp`,
-  width: 1536,
+  width: 1296,
   height: 864,
   alt: 'An ink painting on warm paper: a black horse with a small silver necklace gallops ahead of a herd that fades into mist, under pale mountains. Two columns of brush calligraphy and a red seal are at the upper right.',
 });

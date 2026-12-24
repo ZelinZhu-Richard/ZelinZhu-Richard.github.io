@@ -140,6 +140,8 @@ if (![...names].some(name => name.startsWith('_home/'))) errors.push('Homepage b
 for (const file of ['_nuxt/TTNeorisTrialRegular.CykOY4gR.ttf', '_nuxt/fonnts.com-theseasons-it.CUCq9ttA.otf']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
 for (const file of names) if (/^_nuxt\/[^/]+\.(?:js|css)$|^_nuxt\/builds\/|^(?:start\.js|local\.css|story\.js)$/.test(file)) errors.push(`Retired phoenix runtime file in output: ${file}`);
 for (const file of ['art/index.html', 'fun/index.html', 'blog/index.html', 'blog/style.css', 'tag-bubbles/bubbles.js', 'tag-bubbles/physics.js', 'tag-bubbles/bubbles.css', 'daily/index.html', 'daily/eggs/index.html', 'daily/vendor/supabase.js', 'daily/vendor/SUPABASE-LICENSE.txt', 'daily/vendor/manifest.json', 'daily/app/cloud.js', 'daily/app/cloud-config.js', 'hq/index.html']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);
+// The ten Claudes (workspace/claudes): the script and what it imports, the style, and a still of each scene.
+for (const file of ['claudes.js', 'scenes.js', 'days.js', 'claudes.css', ...['snowman', 'telescope', 'piano', 'pushups', 'noodles', 'sunflower', 'coding', 'fishing', 'sleeping', 'painting'].map(id => `stills/${id}.png`)]) if (!names.has(`claudes/${file}`)) errors.push(`Required output missing: claudes/${file}`);
 // Now and Experiments were retired when the menu became About, Projects, Research, Art, Fun, Blog, Daily.
 for (const dir of ['now/', 'experiments/']) if ([...names].some(n => n.startsWith(dir))) errors.push(`Retired page still built: /${dir}`);
 for (const file of ['choices/index.html', 'choices/style.css', 'choices/tree.js']) if (!names.has(file)) errors.push(`Required output missing: ${file}`);

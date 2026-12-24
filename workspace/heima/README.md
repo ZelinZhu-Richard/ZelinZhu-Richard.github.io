@@ -20,7 +20,7 @@ The times are `CUES` in `film.js`. The film is a function of time and window siz
 - `player.js`, `worker.js`: run the loop in a worker, so the homepage building its 3D scene cannot make it stutter, or on
   the page's own thread where a worker cannot draw.
 - `intro.js`, `intro.css`, and `INTRO_GATE` in `page.mjs`: the homepage's opening.
-- `page.mjs`, `page.js`, `page.css`: the Art page. `still.webp` is the finished painting, for no JavaScript and the card.
+- `page.mjs`, `page.js`, `page.css`: the Art page. `still.webp` is the finished painting, cropped to 3:2 so the horse and the words both fit, for no JavaScript, the Art page and the card.
 - `assets/`: painted maps, about 0.65 MB. They hold ink density, not colour. `data.js` is written with them.
 - `build.mjs`: copies all of it to `dist/art/heima/` and adds the opening to `dist/index.html`.
 

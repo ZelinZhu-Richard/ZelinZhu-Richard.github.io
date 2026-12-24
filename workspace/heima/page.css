@@ -31,7 +31,7 @@ button{font:inherit;color:inherit}
 @media(hover:hover){.bar-nav a:hover,.about summary:hover,.controls button:hover,.corner-link:hover{color:var(--ink)}}
 
 /* the finished painting, as a picture: without JavaScript, or where the film cannot be drawn */
-.still{margin:0 auto;max-width:1536px}
+.still{margin:0 auto;max-width:1296px}
 .still img{display:block;width:100%;height:auto}
 .still figcaption{padding:12px var(--gutter-r) 32px var(--gutter);color:var(--muted)}
 
