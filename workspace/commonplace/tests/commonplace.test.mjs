@@ -20,7 +20,7 @@ test('the shipped entries are publishable, and every one links to where it was r
 });
 
 test('a bad entry fails the build, and says why', () => {
-  for (const [over, why] of [[{ id: 'Bad Id' }, /id must be/], [{ id: 'book' }, /one the page uses/], [{ id: 'startups' }, /used twice/], [{ kind: 'saying' }, /kind must be/], [{ topic: 'cooking' }, /no topic "cooking"/], [{ title: 'x'.repeat(33) }, /longer than 32/], [{ text: '' }, /text is missing/], [{ steps: [] }, /steps/], [{ added: '2026-02-31' }, /real day/], [{ added: 'today' }, /real day/], [{ person: '' }, /person is missing/], [{ source: undefined }, /source is missing/], [{ source: { title: 'A', url: 'javascript:alert(1)' } }, /full url/], [{ sorce: {} }, /no field "sorce"/]]) assert.throws(() => checkEntries([entry(over)]), why, JSON.stringify(over));
+  for (const [over, why] of [[{ id: 'Bad Id' }, /id must be/], [{ id: 'book' }, /one the page uses/], [{ id: 'startups' }, /used twice/], [{ kind: 'saying' }, /kind must be/], [{ topic: 'cooking' }, /no topic "cooking"/], [{ title: 'x'.repeat(33) }, /longer than 32/], [{ text: '' }, /text is missing/], [{ steps: [] }, /steps/], [{ parts: [{ person: 'Ada' }] }, /parts/], [{ added: '2026-02-31' }, /real day/], [{ added: 'today' }, /real day/], [{ person: '' }, /person is missing/], [{ source: undefined }, /source is missing/], [{ source: { title: 'A', url: 'javascript:alert(1)' } }, /full url/], [{ sorce: {} }, /no field "sorce"/]]) assert.throws(() => checkEntries([entry(over)]), why, JSON.stringify(over));
   assert.throws(() => checkEntries([entry(), entry()]), /used twice/);
   assert.doesNotThrow(() => checkEntries([entry({ kind: 'thought', person: undefined, source: undefined })]), 'a thought of my own needs neither');
 });
@@ -47,6 +47,11 @@ test('the great book says what this is and how to read it, then holds every entr
   assert.ok(at('A commonplace book is') < at('Read it here') && at('Read it here') < at('Or walk around') && at('Or walk around') < at('id="contents"'));
   for (const e of ENTRIES) assert.ok(at(`href="#${e.id}"`) < at(`id="${e.id}"`), e.id);
   for (const t of shelves()) assert.ok(html.includes(`<a href="#${t.id}">`) && html.includes(`id="${t.id}"`), t.id);
+});
+
+test('a book that compares people names them on its cover and in the contents, and says who told it', () => {
+  const html = commonplacePage([entry({ parts: [{ person: 'Grace', way: 'try <it>', text: 'One.' }, { person: 'Alan', way: 'prove it', text: 'Two.' }] })]);
+  assert.match(html, /data-person="Grace, Alan"/); assert.match(html, /<span>Grace, Alan<\/span><\/li>/); assert.match(html, /<dt>Grace: <span>try &lt;it&gt;<\/span><\/dt><dd>One\.<\/dd>/); assert.match(html, /Told by Ada &amp; Co/);
 });
 
 test('the Blog index links every shelf; a post cannot take the library’s address', () => {

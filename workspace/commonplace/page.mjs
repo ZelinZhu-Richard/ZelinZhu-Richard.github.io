@@ -14,7 +14,7 @@ export const STATIC_LINK = '<a class="corner-link" href="/static/">Switch to sta
 export const KINDS = Object.freeze({ quote: 'Quote', method: 'Method', thought: 'My thought' });
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const KEYS = new Set(['id', 'kind', 'topic', 'title', 'person', 'role', 'source', 'text', 'steps', 'note', 'added']);
+const KEYS = new Set(['id', 'kind', 'topic', 'title', 'person', 'role', 'source', 'text', 'parts', 'steps', 'note', 'added']);
 // Ids the page itself uses.
 const RESERVED = new Set(['main', 'book', 'contents', 'cp-title', 'cp-contents-title', 'cp-reader-title']);
 const realDay = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && new Date(`${iso}T00:00:00Z`).toISOString?.().slice(0, 10) === iso;
@@ -34,6 +34,7 @@ export function checkEntries(entries, topics = TOPICS) {
     if (!e.title || e.title.length > 32) fail('title is missing or longer than 32 characters (it is stamped on a cover)');
     if (!e.text || !paragraphs(e).every(p => typeof p === 'string' && p.trim())) fail('text is missing');
     if (e.steps && !(Array.isArray(e.steps) && e.steps.length && e.steps.every(s => typeof s === 'string' && s.trim()))) fail('steps must be a list of sentences');
+    if (e.parts && !(Array.isArray(e.parts) && e.parts.length && e.parts.every(p => ['person', 'way', 'text'].every(k => typeof p[k] === 'string' && p[k].trim())))) fail('parts must be a list of { person, way, text }');
     let day = false;
     try { day = realDay(e.added); } catch { /* not a date at all */ }
     if (!day) fail('added must be a real day, YYYY-MM-DD');
@@ -48,6 +49,8 @@ export function checkEntries(entries, topics = TOPICS) {
 /** The topics that have entries, in order, each with its entries in the order they were added to the file. */
 export const shelves = (entries = ENTRIES, topics = TOPICS) =>
   topics.map(t => ({ ...t, entries: entries.filter(e => e.topic === t.id) })).filter(t => t.entries.length);
+/** Whose ideas a book holds: the people in its parts, or its one person. Stamped on the cover and listed in the contents. */
+export const whose = e => (e.parts ? e.parts.map(p => p.person).join(', ') : e.person || '');
 const books = n => `${word(n)} ${n === 1 ? 'book' : 'books'}`;
 const source = e => (e.source ? `<p class="cp-source">From ${link(e.source.url, e.source.title)}${e.source.year ? `, ${e.source.year}` : ''}</p>` : '');
 
@@ -71,16 +74,17 @@ const waysLeaf = `<section class="cp-leaf cp-leaf--ways" aria-label="Two ways to
 const contentsLeaf = list => `<section class="cp-leaf cp-leaf--contents" id="contents" aria-labelledby="cp-contents-title">
 <h2 id="cp-contents-title">On the shelves</h2>
 ${list.map(t => `<h3><a href="#${t.id}">${escape(t.name)}</a> <span>${books(t.entries.length)}</span></h3>
-<ol>${t.entries.map(e => `<li><a href="#${e.id}">${escape(e.title)}</a>${e.person ? ` <span>${escape(e.person)}</span>` : ''}</li>`).join('')}</ol>`).join('\n')}
+<ol>${t.entries.map(e => `<li><a href="#${e.id}">${escape(e.title)}</a>${whose(e) ? ` <span>${escape(whose(e))}</span>` : ''}</li>`).join('')}</ol>`).join('\n')}
 </section>`;
-const entryLeaf = (topic, first) => e => `<article class="cp-leaf cp-entry" id="${e.id}" data-kind="${e.kind}" data-topic="${topic.id}"${e.person ? ` data-person="${escape(e.person)}"` : ''} aria-labelledby="${e.id}-title">
+const entryLeaf = (topic, first) => e => `<article class="cp-leaf cp-entry" id="${e.id}" data-kind="${e.kind}" data-topic="${topic.id}"${whose(e) ? ` data-person="${escape(whose(e))}"` : ''} aria-labelledby="${e.id}-title">
 <p class="cp-head"${e === first ? ` id="${topic.id}"` : ''}>${escape(topic.name)}</p>
 <p class="cp-kind">${KINDS[e.kind]}</p>
 <h2 id="${e.id}-title">${escape(e.title)}</h2>
-${e.kind === 'quote' ? `<blockquote cite="${escape(e.source.url)}">${paragraphs(e).map(p => `<p>${escape(p)}</p>`).join('')}</blockquote>` : paragraphs(e).map(p => `<p class="cp-text">${escape(p)}</p>`).join('\n')}${e.steps ? `
+${e.kind === 'quote' ? `<blockquote cite="${escape(e.source.url)}">${paragraphs(e).map(p => `<p>${escape(p)}</p>`).join('')}</blockquote>` : paragraphs(e).map(p => `<p class="cp-text">${escape(p)}</p>`).join('\n')}${e.parts ? `
+<dl class="cp-parts">${e.parts.map(p => `<div><dt>${escape(p.person)}: <span>${escape(p.way)}</span></dt><dd>${escape(p.text)}</dd></div>`).join('')}</dl>` : ''}${e.steps ? `
 <ol class="cp-steps">${e.steps.map(s => `<li>${escape(s)}</li>`).join('')}</ol>` : ''}${e.note ? `
 <p class="cp-note"><span>My take</span> ${escape(e.note)}</p>` : ''}${e.person ? `
-<p class="cp-person">${escape(e.person)}${e.role ? `<span>${escape(e.role)}</span>` : ''}</p>` : ''}
+<p class="cp-person">${e.parts ? 'Told by ' : ''}${escape(e.person)}${e.role ? `<span>${escape(e.role)}</span>` : ''}</p>` : ''}
 ${source(e)}
 </article>`;
 

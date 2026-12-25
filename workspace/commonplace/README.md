@@ -20,6 +20,7 @@ Add an object to `ENTRIES` in `entries.mjs`, then run `npm test` and `npm run bu
   source: { title: '2016 Letter to Shareholders', url: 'https://…', year: 2017 },   // year is optional
   text: 'Many decisions can be undone.',   // or an array of paragraphs
   steps: ['Ask what it costs to go back.'], // optional
+  parts: [{ person: 'Elon Musk', way: 'work backward', text: '…' }],   // optional: compares several people
   note: 'Where I used this.',       // optional: my own take
   added: '2026-12-24',
 }

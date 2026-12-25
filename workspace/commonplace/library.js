@@ -196,7 +196,7 @@ gl_FragColor=vec4(c*body*ray*ends*power,1.);}`,
 const pointMaterial = (map, time, { fade = 0, fog = true, lit = { value: -1e4 } } = {}) => new T.ShaderMaterial({
   transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { map: { value: map }, time, scale: { value: 800 }, fade: { value: fade }, lit },
   vertexShader: `attribute float size,phase;attribute vec3 tint;varying vec3 c;uniform float time,scale,fade,lit;void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
-float w=.82+.18*sin(time*(2.+phase*3.)+phase*40.)*sin(time*(1.1+phase)+phase*9.);c=tint*mix(1.,w,1.-fade)*smoothstep(lit,lit+1.4,position.z);gl_PointSize=${fog ? 'size*scale/max(.4,-v.z)' : 'size*scale/800.'};}`,
+float w=.92+.08*sin(time*(2.+phase*3.)+phase*40.)*sin(time*(1.1+phase)+phase*9.);c=tint*mix(1.,w,1.-fade)*smoothstep(lit,lit+1.4,position.z);gl_PointSize=${fog ? 'size*scale/max(.4,-v.z)' : 'size*scale/800.'};}`,
   fragmentShader: 'uniform sampler2D map;varying vec3 c;void main(){gl_FragColor=vec4(c*texture2D(map,gl_PointCoord).a,1.);}',
 });
 function points(list, material) {
@@ -252,8 +252,8 @@ export function createLibrary({ host, topics, words, still = false, lite = false
   const skyScene = new T.Scene(); const dome = new T.Mesh(new T.SphereGeometry(50, 48, 32), skyMaterial()); skyScene.add(dome);
   const tone = renderer.toneMapping; renderer.toneMapping = 0;
   new T.CubeCamera(0.1, 100, cube).update(renderer, skyScene); renderer.toneMapping = tone;
-  const pmrem = new T.PMREMGenerator(renderer); scene.environment = pmrem.fromCubemap(cube.texture).texture; scene.environmentIntensity = 1.7; pmrem.dispose();
-  scene.background = cube.texture; scene.backgroundIntensity = 1.25;
+  const pmrem = new T.PMREMGenerator(renderer); scene.environment = pmrem.fromCubemap(cube.texture).texture; scene.environmentIntensity = 1.4; pmrem.dispose();
+  scene.background = cube.texture; scene.backgroundIntensity = 1;
   dome.geometry.dispose(); dome.material.dispose();
   const glow = glowMap();
   const starList = Array.from({ length: lite ? 1400 : 3200 }, () => {
@@ -271,11 +271,11 @@ export function createLibrary({ host, topics, words, still = false, lite = false
   const wood = new T.MeshStandardMaterial({ map: woodMap(rnd), color: '#9d8370', roughness: 0.55 });
   const stone = new T.MeshStandardMaterial({ map: stoneMap(rnd), color: '#7d7896', roughness: 0.86 });
   const brass = new T.MeshStandardMaterial({ color: '#b98f4b', roughness: 0.32, metalness: 0.9 });
-  const wax = new T.MeshStandardMaterial({ color: '#efe2c6', emissive: '#ff9f4a', emissiveIntensity: 0.34, roughness: 0.6 });
+  const wax = new T.MeshStandardMaterial({ color: '#efe2c6', emissive: '#ff9f4a', emissiveIntensity: 0.16, roughness: 0.6 });
   const timber = new Batch(); const masonry = new Batch(); const metal = new Batch(); const candles = []; const flames = [];
-  const flame = (x, y, z, s = 1) => { flames.push({ at: [x, y, z], size: [0.17 * s], phase: [rnd()], tint: [3.4, 2.2, 1.0] }, { at: [x, y, z], size: [1.35 * s], phase: [rnd()], tint: [0.5, 0.22, 0.07] }); };
+  const flame = (x, y, z, s = 1) => { flames.push({ at: [x, y, z], size: [0.15 * s], phase: [rnd()], tint: [1.5, 0.98, 0.5] }, { at: [x, y, z], size: [1.0 * s], phase: [rnd()], tint: [0.2, 0.095, 0.035] }); };
   const candle = (x, y, z, h, s = 1) => { candles.push([x, y, z, h]); flame(x, y + h + 0.055, z, s); };
-  const gilt = (text, size) => new T.MeshStandardMaterial({ color: GOLD, transparent: true, metalness: 0.5, roughness: 0.4, emissive: '#d9a24a', emissiveIntensity: 0.55, alphaMap: paint(1024, 200, (g, w, h) => { g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '14px'; do { g.font = `600 ${size}px ${SERIF}`; size -= 4; } while (g.measureText(text).width > w - 20); g.fillText(text, w / 2, h / 2); }) });
+  const gilt = (text, size) => new T.MeshStandardMaterial({ color: GOLD, transparent: true, metalness: 0.5, roughness: 0.4, emissive: '#d9a24a', emissiveIntensity: 0.4, alphaMap: paint(1024, 200, (g, w, h) => { g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '14px'; do { g.font = `600 ${size}px ${SERIF}`; size -= 4; } while (g.measureText(text).width > w - 20); g.fillText(text, w / 2, h / 2); }) });
   const move = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
 
   // Stone: the walls, bay by bay, the piers, the ribs. Every bay has a window: over the shelves, or down to a bench where there are none yet.
@@ -412,7 +412,7 @@ export function createLibrary({ host, topics, words, still = false, lite = false
   sheets.forEach((map, k) => {
     const s = k ? 1 : -1; const N = 28; const g = new T.PlaneGeometry(1, 1, N, 1); const p = g.attributes.position; const uv = g.attributes.uv;
     for (let i = 0; i < p.count; i++) { const a = uv.getX(i); const u = s > 0 ? a : 1 - a; p.setXYZ(i, s * u * GREAT.w, (uv.getY(i) - 0.5) * GREAT.h, rise(u)); } g.computeVertexNormals(); g.applyMatrix4(tilt);
-    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ map, roughness: 0.92, color: '#b9b2c4', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.3 })); mesh.receiveShadow = true; mesh.userData.great = true; scene.add(mesh); great.push(mesh);
+    const mesh = new T.Mesh(g, new T.MeshStandardMaterial({ map, roughness: 0.92, color: '#b9b2c4', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.2 })); mesh.receiveShadow = true; mesh.userData.great = true; scene.add(mesh); great.push(mesh);
     // The thickness of the pages: the outer side, the head and the foot.
     const side = points => { if (s > 0) points.reverse(); const flat = []; const normal = []; const index = []; for (let i = 0; i < points.length; i++) { const [x, y, z] = points[i]; flat.push(x, y, z, x, y, -0.02); normal.push(0, 0, 1, 0, 0, 1); if (i) { const a = i * 2 - 2; index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3, a, a + 2, a + 1, a + 2, a + 3, a + 1); } } const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(new Float32Array(flat), 3)); q.setAttribute('normal', new T.BufferAttribute(new Float32Array(normal), 3)); q.setIndex(index); edges.add(q, tilt); };
     side([[s * GREAT.w, -GREAT.h / 2, rise(1)], [s * GREAT.w, GREAT.h / 2, rise(1)]]); for (const y of [-1, 1]) side(Array.from({ length: 15 }, (_, i) => [s * GREAT.w * (i / 14), (y * GREAT.h) / 2, rise(i / 14)]));
@@ -454,7 +454,7 @@ export function createLibrary({ host, topics, words, still = false, lite = false
   // Everything merged.
   const edge = new T.MeshStandardMaterial({ color: '#a89a74', roughness: 0.95, side: T.DoubleSide });
   scene.add(masonry.mesh(stone), timber.mesh(wood), metal.mesh(brass), edges.mesh(edge), leather.mesh(new T.MeshStandardMaterial({ color: '#2a1f63', roughness: 0.55 })));
-  flasks.forEach((batch, i) => { const c = ['#38c9b6', '#8a6bff', '#e7b25c'][i]; const mesh = batch.mesh(new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.1 })); mesh.castShadow = false; if (batch.index.length) scene.add(mesh); });
+  flasks.forEach((batch, i) => { const c = ['#38c9b6', '#8a6bff', '#e7b25c'][i]; const mesh = batch.mesh(new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.2, roughness: 0.12, metalness: 0.1 })); mesh.castShadow = false; if (batch.index.length) scene.add(mesh); });
 
   // The floor, polished on a machine that can draw the hall twice.
   const mirror = lite ? null : new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, samples: 0 });
@@ -468,7 +468,7 @@ export function createLibrary({ host, topics, words, still = false, lite = false
 vec2 mu=gl_FragCoord.xy/screen;mu.y=1.-mu.y;float facing=clamp(dot(normalize(vViewPosition),normal),0.,1.);
 vec2 wob=(texture2D(map,vMapUv*3.).rg-.2)*.012;
 vec3 seen=textureLod(mirrorMap,mu+wob,1.6).rgb*.55+textureLod(mirrorMap,mu+wob,3.4).rgb*.45;
-outgoingLight+=seen*(.07+.62*pow(1.-facing,3.))*mirrorOn;
+outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
 #include <opaque_fragment>`);
   };
   const floor = new T.Mesh(new T.PlaneGeometry(W * 2 + 1, FRONT - BACK), floorMaterial); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, (FRONT + BACK) / 2); floor.receiveShadow = true; scene.add(floor);
@@ -479,16 +479,17 @@ outgoingLight+=seen*(.07+.62*pow(1.-facing,3.))*mirrorOn;
   scene.add(new T.HemisphereLight('#6f74d8', '#2a1a12', 0.55));
   const moon = new T.DirectionalLight('#9fb2ff', 1.5); moon.position.set(9, 26, BACK * 0.5 - 14); moon.target.position.set(-1, 0, BACK * 0.5 + 3); scene.add(moon, moon.target);
   moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048); Object.assign(moon.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 }); moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.04;
-  const lamps = []; const lamp = (x, y, z, power, reach = 15) => { const l = new T.PointLight('#ffb27a', power, reach, 1.7); l.position.set(x, y, z); l.userData.base = power; scene.add(l); lamps.push(l); };
-  lamp(0, 3.4, 3.1, 40); for (let i = 0; i < Math.min(bayCount, lite ? 2 : 4); i++) lamp(0, 3.2, -2.6 - i * ((LENGTH - 5) / Math.max(1, Math.min(bayCount, lite ? 2 : 4) - 1)), 44);
-  cases.slice(0, lite ? 2 : 4).forEach(c => lamp(c.centre.x + c.n.x * 1.7, 2.9, c.centre.z + c.n.z * 1.7, 13, 7));
+  const lamps = []; const lamp = (x, y, z, power, reach = 15) => { const l = new T.PointLight('#ffc08e', power, reach, 1.7); l.position.set(x, y, z); l.userData.base = power; scene.add(l); lamps.push(l); };
+  // Kept low: the hall is a place to read in at night, and nothing in it should glare.
+  lamp(0, 3.4, 3.1, 19); for (let i = 0; i < Math.min(bayCount, lite ? 2 : 4); i++) lamp(0, 3.2, -2.6 - i * ((LENGTH - 5) / Math.max(1, Math.min(bayCount, lite ? 2 : 4) - 1)), 21);
+  cases.slice(0, lite ? 2 : 4).forEach(c => lamp(c.centre.x + c.n.x * 1.7, 2.9, c.centre.z + c.n.z * 1.7, 7.5, 7));
   lamp(0, 3.6, FRONT + 4.2, 60, 18);
 
   // The kept books: covers face out, each with a star over it.
   const kept = []; const targets = [...great];
   const pageMaterial = new T.MeshStandardMaterial({ color: '#e9dcbb', roughness: 0.95, emissive: '#e9dcbb', emissiveIntensity: 0.12 });
   for (const { entry, box, n, home: spot } of places) {
-    const map = coverMap(entry, box.colour); const cover = new T.MeshStandardMaterial({ map, color: '#8e8aa8', roughness: 0.7, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.36 }); const hide = new T.MeshStandardMaterial({ color: box.colour, roughness: 0.6 });
+    const map = coverMap(entry, box.colour); const cover = new T.MeshStandardMaterial({ map, color: '#8e8aa8', roughness: 0.7, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.27 }); const hide = new T.MeshStandardMaterial({ color: box.colour, roughness: 0.6 });
     const book = new T.Group(); const { w, h, d } = BOOK;
     const back = new T.Mesh(new T.BoxGeometry(w, h, 0.012), hide); back.position.z = -d / 2; const spine = new T.Mesh(new T.BoxGeometry(0.014, h, d), hide); spine.position.x = -w / 2;
     const pages = new T.Mesh(new T.BoxGeometry(w - 0.03, h - 0.03, d - 0.018), pageMaterial); const hinge = new T.Group(); hinge.position.set(-w / 2, 0, d / 2);
@@ -499,10 +500,10 @@ outgoingLight+=seen*(.07+.62*pow(1.-facing,3.))*mirrorOn;
     const item = { entry, n, yaw: box.yaw, home, book, hinge, face: cover, lift: 0 }; for (const mesh of [back, spine, pages, front]) { mesh.userData.item = item; targets.push(mesh); } kept.push(item);
   }
   targets.push(...doorways);
-  const markMaterial = pointMaterial(glow, time, { lit }); const starOver = (at, k = 1) => { const phase = [rnd()]; return [{ at, size: [0.12 * k], phase, tint: [1.6, 2.9, 2.5] }, { at, size: [0.72 * k], phase, tint: [0.09, 0.42, 0.32] }]; };
+  const markMaterial = pointMaterial(glow, time, { lit }); const starOver = (at, k = 1) => { const phase = [rnd()]; return [{ at, size: [0.12 * k], phase, tint: [0.75, 1.35, 1.15] }, { at, size: [0.72 * k], phase, tint: [0.04, 0.19, 0.145] }]; };
   const marks = points([...kept.flatMap(({ home, n }) => starOver([home.position.x + n.x * 0.16, home.position.y + BOOK.h / 2 + 0.055, home.position.z + n.z * 0.16])), ...starOver([0, GREAT.y + 1.02, GREAT.z - 0.72], 2.4)], markMaterial); scene.add(marks);
   renderer.shadowMap.needsUpdate = true;
-  const kindle = () => { glass.forEach(m => { m.emissiveIntensity = 0.32 + 0.75 * alight(FRONT - 1.6); }); lamps.forEach((l, i) => { l.intensity = l.userData.base * (l.position.z > FRONT ? 1 : alight(l.position.z)) * (1 + 0.05 * Math.sin(clock * 7.3 + i * 2) * Math.sin(clock * 3.1 + i)); }); };
+  const kindle = () => { glass.forEach(m => { m.emissiveIntensity = 0.32 + 0.75 * alight(FRONT - 1.6); }); lamps.forEach((l, i) => { l.intensity = l.userData.base * (l.position.z > FRONT ? 1 : alight(l.position.z)) * (1 + 0.02 * Math.sin(clock * 7.3 + i * 2) * Math.sin(clock * 3.1 + i)); }); };
 
   // ---- Standing, looking and walking ----
   const tall = () => camera.aspect < 0.8; const start = () => ({ x: 0, z: tall() ? 5.4 : 4.75, yaw: 0, pitch: tall() ? -0.08 : -0.02 });
@@ -589,7 +590,7 @@ outgoingLight+=seen*(.07+.62*pow(1.-facing,3.))*mirrorOn;
       if (Math.abs(want.yaw - me.yaw) + Math.abs(want.pitch - me.pitch) > 1e-4) moving = true;
     }
     camera.position.set(me.x, EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0); camera.updateMatrixWorld();
-    for (const item of kept) { const to = item === hover ? 1 : 0; if (Math.abs(item.lift - to) > 0.002 && open?.item !== item) { item.lift += (to - item.lift) * (still ? 1 : 1 - Math.exp(-dt * 12)); if (!returning.has(item)) pose(item, 0, 0); item.face.emissiveIntensity = 0.36 + item.lift * 0.3; moving = true; } }
+    for (const item of kept) { const to = item === hover ? 1 : 0; if (Math.abs(item.lift - to) > 0.002 && open?.item !== item) { item.lift += (to - item.lift) * (still ? 1 : 1 - Math.exp(-dt * 12)); if (!returning.has(item)) pose(item, 0, 0); item.face.emissiveIntensity = 0.27 + item.lift * 0.25; moving = true; } }
     if (open && open.state !== 'walking') { const was = open.t; open.t = Math.min(1, open.t + dt / 1.15); pose(open.item, open.t / 0.6 > 1 ? 1 : open.t / 0.6, smooth(0.5, 1, open.t)); if (was < 1) moving = true; else if (open.told && open.item.book.visible && (open.shown = (open.shown || 0) + dt) > 0.4) { open.item.book.visible = false; dirty = true; } if (open.t >= 0.86 && !open.told) { open.told = true; on.opened?.(open.item.entry); } }
     for (const item of returning) { item.t = still ? 0 : Math.max(0, (item.t || 0) - dt / 0.8); pose(item, Math.min(1, item.t / 0.6), smooth(0.5, 1, item.t)); if (item.t <= 0) { returning.delete(item); item.lift = 0; pose(item, 0, 0); } moving = true; }
     if (!held) { bob(); globe.rotation.y += dt * 0.06; kindle(); }

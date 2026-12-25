@@ -6,6 +6,8 @@
 // topic: one of TOPICS below. title: a few words; it is stamped on the book's cover.
 // person, and optionally role: whose it is. source: { title, url, year } (year may be left out).
 // text: the quote, or the method in a sentence or two. Plain text; an array for more than one paragraph.
+// parts: optional, for a book that compares people: [{ person, way, text }]. They go on the cover, and person above is
+//   whoever set them side by side.
 // steps: optional, a method's steps, in order. note: optional, my own take on it.
 // added: 'YYYY-MM-DD', the day I shelved it.
 
@@ -17,6 +19,22 @@ export const TOPICS = [
 ];
 
 export const ENTRIES = [
+  {
+    id: 'how-founders-find-ideas',
+    kind: 'method',
+    topic: 'startups',
+    title: 'How founders find ideas',
+    person: 'Brian Armstrong',
+    role: 'Co-founder and CEO of Coinbase',
+    source: { title: 'his post on X', url: 'https://x.com/brian_armstrong/status/2134411471450779679', year: 2026 },
+    text: 'Three ways to find a startup idea, side by side.',
+    parts: [
+      { person: 'Elon Musk', way: 'work backward from a big change', text: 'Pick a change you want to see in the world. Find the problems in its way, and a first product that earns real money as a stepping stone. Reason from first principles. Bigger ambition attracts smart people and has less competition.' },
+      { person: 'Peter Thiel', way: 'be contrarian and right', text: 'Look for an important truth that most people miss or deny. Ask what valuable company nobody is building. Build on that secret, towards a position you can defend.' },
+      { person: 'Paul Graham', way: 'solve a problem you have', text: 'Start with a real problem of your own, or of people close to you, and build what you would want. Live at the edge of a field and notice what’s missing. A few people who want it urgently beat many who want it mildly. Unlike Musk’s way, it can start small.' },
+    ],
+    added: '2026-12-24',
+  },
   {
     id: 'live-in-the-future',
     kind: 'quote',
