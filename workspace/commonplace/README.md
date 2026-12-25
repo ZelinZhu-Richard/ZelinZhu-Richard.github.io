@@ -42,6 +42,10 @@ first two cases stand left and right of the great book, and each new pair makes 
 Edit `CALLS` in `calls.mjs`: one object per message, with `zh`, `en` or both, up to 120 characters each. A call starts
 anywhere in the list, and each call after it gives the next message. The great book's last page lists them all.
 
+It rings while you are outside or walking to it, louder as you come near, and stops when you answer. After a call, or ten
+rings, it is quiet until you have been inside again. The bell is made in `bell.js`: `GONGS` is its pitch, `RING` its beat,
+`LOUDEST` how loud it gets. Browsers keep it silent until the visitor has pressed something on the page. "Mute phone" is remembered.
+
 ## How it works
 
 | File | What it is |
@@ -50,6 +54,7 @@ anywhere in the list, and each call after it gives the next message. The great b
 | `calls.mjs` | The telephone's messages. |
 | `page.mjs` | Checks the entries and writes the page, with the great book's words, and the chapter on the Blog index. |
 | `commonplace.js` | The way in, the great book's page turning, the buttons and keys, and the books on the shelves, whose words are copied from the great book. |
+| `bell.js` | The telephone's ring, made in code. There is no sound file. |
 | `leaves.js` | Which pages show together, and entries into topics. |
 | `library.js` | The hall, in three.js. All geometry, pictures and light are made in code; there are no model or texture files. |
 | `style.css`, `chapter.css` | The page's styles, and the Blog chapter's. The page loads no other stylesheet. |

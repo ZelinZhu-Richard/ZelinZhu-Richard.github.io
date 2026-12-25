@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { ENTRIES, TOPICS } from '../entries.mjs';
 import { COMMONPLACE_PATH, STATIC_LINK, checkEntries, commonplaceChapter, commonplacePage, shelves } from '../page.mjs';
 import { drawn, leavesAt } from '../leaves.js';
+import { RING, createBell, ringSamples, strikes } from '../bell.js';
 import { archPoints, planCases, shelfRows, PER_CASE } from '../library.js';
 import { checkPosts } from '../../blog/page.mjs';
 
@@ -39,7 +40,7 @@ test('the page is only the library: its own files, the way out, and no controls 
   assert.deepEqual([...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]), [`${COMMONPLACE_PATH}style.css`]);
   assert.deepEqual([...html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"/g)].map(m => m[1]), [`${COMMONPLACE_PATH}commonplace.js`]);
   assert.doesNotMatch(html, /data-look=|ascii-sharks|<iframe|<video/);
-  for (const part of ['<a class="cp-home" href="/">Richard Zhu</a>', '<a href="/blog/">Back to the blog</a>', STATIC_LINK, 'data-motion hidden', 'data-skip hidden', 'data-turn hidden', 'in the library" hidden']) assert.ok(html.includes(part), part);
+  for (const part of ['<a class="cp-home" href="/">Richard Zhu</a>', '<a href="/blog/">Back to the blog</a>', STATIC_LINK, 'data-motion hidden', 'data-mute hidden', 'data-skip hidden', 'data-turn hidden', 'in the library" hidden']) assert.ok(html.includes(part), part);
 });
 
 test('the great book says what this is and how to read it, then holds every entry, reachable from its contents', () => {
@@ -63,6 +64,24 @@ test('the telephone says every message, in either language or both, and refuses 
   const html = commonplacePage([entry()], undefined, [{ zh: '别停。', en: 'Don’t <stop>.' }, { en: 'Go.' }]);
   assert.match(html, /<li><p lang="zh-Hans">别停。<\/p><p lang="en">Don’t &lt;stop&gt;\.<\/p><\/li><li><p lang="en">Go\.<\/p><\/li>/); assert.match(html, /href="#telephone"/); assert.match(html, /data-phone/);
   for (const bad of [[], [{}], [{ zh: ' ' }], [{ fr: 'Allô' }], [{ en: 'x'.repeat(121) }]]) assert.throws(() => commonplacePage([entry()], undefined, bad), /telephone|message/);
+});
+
+test('the bell rings twice and rests, fades to nothing before it rings again, and never clips', () => {
+  assert.deepEqual([0, 0.2, 0.5, 0.8, 1.2, 3].map(strikes), [true, true, false, true, false, false]);
+  const rate = 8000; const ring = ringSamples(rate); const loud = (a, b) => Math.sqrt(ring.slice(a * rate, b * rate).reduce((sum, v) => sum + v * v, 0) / ((b - a) * rate));
+  assert.ok(ring.length / rate < RING.every); assert.ok(ring.every(v => Math.abs(v) <= 1)); assert.ok(Math.abs(ring.at(-1)) < 1e-6);
+  assert.ok(loud(0.1, 0.4) > 0.1); assert.ok(loud(0.5, 0.6) < loud(0.2, 0.4)); assert.ok(loud(2, 2.2) < 0.02);
+});
+
+test('the bell makes no sound until a press or a key, and none while it is muted or the tab is left', () => {
+  const started = []; const node = () => ({ connect: to => to, disconnect() {}, gain: { cancelScheduledValues() {}, setTargetAtTime() {} }, frequency: { setTargetAtTime() {} }, pan: { setTargetAtTime() {} }, start() { started.push(this); }, stop() { this.stopped = true; } }); let made = 0;
+  class Context { constructor() { made++; this.state = 'suspended'; this.sampleRate = 8000; this.currentTime = 0; this.destination = node(); } resume() { this.state = 'running'; return Promise.resolve(); } suspend() { this.state = 'suspended'; return Promise.resolve(); } createBuffer() { return { copyToChannel() {} }; } createBufferSource() { return node(); } createBiquadFilter() { return node(); } createGain() { return node(); } createStereoPanner() { return node(); } }
+  const win = { AudioContext: Context, navigator: { userActivation: { isActive: false } } }; const bell = createBell(win);
+  bell.ring(); bell.unlock(); bell.ring(); assert.equal(made, 0); assert.equal(started.length, 0);
+  win.navigator.userActivation.isActive = true; bell.unlock(); bell.unlock(); assert.equal(made, 1); bell.ring({ near: 0.5 }); assert.equal(started.length, 1); assert.ok(bell.state().ringing); bell.nearer({ near: 0.9, pan: 0, within: false });
+  bell.hush(); assert.ok(started[0].stopped); assert.doesNotThrow(() => bell.nearer({ near: 1, pan: 0, within: false })); bell.ring(); bell.mute(true); assert.ok(started[1].stopped); bell.ring(); assert.equal(started.length, 2);
+  bell.mute(false); bell.ring(); bell.rest(true); assert.ok(started[2].stopped); assert.equal(bell.state().context, 'suspended'); bell.rest(false); assert.equal(bell.state().context, 'running');
+  assert.equal(createBell({ navigator: {} }).able, false);
 });
 
 test('the Blog index links every shelf; a post cannot take the library’s address', () => {
@@ -91,6 +110,6 @@ test('the three.js bundle is the recorded one, with its license, and nothing loa
   assert.equal(createHash('sha256').update(bundle).digest('hex'), manifest.sha256);
   assert.equal(JSON.parse(await read('package.json')).devDependencies.three, manifest.version);
   assert.match(await read('vendor/THREE-LICENSE.txt'), /MIT License/);
-  for (const file of ['commonplace.js', 'leaves.js', 'library.js', 'style.css']) assert.doesNotMatch(await read(file), /https?:\/\//, file);
+  for (const file of ['commonplace.js', 'bell.js', 'leaves.js', 'library.js', 'style.css']) assert.doesNotMatch(await read(file), /https?:\/\//, file);
   assert.ok(TOPICS.length >= 1);
 });

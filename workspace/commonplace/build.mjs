@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { commonplacePage } from './page.mjs';
 
 const source = fileURLToPath(new URL('.', import.meta.url));
-export const COMMONPLACE_FILES = ['style.css', 'chapter.css', 'commonplace.js', 'leaves.js', 'library.js', 'vendor/three.js', 'vendor/THREE-LICENSE.txt', 'art/library.webp', 'art/doors.webp'];
+export const COMMONPLACE_FILES = ['style.css', 'chapter.css', 'commonplace.js', 'bell.js', 'leaves.js', 'library.js', 'vendor/three.js', 'vendor/THREE-LICENSE.txt', 'art/library.webp', 'art/doors.webp'];
 
 export async function buildCommonplace(output) {
   // vendor/three.js is a bundle made by vendor.mjs: refuse one that is not the recorded one.

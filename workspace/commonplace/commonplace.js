@@ -2,12 +2,13 @@
 // plays the way in, turns the great book's leaves, and opens the books on the shelves, whose words are copied from the
 // great book. Where WebGL 2 is missing, the great book is the page.
 import { drawn, leavesAt } from './leaves.js';
+import { createBell } from './bell.js';
 
 const make = (doc, tag, className, text) => { const el = doc.createElement(tag); if (className) el.className = className; if (text) el.textContent = text; return el; };
 
 function start(doc) {
   const win = doc.defaultView; const root = doc.documentElement; const $ = name => doc.querySelector(`[data-${name}]`);
-  const [view, hover, status, skip, bar, reader, spread, turn, motion, call] = ['view', 'hover', 'status', 'skip', 'bar', 'reader', 'spread', 'turn', 'motion', 'call'].map($);
+  const [view, hover, status, skip, bar, reader, spread, turn, motion, call] = ['view', 'hover', 'status', 'skip', 'bar', 'reader', 'spread', 'turn', 'motion', 'call'].map($); const mute = $('mute');
   const leaves = [...spread.children]; const text = el => el?.textContent.trim() || '';
   const still = win.matchMedia('(prefers-reduced-motion: reduce)').matches; const touch = win.matchMedia('(pointer: coarse)').matches; const narrow = win.matchMedia('(max-width: 760px)');
   const lite = touch || win.innerWidth < 760 || (win.navigator.hardwareConcurrency || 8) <= 4;
@@ -56,14 +57,14 @@ function start(doc) {
       hall = createLibrary({ host: view, topics, words, still, lite, on: {
         hover(label, p) { hover.hidden = !label || touch; if (label) { hover.textContent = label; hover.style.transform = `translate(${Math.min(win.innerWidth - hover.offsetWidth - 12, p.x + 16)}px, ${Math.max(8, p.y - 40)}px)`; } },
         open(entry) { mark(entry.topic); reader.hidden = true; status.textContent = `Walking to “${entry.title}”`; }, opened: read, closed() { reader.hidden = true; reader.replaceChildren(); status.textContent = ''; },
-        book: () => openBook(), phone: ring, hungUp() { call.hidden = true; }, walk(topic) { mark(topic); status.textContent = ''; }, arrived,
+        book: () => openBook(), bell: how => { if (!isOpen()) bell.ring(how); }, nearer: bell.nearer, hush: bell.hush, phone: answer, hungUp() { call.hidden = true; }, walk(topic) { mark(topic); status.textContent = ''; }, arrived,
       } });
       hall.canvas.tabIndex = 0; hall.canvas.setAttribute('role', 'application'); hall.canvas.setAttribute('aria-label', 'The library. Arrow keys walk and turn, Enter opens the book in front of you.');
       hall.canvas.addEventListener('webglcontextlost', () => { hall.run(false); flat('The library stopped drawing. Everything is in this book.'); });
-      $('library').library = hall; hold(held); motion.hidden = still; root.classList.add('is-live'); status.textContent = ''; return hall;
+      $('library').library = hall; hold(held); motion.hidden = still; mute.hidden = !bell.able; root.classList.add('is-live'); status.textContent = ''; return hall;
     } catch (error) { console.error(error); flat('The library can’t be drawn here. Everything is in this book.'); return null; }
   })());
-  function flat(why = '') { root.classList.add('is-flat'); if (why) { $('close').hidden = true; const way = $('ways').lastElementChild.querySelector('dd'); way.textContent = why; way.closest('.cp-leaf').querySelector('.cp-small')?.remove(); } bar.hidden = skip.hidden = reader.hidden = call.hidden = true; openBook(isOpen() || wanted < 0 ? at : wanted); status.textContent = why; }
+  function flat(why = '') { root.classList.add('is-flat'); if (why) { $('close').hidden = true; const way = $('ways').lastElementChild.querySelector('dd'); way.textContent = why; way.closest('.cp-leaf').querySelector('.cp-small')?.remove(); } bell.hush(); mute.hidden = bar.hidden = skip.hidden = reader.hidden = call.hidden = true; openBook(isOpen() || wanted < 0 ? at : wanted); status.textContent = why; }
   function comeIn() { hall.intro(); hall.run(!doc.hidden); if (!inside) { skip.hidden = false; hall.canvas.focus({ preventScroll: true }); } }
   function arrived() { inside = true; skip.hidden = true; bar.hidden = false; if (doc.activeElement === doc.body || doc.activeElement === skip) hall.canvas.focus({ preventScroll: true }); after?.(); after = null; }
   skip.addEventListener('click', () => hall.skip()); view.addEventListener('pointerdown', () => { if (!inside) hall?.skip(); });
@@ -71,9 +72,15 @@ function start(doc) {
 
   // The telephone outside: each time you pick it up, the next message.
   const calls = [...doc.querySelectorAll('.cp-calls li')]; let line = Math.floor(Math.random() * calls.length);
-  function ring() { $('said').replaceChildren(...[...calls[line].children].map(el => el.cloneNode(true))); line = (line + 1) % calls.length; call.hidden = false; $('said').focus({ preventScroll: true }); }
+  function answer() { $('said').replaceChildren(...[...calls[line].children].map(el => el.cloneNode(true))); line = (line + 1) % calls.length; call.hidden = false; $('said').focus({ preventScroll: true }); }
   const hangUp = () => { hall.hangUp(); hall.canvas.focus({ preventScroll: true }); };
-  $('again').hidden = calls.length < 2; $('again').addEventListener('click', ring); $('hang').addEventListener('click', hangUp);
+  $('again').hidden = calls.length < 2; $('again').addEventListener('click', answer); $('hang').addEventListener('click', hangUp);
+
+  // Its bell. Browsers let a page sound only after a press or a key, so it is silent until the first one. "Mute phone" is remembered.
+  const bell = createBell(win); let muted = false; try { muted = win.localStorage.getItem('commonplace-phone') === 'muted'; } catch { /* storage is optional */ }
+  const quiet = value => { muted = value; bell.mute(value); mute.textContent = value ? 'Unmute phone' : 'Mute phone'; }; quiet(muted);
+  for (const type of ['pointerup', 'click', 'keydown']) win.addEventListener(type, () => bell.unlock(), { capture: true });
+  mute.addEventListener('click', () => { quiet(!muted); try { win.localStorage.setItem('commonplace-phone', muted ? 'muted' : 'on'); } catch { /* storage is optional */ } if (!muted) { bell.unlock(); bell.ring({ near: 0.6 }); } });
 
   // A book from a shelf: the great book's own words, on two pages.
   function read(entry) {
@@ -102,7 +109,7 @@ function start(doc) {
   let held = false; try { held = win.localStorage.getItem('motion-held') === '1'; } catch { /* storage is optional */ }
   function hold(value) { held = value; hall?.hold(value); motion.textContent = value ? 'Play motion' : 'Pause motion'; }
   motion.addEventListener('click', () => { hold(!held); try { win.localStorage.setItem('motion-held', held ? '1' : '0'); } catch { /* storage is optional */ } });
-  doc.addEventListener('visibilitychange', () => { release(); hall?.run(!doc.hidden); });
+  doc.addEventListener('visibilitychange', () => { release(); bell.rest(doc.hidden); hall?.run(!doc.hidden); });
 
   // ---- Which way in: a link to one entry opens the book at it; a link to a shelf walks there; anything else comes in by the doors ----
   const wanted = leafOf(win.location.hash); const topic = win.location.hash === '#telephone' ? 'telephone' : topics.find(t => `#${t.id}` === win.location.hash)?.id; const goTo = place => (place === 'telephone' ? hall.toPhone() : hall.walkTo(place));

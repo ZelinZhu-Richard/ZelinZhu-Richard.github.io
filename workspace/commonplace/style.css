@@ -24,7 +24,7 @@ button:disabled{color:var(--faint);cursor:default}
 .cp-top{position:relative;z-index:4;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:14px 16px}
 .cp-top :is(nav,div){display:flex;flex-wrap:wrap;gap:0}
 .cp-top nav a{display:inline-flex;align-items:center;min-height:44px;padding:9px 16px;border:1px solid var(--line-strong);background:var(--paper);color:var(--muted);font-size:14px;line-height:1.3;text-decoration:none}
-.cp-top nav a+a,.cp-top div button:not([hidden])+a{border-left:0}
+.cp-top nav a+a,.cp-top div button:not([hidden])~:is(a,button){border-left:0}
 .cp-top nav .cp-home{color:var(--ink);font-weight:600}
 .cp-top :is(button,.corner-link){font-size:14px;color:var(--muted)}
 @media(hover:hover){.cp-top nav a:hover{color:var(--ink)}}

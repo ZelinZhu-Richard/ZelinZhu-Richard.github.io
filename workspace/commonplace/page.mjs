@@ -135,7 +135,7 @@ export function commonplacePage(entries = ENTRIES, topics = TOPICS, calls = CALL
 <body>
 <header class="cp-top">
 <nav aria-label="Site"><a class="cp-home" href="/">Richard Zhu</a> <a href="/blog/">Back to the blog</a></nav>
-<div><button type="button" data-motion hidden>Pause motion</button> ${STATIC_LINK}</div>
+<div><button type="button" data-mute hidden>Mute phone</button> <button type="button" data-motion hidden>Pause motion</button> ${STATIC_LINK}</div>
 </header>
 <main id="main" data-library>
 <h1 class="cp-hidden">${COMMONPLACE_TITLE}</h1>

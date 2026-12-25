@@ -3,6 +3,7 @@
 // book. Behind it stand the bookcases, one for each topic; each entry is a book standing face out on a shelf, under a
 // small star. commonplace.js makes one of these and owns everything that is not the picture: the words and the buttons.
 import * as T from './vendor/three.js';
+import { RING, strikes } from './bell.js';
 
 const W = 5.1;            // from the middle of the hall to its piers, in metres
 const BAY = 5.6;          // the length of one bay along the hall
@@ -230,7 +231,7 @@ const lancetMap = () => paint(256, 1024, (g, w, h) => { g.fillStyle = '#0b0920';
  * great book's open pages. host: the element the canvas goes into. still: no motion of its own (reduced motion).
  * lite: a phone, or a machine that asked for less.
  * words.call: what the pointer says over the telephone box outside.
- * on: { phone(), hungUp(), hover(text | null, point), open(entry), opened(entry), closed(), book(), walk(topicId | null), arrived() }.
+ * on: { bell({ near, pan, within }), nearer({ near, pan, within }), hush(), phone(), hungUp(), hover(text | null, point), open(entry), opened(entry), closed(), book(), walk(topicId | null), arrived() }.
  */
 export function createLibrary({ host, topics, words, still = false, lite = false, on = {} }) {
   const cases = planCases(topics);
@@ -368,7 +369,7 @@ export function createLibrary({ host, topics, words, still = false, lite = false
   const cap = new T.SphereGeometry(0.6, 28, 10, 0, TAU, 0, Math.PI / 2); enamel.add(cap, inBox(new T.Matrix4().makeScale(1, 0.42, 1).setPosition(0, 2.79, 0)));
   const finial = new T.Shape(); for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; const r = k % 2 ? 0.045 : k % 4 ? 0.09 : 0.19; if (k) finial.lineTo(Math.sin(a) * r, Math.cos(a) * r); else finial.moveTo(0, r); } finial.closePath(); metal.add(new T.ExtrudeGeometry(finial, { depth: 0.035, bevelEnabled: false }), inBox(move(0, 3.22, -0.018)));
   for (const [text, x, z, turned] of [['Telephone', 0, 0.565, 0], ['电话', 0.565, 0, Math.PI / 2], ['电话', -0.565, 0, -Math.PI / 2]]) { const plate = new T.Mesh(new T.PlaneGeometry(1, 0.195), gilt(text, 128)); plate.applyMatrix4(inBox(new T.Matrix4().makeRotationY(turned).setPosition(x, 2.6, z))); scene.add(plate); }
-  // The telephone itself: a black case, a brass dial, and the receiver, which shakes now and then until you lift it.
+  // The telephone itself: a black case, a brass dial, and the receiver, which shakes as it rings until you lift it.
   black.box(0, 1.42, -0.45, 0.34, 0.46, 0.13, boxFrame); black.box(0, 1.67, -0.43, 0.2, 0.05, 0.12, boxFrame); metal.box(0, 1.2, -0.38, 0.3, 0.012, 0.012, boxFrame);
   for (const [r, t] of [[0.105, 0.012], [0.045, 0.006]]) metal.add(new T.TorusGeometry(r, t, 8, 36), inBox(move(0, 1.4, -0.38))); for (let k = 0; k < 10; k++) { const a = 0.5 + (k / 11.5) * TAU; metal.add(new T.TorusGeometry(0.014, 0.004, 6, 14), inBox(move(Math.cos(a) * 0.076, 1.4 + Math.sin(a) * 0.076, -0.38))); } metal.add(new T.CylinderGeometry(0.03, 0.03, 0.01, 18), inBox(new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 1.4, -0.38)));
   for (const x of [-0.075, 0.075]) metal.add(new T.CylinderGeometry(0.009, 0.009, 0.08, 8), inBox(move(x, 1.72, -0.42)));
@@ -528,7 +529,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
   // ---- Standing, looking and walking ----
   const tall = () => camera.aspect < 0.8; const start = () => ({ x: 0, z: tall() ? 5.4 : 4.75, yaw: 0, pitch: tall() ? -0.08 : -0.02 });
   const me = { x: 0, z: 4.75, yaw: 0, pitch: -0.02 }; const want = { yaw: 0, pitch: -0.02 }; const pace = { x: 0, z: 0 };
-  const keys = { ahead: 0, side: 0, turn: 0, tilt: 0 }; let trip = null; let film = null; let inside = false; let held = still; let open = null; let reading = false; let calling = false; let lifted = 0; let hover = null; let running = false; let dirty = true; let clock = 0; let quality = 1; let slow = 0; let frames = 0;
+  const keys = { ahead: 0, side: 0, turn: 0, tilt: 0 }; let trip = null; let film = null; let inside = false; let held = still; let open = null; let reading = false; let calling = false; let lifted = 0; let ringing = -1; let answered = false; let waiting = false; let unanswered = 0; let hover = null; let running = false; let dirty = true; let clock = 0; let quality = 1; let slow = 0; let frames = 0;
   // Where you may stand: the hall, the doorway, and the ground in front of it. outside: is this z past the doors?
   const SILL = FRONT + 0.4; const outside = z => z > SILL;
   const free = (x, z) => {
@@ -552,8 +553,21 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
   }
   const faceCase = i => { const { n, yaw, centre } = cases[i]; const far = tall() ? 2.9 : 2.75; go(centre.x + n.x * far, centre.z + n.z * far, yaw, 0.06); };
   const walkTo = topic => { const i = cases.findIndex(c => c.topic === topic); if (i >= 0) { shut(); faceCase(i); on.walk?.(topic); } };
-  function toPhone() { shut(); reading = false; on.walk?.(null); setHover(null); calling = true; go(BOX.x + boxOut.x * 1.5, BOX.z + boxOut.z * 1.5, BOX.yaw, -0.02, () => { if (calling) on.phone?.(); }); }
-  function hangUp() { if (!calling) return; calling = false; dirty = true; on.hungUp?.(); }
+  function toPhone() { shut(); reading = false; on.walk?.(null); setHover(null); calling = true; answered = false; go(BOX.x + boxOut.x * 1.5, BOX.z + boxOut.z * 1.5, BOX.yaw, -0.02, () => { waiting = calling; if (ringing > RING_END) ringing = -1; }); }
+  function hangUp() { if (!calling) return; calling = waiting = false; dirty = true; on.hungUp?.(); }
+  // The bell: it rings while you are outside, or on your way to it, and once in front of you before the receiver lifts.
+  // After a call, or ten rings nobody answers, it is quiet until you have been inside again.
+  const RING_END = RING.on.at(-1)[1];
+  function bell(dt) {
+    if (waiting && ringing >= RING_END) { waiting = false; on.phone?.(); }
+    const taken = calling && !trip && !waiting; if (taken || (!calling && unanswered >= 10 && ringing > RING.every - 0.3)) answered = true; else if (!calling && !outside(me.z)) answered = false;
+    if (taken || !(film || calling || (outside(me.z) && !answered))) { if (ringing >= 0) on.hush?.(); ringing = -1; unanswered = 0; return 0; }
+    const was = ringing; ringing = was < 0 ? 0 : (was + dt) % RING.every;
+    const dx = BOX.x - me.x; const dz = BOX.z - me.z; const far = Math.hypot(dx, dz) || 1; const within = !outside(me.z);
+    const how = { near: Math.max(within ? 0.4 : 0, 1 / (1 + (Math.max(0, far - 1.5) / 5.5) ** 2)), pan: (0.7 * (dx * Math.cos(me.yaw) - dz * Math.sin(me.yaw))) / far, within };
+    if (was < 0 || ringing < was) { unanswered++; on.bell?.(how); } else on.nearer?.(how);
+    return !held && strikes(ringing) ? Math.sin(ringing * 70) * 0.012 : 0;
+  }
   function toBook() { shut(); on.walk?.(null); setHover(null); reading = true; go(0, GREAT.z + 1.5, 0, -0.42, () => { if (reading) on.book?.(); }); }
   function toStart() { shut(); reading = false; const s = start(); go(s.x, s.z, s.yaw, s.pitch); on.walk?.(null); }
 
@@ -624,7 +638,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
     for (const item of kept) { const to = item === hover ? 1 : 0; if (Math.abs(item.lift - to) > 0.002 && open?.item !== item) { item.lift += (to - item.lift) * (still ? 1 : 1 - Math.exp(-dt * 12)); if (!returning.has(item)) pose(item, 0, 0); item.face.emissiveIntensity = 0.27 + item.lift * 0.25; moving = true; } }
     if (open && open.state !== 'walking') { const was = open.t; open.t = Math.min(1, open.t + dt / 1.15); pose(open.item, open.t / 0.6 > 1 ? 1 : open.t / 0.6, smooth(0.5, 1, open.t)); if (was < 1) moving = true; else if (open.told && open.item.book.visible && (open.shown = (open.shown || 0) + dt) > 0.4) { open.item.book.visible = false; dirty = true; } if (open.t >= 0.86 && !open.told) { open.told = true; on.opened?.(open.item.entry); } }
     for (const item of returning) { item.t = still ? 0 : Math.max(0, (item.t || 0) - dt / 0.8); pose(item, Math.min(1, item.t / 0.6), smooth(0.5, 1, item.t)); if (item.t <= 0) { returning.delete(item); item.lift = 0; pose(item, 0, 0); } moving = true; }
-    { const to = calling && !trip ? 1 : 0; if (Math.abs(lifted - to) > 1e-3) { lifted += (to - lifted) * (still ? 1 : 1 - Math.exp(-dt * 7)); moving = true; } else lifted = to; const ring = held || lifted > 0.01 || !(film || outside(me.z)) ? 0 : clock % 3.4 < 0.9 ? Math.sin(clock * 70) * 0.012 : 0; receiver.position.set(cradle.x + lifted * 0.13, cradle.y + lifted * 0.03 + Math.abs(ring) * 0.5, cradle.z + lifted * 0.4); receiver.rotation.set(lifted * 0.25, lifted * -0.35, ring * 3 + lifted * 0.5); }
+    { const ring = bell(dt); const to = calling && !trip && !waiting ? 1 : 0; if (Math.abs(lifted - to) > 1e-3) { lifted += (to - lifted) * (still ? 1 : 1 - Math.exp(-dt * 7)); moving = true; } else lifted = to; receiver.position.set(cradle.x + lifted * 0.13, cradle.y + lifted * 0.03 + Math.abs(ring) * 0.5, cradle.z + lifted * 0.4); receiver.rotation.set(lifted * 0.25, lifted * -0.35, ring * 3 + lifted * 0.5); }
     if (!held) { bob(); globe.rotation.y += dt * 0.06; kindle(); }
     return moving;
   }
