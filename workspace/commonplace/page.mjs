@@ -3,6 +3,7 @@
 // method, and how the place works), so the page also reads without JavaScript or 3D.
 // site/pages.mjs imports this through the Blog's chapter, so this module must not import site/pages.mjs.
 import { chapter, escape, link, word } from '../../site/instrument.mjs';
+import { CALLS } from './calls.mjs';
 import { ENTRIES, TOPICS } from './entries.mjs';
 
 const SITE = 'https://zelinzhu-richard.github.io';
@@ -16,7 +17,7 @@ export const KINDS = Object.freeze({ quote: 'Quote', method: 'Method', thought: 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const KEYS = new Set(['id', 'kind', 'topic', 'title', 'person', 'role', 'source', 'text', 'parts', 'steps', 'note', 'added']);
 // Ids the page itself uses.
-const RESERVED = new Set(['main', 'book', 'contents', 'cp-title', 'cp-contents-title', 'cp-reader-title']);
+const RESERVED = new Set(['main', 'book', 'contents', 'telephone', 'cp-telephone-title', 'cp-title', 'cp-contents-title', 'cp-reader-title']);
 const realDay = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && new Date(`${iso}T00:00:00Z`).toISOString?.().slice(0, 10) === iso;
 export const paragraphs = entry => [].concat(entry.text);
 
@@ -44,6 +45,13 @@ export function checkEntries(entries, topics = TOPICS) {
     if (e.source && !(e.source.title && /^https?:\/\/[^\s"<>]+$/.test(e.source.url || ''))) fail('source needs a title and a full url');
   }
   return entries;
+}
+
+/** Throws on a message the telephone can't say. Returns the messages as given. */
+export function checkCalls(calls) {
+  if (!calls.length) throw new Error('Commonplace: the telephone needs at least one message (calls.mjs)');
+  calls.forEach((c, i) => { const said = Object.entries(c); if (!said.length || !said.every(([k, v]) => ['zh', 'en'].includes(k) && typeof v === 'string' && v.trim() && v.length <= 120)) throw new Error(`Commonplace message ${i + 1}: zh, en or both, up to 120 characters each`); });
+  return calls;
 }
 
 /** The topics that have entries, in order, each with its entries in the order they were added to the file. */
@@ -75,6 +83,11 @@ const contentsLeaf = list => `<section class="cp-leaf cp-leaf--contents" id="con
 <h2 id="cp-contents-title">On the shelves</h2>
 ${list.map(t => `<h3><a href="#${t.id}">${escape(t.name)}</a> <span>${books(t.entries.length)}</span></h3>
 <ol>${t.entries.map(e => `<li><a href="#${e.id}">${escape(e.title)}</a>${whose(e) ? ` <span>${escape(whose(e))}</span>` : ''}</li>`).join('')}</ol>`).join('\n')}
+<h3><a href="#telephone">The telephone outside</a></h3>
+</section>`;
+const phoneLeaf = calls => `<section class="cp-leaf cp-leaf--phone" id="telephone" aria-labelledby="cp-telephone-title">
+<h2 id="cp-telephone-title">The telephone outside</h2>
+<ul class="cp-calls">${calls.map(c => `<li>${c.zh ? `<p lang="zh-Hans">${escape(c.zh)}</p>` : ''}${c.en ? `<p lang="en">${escape(c.en)}</p>` : ''}</li>`).join('')}</ul>
 </section>`;
 const entryLeaf = (topic, first) => e => `<article class="cp-leaf cp-entry" id="${e.id}" data-kind="${e.kind}" data-topic="${topic.id}"${whose(e) ? ` data-person="${escape(whose(e))}"` : ''} aria-labelledby="${e.id}-title">
 <p class="cp-head"${e === first ? ` id="${topic.id}"` : ''}>${escape(topic.name)}</p>
@@ -93,8 +106,8 @@ ${source(e)}
 export const FALLBACK = "(function(d){if(!('noModule'in HTMLScriptElement.prototype))return;d.classList.add('js');addEventListener('load',function(){if(!d.classList.contains('cp-started'))d.classList.remove('js')})})(document.documentElement)";
 
 /** The whole page, as shipped (build.mjs writes it; workspace/og points og:image at the blog's card). */
-export function commonplacePage(entries = ENTRIES, topics = TOPICS) {
-  checkEntries(entries, topics);
+export function commonplacePage(entries = ENTRIES, topics = TOPICS, calls = CALLS) {
+  checkEntries(entries, topics); checkCalls(calls);
   const list = shelves(entries, topics);
   const title = `${COMMONPLACE_TITLE} — Richard Zhu`;
   return `<!doctype html>
@@ -130,7 +143,8 @@ export function commonplacePage(entries = ENTRIES, topics = TOPICS) {
 <p class="cp-hover" data-hover aria-hidden="true" hidden></p>
 <p class="cp-status" data-status role="status"></p>
 <button type="button" class="cp-skip" data-skip hidden>Skip</button>
-<nav class="cp-bar" data-bar aria-label="Places in the library" hidden><button type="button" data-great>Read the big book</button>${list.map(t => `<button type="button" data-walk="${t.id}">${escape(t.name)}</button>`).join('')}</nav>
+<nav class="cp-bar" data-bar aria-label="Places in the library" hidden><button type="button" data-great>Read the big book</button>${list.map(t => `<button type="button" data-walk="${t.id}">${escape(t.name)}</button>`).join('')}<button type="button" data-phone>Phone</button></nav>
+<div class="cp-call" data-call role="dialog" aria-label="On the telephone" hidden><div data-said tabindex="-1"></div><div><button type="button" data-again>Call again</button><button type="button" data-hang>Hang up</button></div></div>
 <div class="cp-reader" data-reader role="dialog" aria-labelledby="cp-reader-title" hidden></div>
 <div class="cp-book" id="book" data-book>
 <div class="cp-spread" data-spread tabindex="-1">
@@ -138,6 +152,7 @@ ${titleLeaf}
 ${waysLeaf}
 ${contentsLeaf(list)}
 ${list.flatMap(t => t.entries.map(entryLeaf(t, t.entries[0]))).join('\n')}
+${phoneLeaf(calls)}
 </div>
 <div class="cp-turn" data-turn hidden><button type="button" data-back>← Back</button><p data-page></p><button type="button" data-next>Next →</button><button type="button" data-close>Walk around</button></div>
 </div>

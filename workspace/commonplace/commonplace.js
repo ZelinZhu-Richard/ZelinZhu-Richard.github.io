@@ -7,7 +7,7 @@ const make = (doc, tag, className, text) => { const el = doc.createElement(tag);
 
 function start(doc) {
   const win = doc.defaultView; const root = doc.documentElement; const $ = name => doc.querySelector(`[data-${name}]`);
-  const [view, hover, status, skip, bar, reader, spread, turn, motion] = ['view', 'hover', 'status', 'skip', 'bar', 'reader', 'spread', 'turn', 'motion'].map($);
+  const [view, hover, status, skip, bar, reader, spread, turn, motion, call] = ['view', 'hover', 'status', 'skip', 'bar', 'reader', 'spread', 'turn', 'motion', 'call'].map($);
   const leaves = [...spread.children]; const text = el => el?.textContent.trim() || '';
   const still = win.matchMedia('(prefers-reduced-motion: reduce)').matches; const touch = win.matchMedia('(pointer: coarse)').matches; const narrow = win.matchMedia('(max-width: 760px)');
   const lite = touch || win.innerWidth < 760 || (win.navigator.hardwareConcurrency || 8) <= 4;
@@ -47,7 +47,7 @@ function start(doc) {
 
   // ---- The hall ----
   const topics = drawn(leaves.filter(l => l.matches('.cp-entry')).map(l => ({ id: l.id, topic: l.dataset.topic, name: text(l.querySelector('.cp-head')), title: text(l.querySelector('h2')), person: l.dataset.person || '' }))); const order = topics.flatMap(t => t.entries);
-  const words = { title: text(doc.querySelector('.cp-leaf--title h2')), about: text($('about')), ways: [...$('ways').children].map(d => [text(d.querySelector('dt')), text(d.querySelector('dd'))]), hint: 'Read the big book' };
+  const words = { title: text(doc.querySelector('.cp-leaf--title h2')), about: text($('about')), ways: [...$('ways').children].map(d => [text(d.querySelector('dt')), text(d.querySelector('dd'))]), hint: 'Read the big book', call: 'Pick up the phone' };
   const mark = topic => { for (const b of bar.querySelectorAll('[data-walk]')) b.toggleAttribute('data-here', b.dataset.walk === topic); };
   const load = () => (loading ||= (async () => {
     status.textContent = 'Lighting the candles…';
@@ -56,18 +56,24 @@ function start(doc) {
       hall = createLibrary({ host: view, topics, words, still, lite, on: {
         hover(label, p) { hover.hidden = !label || touch; if (label) { hover.textContent = label; hover.style.transform = `translate(${Math.min(win.innerWidth - hover.offsetWidth - 12, p.x + 16)}px, ${Math.max(8, p.y - 40)}px)`; } },
         open(entry) { mark(entry.topic); reader.hidden = true; status.textContent = `Walking to “${entry.title}”`; }, opened: read, closed() { reader.hidden = true; reader.replaceChildren(); status.textContent = ''; },
-        book: () => openBook(), walk(topic) { mark(topic); status.textContent = ''; }, arrived,
+        book: () => openBook(), phone: ring, hungUp() { call.hidden = true; }, walk(topic) { mark(topic); status.textContent = ''; }, arrived,
       } });
       hall.canvas.tabIndex = 0; hall.canvas.setAttribute('role', 'application'); hall.canvas.setAttribute('aria-label', 'The library. Arrow keys walk and turn, Enter opens the book in front of you.');
       hall.canvas.addEventListener('webglcontextlost', () => { hall.run(false); flat('The library stopped drawing. Everything is in this book.'); });
       $('library').library = hall; hold(held); motion.hidden = still; root.classList.add('is-live'); status.textContent = ''; return hall;
     } catch (error) { console.error(error); flat('The library can’t be drawn here. Everything is in this book.'); return null; }
   })());
-  function flat(why = '') { root.classList.add('is-flat'); if (why) { $('close').hidden = true; const way = $('ways').lastElementChild.querySelector('dd'); way.textContent = why; way.closest('.cp-leaf').querySelector('.cp-small')?.remove(); } bar.hidden = skip.hidden = reader.hidden = true; openBook(); status.textContent = why; }
+  function flat(why = '') { root.classList.add('is-flat'); if (why) { $('close').hidden = true; const way = $('ways').lastElementChild.querySelector('dd'); way.textContent = why; way.closest('.cp-leaf').querySelector('.cp-small')?.remove(); } bar.hidden = skip.hidden = reader.hidden = call.hidden = true; openBook(isOpen() || wanted < 0 ? at : wanted); status.textContent = why; }
   function comeIn() { hall.intro(); hall.run(!doc.hidden); if (!inside) { skip.hidden = false; hall.canvas.focus({ preventScroll: true }); } }
   function arrived() { inside = true; skip.hidden = true; bar.hidden = false; if (doc.activeElement === doc.body || doc.activeElement === skip) hall.canvas.focus({ preventScroll: true }); after?.(); after = null; }
   skip.addEventListener('click', () => hall.skip()); view.addEventListener('pointerdown', () => { if (!inside) hall?.skip(); });
-  bar.addEventListener('click', e => { const topic = e.target.closest('[data-walk]')?.dataset.walk; if (topic) { hall.walkTo(topic); hall.canvas.focus({ preventScroll: true }); } else if (e.target.closest('[data-great]')) hall.toBook(); });
+  bar.addEventListener('click', e => { const topic = e.target.closest('[data-walk]')?.dataset.walk; if (topic) { hall.walkTo(topic); hall.canvas.focus({ preventScroll: true }); } else if (e.target.closest('[data-great]')) hall.toBook(); else if (e.target.closest('[data-phone]')) { hall.toPhone(); hall.canvas.focus({ preventScroll: true }); } });
+
+  // The telephone outside: each time you pick it up, the next message.
+  const calls = [...doc.querySelectorAll('.cp-calls li')]; let line = Math.floor(Math.random() * calls.length);
+  function ring() { $('said').replaceChildren(...[...calls[line].children].map(el => el.cloneNode(true))); line = (line + 1) % calls.length; call.hidden = false; $('said').focus({ preventScroll: true }); }
+  const hangUp = () => { hall.hangUp(); hall.canvas.focus({ preventScroll: true }); };
+  $('again').hidden = calls.length < 2; $('again').addEventListener('click', ring); $('hang').addEventListener('click', hangUp);
 
   // A book from a shelf: the great book's own words, on two pages.
   function read(entry) {
@@ -87,8 +93,8 @@ function start(doc) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (isOpen()) { if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); show(at + per()); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(at - per()); } else if (e.key === 'Escape' && hall && !root.classList.contains('is-flat')) closeBook(); return; }
     if (!hall) return; if (!inside) { if (['Escape', 'Enter', ' '].includes(e.key) && e.target === hall.canvas) { e.preventDefault(); hall.skip(); } return; }
-    if (e.key === 'Escape') { if (!reader.hidden) putBack(); return; } if (e.target !== hall.canvas) return;
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!hall.take()) status.textContent = 'No book in front of you yet.'; } else if (KEYS[e.code]) { e.preventDefault(); status.textContent = ''; down.add(e.code); press(); }
+    if (e.key === 'Escape') { if (!call.hidden) hangUp(); else if (!reader.hidden) putBack(); return; } if (e.target !== hall.canvas) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!hall.take()) status.textContent = 'Nothing to pick up here yet.'; } else if (KEYS[e.code]) { e.preventDefault(); status.textContent = ''; down.add(e.code); press(); }
   });
   win.addEventListener('keyup', e => { if (down.delete(e.code)) press(); }); win.addEventListener('blur', release); view.addEventListener('focusout', release);
 
@@ -99,9 +105,9 @@ function start(doc) {
   doc.addEventListener('visibilitychange', () => { release(); hall?.run(!doc.hidden); });
 
   // ---- Which way in: a link to one entry opens the book at it; a link to a shelf walks there; anything else comes in by the doors ----
-  const wanted = leafOf(win.location.hash); const topic = topics.find(t => `#${t.id}` === win.location.hash)?.id;
-  win.addEventListener('hashchange', () => { const { hash } = win.location; const shelf = topics.find(t => `#${t.id}` === hash)?.id; const to = leafOf(hash); if (shelf && inside && !root.classList.contains('is-flat')) { root.classList.remove('is-reading'); hall.walkTo(shelf); } else if (to >= 0) { if (inside) hall.shut(); openBook(to); } });
-  if (topic) after = () => hall.walkTo(topic);
+  const wanted = leafOf(win.location.hash); const topic = win.location.hash === '#telephone' ? 'telephone' : topics.find(t => `#${t.id}` === win.location.hash)?.id; const goTo = place => (place === 'telephone' ? hall.toPhone() : hall.walkTo(place));
+  win.addEventListener('hashchange', () => { const { hash } = win.location; const shelf = hash === '#telephone' ? 'telephone' : topics.find(t => `#${t.id}` === hash)?.id; const to = leafOf(hash); if (shelf && inside && !root.classList.contains('is-flat')) { root.classList.remove('is-reading'); goTo(shelf); } else if (to >= 0) { if (inside) hall.shut(); openBook(to); } });
+  if (topic) after = () => goTo(topic);
   if (!able || win.navigator.connection?.saveData) flat(able ? '' : 'Walking around needs WebGL 2, which this browser doesn’t have. Everything is in this book.');
   if (wanted >= 0 && !topic) { openBook(wanted); if (able) load().then(ready => { if (ready && isOpen()) { ready.skipTo(); ready.run(!doc.hidden); spread.focus({ preventScroll: true }); } }); } else if (able && !isOpen()) load().then(ready => ready && comeIn());
 }

@@ -54,6 +54,17 @@ test('a book that compares people names them on its cover and in the contents, a
   assert.match(html, /data-person="Grace, Alan"/); assert.match(html, /<span>Grace, Alan<\/span><\/li>/); assert.match(html, /<dt>Grace: <span>try &lt;it&gt;<\/span><\/dt><dd>One\.<\/dd>/); assert.match(html, /Told by Ada &amp; Co/);
 });
 
+test('every unseen box you can press is placed in the hall, or the pointer goes straight through it', async () => {
+  const source = await read('library.js'); const unseen = [...source.matchAll(/const (\w+) = new T\.Mesh\([^;]*;\s*\1\.visible = false;/g)].map(m => m[1]);
+  assert.ok(unseen.includes('door') && unseen.includes('callBox')); for (const name of unseen) assert.ok(source.includes(`${name}.updateMatrixWorld()`), name);
+});
+
+test('the telephone says every message, in either language or both, and refuses an empty one', () => {
+  const html = commonplacePage([entry()], undefined, [{ zh: '别停。', en: 'Don’t <stop>.' }, { en: 'Go.' }]);
+  assert.match(html, /<li><p lang="zh-Hans">别停。<\/p><p lang="en">Don’t &lt;stop&gt;\.<\/p><\/li><li><p lang="en">Go\.<\/p><\/li>/); assert.match(html, /href="#telephone"/); assert.match(html, /data-phone/);
+  for (const bad of [[], [{}], [{ zh: ' ' }], [{ fr: 'Allô' }], [{ en: 'x'.repeat(121) }]]) assert.throws(() => commonplacePage([entry()], undefined, bad), /telephone|message/);
+});
+
 test('the Blog index links every shelf; a post cannot take the library’s address', () => {
   const html = commonplaceChapter('06.2');
   for (const t of shelves()) assert.ok(html.includes(`href="${COMMONPLACE_PATH}#${t.id}"`), t.id);

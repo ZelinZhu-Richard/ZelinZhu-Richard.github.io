@@ -177,7 +177,7 @@ float grain=pow(noise(n*420.),16.)*(.12+core*2.2);c+=vec3(.75,.78,1.)*grain*.4*s
 c+=vec3(.02,.16,.13)*exp(-max(n.y,0.)*7.)*(.5+.5*noise(n*3.));
 float a=atan(n.x,-n.z);vec3 ring=vec3(cos(a),sin(a),0.);
 float far=.10+.10*fbm(ring*3.2+2.)+.035*fbm(ring*16.);float near=.045+.075*fbm(ring*4.7+9.)+.02*fbm(ring*30.);
-float snow=smoothstep(.5,.62,fbm(vec3(a*9.,n.y*22.,1.)))*smoothstep(.07,.16,n.y);
+float snow=smoothstep(.5,.62,mix(fbm(vec3(a*9.,n.y*22.,1.)),fbm(vec3((a-6.28318)*9.,n.y*22.,1.)),smoothstep(2.2,3.14159,a)))*smoothstep(.07,.16,n.y);
 c=mix(c,vec3(.018,.024,.062)+vec3(.06,.10,.15)*snow*.7,smoothstep(.003,-.003,n.y-far));
 c=mix(c,vec3(.006,.008,.022),smoothstep(.003,-.003,n.y-near));
 gl_FragColor=vec4(c,1.);}`,
@@ -229,7 +229,8 @@ const lancetMap = () => paint(256, 1024, (g, w, h) => { g.fillStyle = '#0b0920';
  * topics: [{ id, name, entries: [{ id, title, person }] }]. words: { title, about, ways: [[head, text]], hint }, for the
  * great book's open pages. host: the element the canvas goes into. still: no motion of its own (reduced motion).
  * lite: a phone, or a machine that asked for less.
- * on: { hover(text | null, point), open(entry), opened(entry), closed(), book(), walk(topicId | null), arrived() }.
+ * words.call: what the pointer says over the telephone box outside.
+ * on: { phone(), hungUp(), hover(text | null, point), open(entry), opened(entry), closed(), book(), walk(topicId | null), arrived() }.
  */
 export function createLibrary({ host, topics, words, still = false, lite = false, on = {} }) {
   const cases = planCases(topics);
@@ -357,6 +358,23 @@ export function createLibrary({ host, topics, words, still = false, lite = false
   // Outside: a path with lanterns, and pines.
   const ground = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshStandardMaterial({ color: '#343a66', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.03; ground.receiveShadow = true; scene.add(ground);
   for (const z of [3, 6.6, 10.2]) for (const s of [-1, 1]) { const at = FRONT + z; const x = s * 2.5; masonry.box(x, 0.16, at, 0.44, 0.32, 0.44); metal.add(new T.CylinderGeometry(0.028, 0.045, 1.7, 8), move(x, 1.1, at)); metal.add(new T.CylinderGeometry(0.15, 0.1, 0.04, 6), move(x, 1.95, at)); metal.add(new T.ConeGeometry(0.2, 0.18, 6), move(x, 2.42, at)); for (let k = 0; k < 6; k++) metal.add(new T.CylinderGeometry(0.008, 0.008, 0.4, 4), move(x + Math.cos(k * TAU / 6) * 0.13, 2.15, at + Math.sin(k * TAU / 6) * 0.13)); candle(x, 1.97, at, 0.13, 1.3); }
+  // The telephone box beside the path: indigo enamel and brass, open at the front, lit from inside.
+  const BOX = { x: 4.75, z: FRONT + 5.3, yaw: -0.52 }; const boxFrame = new T.Matrix4().makeRotationY(BOX.yaw).setPosition(BOX.x, 0, BOX.z); const boxOut = new T.Vector3(Math.sin(BOX.yaw), 0, Math.cos(BOX.yaw));
+  const enamel = new Batch(); const panes = new Batch(); const black = new Batch(); const inBox = m => boxFrame.clone().multiply(m); const post = (x, y, z, w, h, d) => enamel.box(x, y, z, w, h, d, boxFrame);
+  masonry.box(0, 0.05, 0, 1.5, 0.12, 1.5, boxFrame); post(0, 0.16, 0, 1.2, 0.12, 1.2); post(0, 2.42, 0, 1.2, 0.12, 1.2); post(0, 2.6, 0, 1.12, 0.26, 1.12); post(0, 2.76, 0, 1.24, 0.07, 1.24);
+  for (const x of [-0.53, 0.53]) for (const z of [-0.53, 0.53]) { post(x, 1.29, z, 0.12, 2.14, 0.12); metal.add(new T.SphereGeometry(0.045, 10, 8), inBox(move(x, 2.84, z))); }
+  for (const x of [-0.53, 0.53]) { for (const y of [0.62, 1.03, 1.44, 1.85]) post(x, y, 0, 0.035, 0.03, 0.95); for (const z of [-0.16, 0.16]) post(x, 1.29, z, 0.035, 2.14, 0.03); post(x, 0.33, 0, 0.06, 0.26, 0.95); panes.add(new T.PlaneGeometry(0.95, 1.9), inBox(new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x, 1.41, 0))); }
+  post(0, 1.29, -0.54, 0.95, 2.14, 0.05); post(0, 1.02, -0.38, 0.8, 0.04, 0.28);
+  const cap = new T.SphereGeometry(0.6, 28, 10, 0, TAU, 0, Math.PI / 2); enamel.add(cap, inBox(new T.Matrix4().makeScale(1, 0.42, 1).setPosition(0, 2.79, 0)));
+  const finial = new T.Shape(); for (let k = 0; k < 16; k++) { const a = (k / 16) * TAU; const r = k % 2 ? 0.045 : k % 4 ? 0.09 : 0.19; if (k) finial.lineTo(Math.sin(a) * r, Math.cos(a) * r); else finial.moveTo(0, r); } finial.closePath(); metal.add(new T.ExtrudeGeometry(finial, { depth: 0.035, bevelEnabled: false }), inBox(move(0, 3.22, -0.018)));
+  for (const [text, x, z, turned] of [['Telephone', 0, 0.565, 0], ['电话', 0.565, 0, Math.PI / 2], ['电话', -0.565, 0, -Math.PI / 2]]) { const plate = new T.Mesh(new T.PlaneGeometry(1, 0.195), gilt(text, 128)); plate.applyMatrix4(inBox(new T.Matrix4().makeRotationY(turned).setPosition(x, 2.6, z))); scene.add(plate); }
+  // The telephone itself: a black case, a brass dial, and the receiver, which shakes now and then until you lift it.
+  black.box(0, 1.42, -0.45, 0.34, 0.46, 0.13, boxFrame); black.box(0, 1.67, -0.43, 0.2, 0.05, 0.12, boxFrame); metal.box(0, 1.2, -0.38, 0.3, 0.012, 0.012, boxFrame);
+  for (const [r, t] of [[0.105, 0.012], [0.045, 0.006]]) metal.add(new T.TorusGeometry(r, t, 8, 36), inBox(move(0, 1.4, -0.38))); for (let k = 0; k < 10; k++) { const a = 0.5 + (k / 11.5) * TAU; metal.add(new T.TorusGeometry(0.014, 0.004, 6, 14), inBox(move(Math.cos(a) * 0.076, 1.4 + Math.sin(a) * 0.076, -0.38))); } metal.add(new T.CylinderGeometry(0.03, 0.03, 0.01, 18), inBox(new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 1.4, -0.38)));
+  for (const x of [-0.075, 0.075]) metal.add(new T.CylinderGeometry(0.009, 0.009, 0.08, 8), inBox(move(x, 1.72, -0.42)));
+  const lacquer = new T.MeshStandardMaterial({ color: '#14121f', roughness: 0.24, metalness: 0.2 }); const receiver = new T.Group(); { const b = new Batch(); b.add(new T.CylinderGeometry(0.022, 0.022, 0.26, 14), new T.Matrix4().makeRotationZ(Math.PI / 2)); for (const x of [-0.135, 0.135]) { b.add(new T.CylinderGeometry(0.048, 0.036, 0.06, 18), move(x, -0.028, 0)); } const trim = new Batch(); for (const x of [-0.135, 0.135]) trim.add(new T.TorusGeometry(0.045, 0.006, 8, 24), new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(x, -0.056, 0)); trim.add(new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({ length: 60 }, (_, k) => new T.Vector3(-0.14 - k * 0.0006 + Math.cos(k * 1.5) * 0.013, -0.06 - k * 0.0052, Math.sin(k * 1.5) * 0.013))), 240, 0.0035, 5)); receiver.add(b.mesh(lacquer), trim.mesh(brass)); }
+  const phone = new T.Group(); phone.applyMatrix4(boxFrame); phone.add(receiver); scene.add(phone); const cradle = new T.Vector3(0, 1.8, -0.42); receiver.position.copy(cradle);
+  const callBox = new T.Mesh(new T.BoxGeometry(1.2, 3, 1.2)); callBox.visible = false; callBox.applyMatrix4(inBox(move(0, 1.5, 0))); callBox.updateMatrixWorld(); callBox.userData.phone = true;
   const forest = new Batch(); for (let i = 0; i < (lite ? 40 : 90); i++) { const s = i % 2 ? 1 : -1; const x = s * (9.5 + rnd() ** 1.4 * 30); const z = FRONT + 15 - rnd() * 46; const h = 5 + rnd() * 7; for (let k = 0; k < 4; k++) forest.add(new T.ConeGeometry(h * (0.24 - k * 0.045), h * 0.42, 7), move(x, h * (0.24 + k * 0.2), z)); }
   const pines = forest.mesh(new T.MeshStandardMaterial({ color: '#0e1a2c', roughness: 1 })); pines.castShadow = false; scene.add(pines);
 
@@ -453,7 +471,8 @@ export function createLibrary({ host, topics, words, still = false, lite = false
 
   // Everything merged.
   const edge = new T.MeshStandardMaterial({ color: '#a89a74', roughness: 0.95, side: T.DoubleSide });
-  scene.add(masonry.mesh(stone), timber.mesh(wood), metal.mesh(brass), edges.mesh(edge), leather.mesh(new T.MeshStandardMaterial({ color: '#2a1f63', roughness: 0.55 })));
+  scene.add(masonry.mesh(stone), timber.mesh(wood), metal.mesh(brass), edges.mesh(edge), enamel.mesh(new T.MeshStandardMaterial({ color: '#2b2a6e', roughness: 0.68, metalness: 0 })), black.mesh(lacquer), leather.mesh(new T.MeshStandardMaterial({ color: '#2a1f63', roughness: 0.55 })));
+  const pane2 = panes.mesh(new T.MeshStandardMaterial({ color: '#9fe6dd', emissive: '#5fc9bd', emissiveIntensity: 0.25, transparent: true, opacity: 0.16, roughness: 0.1, side: T.DoubleSide, depthWrite: false })); pane2.castShadow = false; scene.add(pane2);
   flasks.forEach((batch, i) => { const c = ['#38c9b6', '#8a6bff', '#e7b25c'][i]; const mesh = batch.mesh(new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.2, roughness: 0.12, metalness: 0.1 })); mesh.castShadow = false; if (batch.index.length) scene.add(mesh); });
 
   // The floor, polished on a machine that can draw the hall twice.
@@ -484,6 +503,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
   lamp(0, 3.4, 3.1, 19); for (let i = 0; i < Math.min(bayCount, lite ? 2 : 4); i++) lamp(0, 3.2, -2.6 - i * ((LENGTH - 5) / Math.max(1, Math.min(bayCount, lite ? 2 : 4) - 1)), 21);
   cases.slice(0, lite ? 2 : 4).forEach(c => lamp(c.centre.x + c.n.x * 1.7, 2.9, c.centre.z + c.n.z * 1.7, 7.5, 7));
   lamp(0, 3.6, FRONT + 4.2, 60, 18);
+  lamp(BOX.x + boxOut.x * 0.42, 2.05, BOX.z + boxOut.z * 0.42, 1.25, 4.5); lamps.at(-1).color.set('#a9efe2');
 
   // The kept books: covers face out, each with a star over it.
   const kept = []; const targets = [...great];
@@ -499,51 +519,62 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
     book.position.copy(home.position); book.quaternion.copy(home.rotation); scene.add(book);
     const item = { entry, n, yaw: box.yaw, home, book, hinge, face: cover, lift: 0 }; for (const mesh of [back, spine, pages, front]) { mesh.userData.item = item; targets.push(mesh); } kept.push(item);
   }
-  targets.push(...doorways);
+  targets.push(...doorways, callBox);
   const markMaterial = pointMaterial(glow, time, { lit }); const starOver = (at, k = 1) => { const phase = [rnd()]; return [{ at, size: [0.12 * k], phase, tint: [0.75, 1.35, 1.15] }, { at, size: [0.72 * k], phase, tint: [0.04, 0.19, 0.145] }]; };
-  const marks = points([...kept.flatMap(({ home, n }) => starOver([home.position.x + n.x * 0.16, home.position.y + BOOK.h / 2 + 0.055, home.position.z + n.z * 0.16])), ...starOver([0, GREAT.y + 1.02, GREAT.z - 0.72], 2.4)], markMaterial); scene.add(marks);
+  const marks = points([...kept.flatMap(({ home, n }) => starOver([home.position.x + n.x * 0.16, home.position.y + BOOK.h / 2 + 0.055, home.position.z + n.z * 0.16])), ...starOver([0, GREAT.y + 1.02, GREAT.z - 0.72], 2.4), ...starOver([BOX.x, 3.62, BOX.z], 1.6)], markMaterial); scene.add(marks);
   renderer.shadowMap.needsUpdate = true;
   const kindle = () => { glass.forEach(m => { m.emissiveIntensity = 0.32 + 0.75 * alight(FRONT - 1.6); }); lamps.forEach((l, i) => { l.intensity = l.userData.base * (l.position.z > FRONT ? 1 : alight(l.position.z)) * (1 + 0.02 * Math.sin(clock * 7.3 + i * 2) * Math.sin(clock * 3.1 + i)); }); };
 
   // ---- Standing, looking and walking ----
   const tall = () => camera.aspect < 0.8; const start = () => ({ x: 0, z: tall() ? 5.4 : 4.75, yaw: 0, pitch: tall() ? -0.08 : -0.02 });
   const me = { x: 0, z: 4.75, yaw: 0, pitch: -0.02 }; const want = { yaw: 0, pitch: -0.02 }; const pace = { x: 0, z: 0 };
-  const keys = { ahead: 0, side: 0, turn: 0, tilt: 0 }; let trip = null; let film = null; let inside = false; let held = still; let open = null; let reading = false; let hover = null; let running = false; let dirty = true; let clock = 0; let quality = 1; let slow = 0; let frames = 0;
+  const keys = { ahead: 0, side: 0, turn: 0, tilt: 0 }; let trip = null; let film = null; let inside = false; let held = still; let open = null; let reading = false; let calling = false; let lifted = 0; let hover = null; let running = false; let dirty = true; let clock = 0; let quality = 1; let slow = 0; let frames = 0;
+  // Where you may stand: the hall, the doorway, and the ground in front of it. outside: is this z past the doors?
+  const SILL = FRONT + 0.4; const outside = z => z > SILL;
   const free = (x, z) => {
-    x = clamp(x, -W + 0.85, W - 0.85); z = clamp(z, BACK + 0.9, FRONT - 0.9);
+    if (z > FRONT - 0.9 && z < FRONT + 1.7) { if (Math.abs(x) < 1.35) return [clamp(x, -1.15, 1.15), z]; z = outside(z) ? FRONT + 1.7 : FRONT - 0.9; }
+    if (outside(z)) { x = clamp(x, -6.4, 6.4); z = clamp(z, FRONT + (Math.abs(x) > 4.6 ? 2.5 : 1.7), FRONT + 12.6); const dx = x - BOX.x; const dz = z - BOX.z; const far = Math.hypot(dx, dz) || 1e-3; return far < 1.15 ? [BOX.x + (dx / far) * 1.15, BOX.z + (dz / far) * 1.15] : [x, z]; }
+    x = clamp(x, -W + 0.85, W - 0.85); z = Math.max(z, BACK + 0.9);
     for (const b of blocks) if (Math.abs(x) < b.x && z > b.z0 && z < b.z1) { const out = b.x - Math.abs(x); const ahead = Math.min(z - b.z0, b.z1 - z); if (out <= ahead) x = (x < 0 ? -1 : 1) * b.x; else z = z - b.z0 < b.z1 - z ? b.z0 : b.z1; }
     for (const { n, centre } of cases) { const dx = x - centre.x; const dz = z - centre.z; const out = dx * n.x + dz * n.z; const along = Math.abs(dx * n.z - dz * n.x); if (along < CASE / 2 + 0.5 && out > -1.6 && out < 0.75) { x += n.x * (0.75 - out); z += n.z * (0.75 - out); } }
     return [x, z];
   };
-  // From here to there; a long way goes round the great book.
+  // From here to there: round the great book, and through the doors if they are on the way.
   function go(x, z, yaw, pitch = 0, done) {
     [x, z] = free(x, z); if (still) { Object.assign(me, { x, z, yaw, pitch }); Object.assign(want, { yaw, pitch }); trip = null; dirty = true; done?.(); return; }
     const from = new T.Vector3(me.x, 0, me.z); const to = new T.Vector3(x, 0, z); const list = [from]; const lane = 2.6; const side = Math.abs(me.x) > 0.9 ? Math.sign(me.x) : Math.sign(x) || 1;
-    if ((z - GREAT.z) * (me.z - GREAT.z) < 0) { const step = Math.sign(z - me.z) * Math.min(1.3, Math.abs(z - me.z) * 0.3); list.push(new T.Vector3(side * lane, 0, me.z + step), new T.Vector3(side * lane, 0, z - step * 0.6)); }
+    if (outside(z) !== outside(me.z)) {
+      const room = outside(z) ? from : to; const by = Math.abs(room.x) > 0.9 ? Math.sign(room.x) : 1; const way = [new T.Vector3(0, 0, FRONT - 0.5), new T.Vector3(0, 0, FRONT + 1.8)];
+      if (room.z < GREAT.z) way.unshift(new T.Vector3(by * lane, 0, (room.z + GREAT.z) / 2), new T.Vector3(by * lane, 0, GREAT.z + 1.3)); list.push(...(outside(z) ? way : way.reverse()));
+    } else if ((z - GREAT.z) * (me.z - GREAT.z) < 0) { const step = Math.sign(z - me.z) * Math.min(1.3, Math.abs(z - me.z) * 0.3); list.push(new T.Vector3(side * lane, 0, me.z + step), new T.Vector3(side * lane, 0, z - step * 0.6)); }
     list.push(to); const path = new T.CatmullRomCurve3(list, false, 'centripetal'); const length = path.getLength();
-    trip = { path, length, t: 0, for: clamp(length / 3.6, 0.7, 4.2), yaw0: me.yaw, pitch0: me.pitch, yaw, pitch, done };
+    trip = { path, length, t: 0, for: clamp(length / 3.6, 0.7, 6), yaw0: me.yaw, pitch0: me.pitch, yaw, pitch, done };
   }
   const faceCase = i => { const { n, yaw, centre } = cases[i]; const far = tall() ? 2.9 : 2.75; go(centre.x + n.x * far, centre.z + n.z * far, yaw, 0.06); };
   const walkTo = topic => { const i = cases.findIndex(c => c.topic === topic); if (i >= 0) { shut(); faceCase(i); on.walk?.(topic); } };
+  function toPhone() { shut(); reading = false; on.walk?.(null); setHover(null); calling = true; go(BOX.x + boxOut.x * 1.5, BOX.z + boxOut.z * 1.5, BOX.yaw, -0.02, () => { if (calling) on.phone?.(); }); }
+  function hangUp() { if (!calling) return; calling = false; dirty = true; on.hungUp?.(); }
   function toBook() { shut(); on.walk?.(null); setHover(null); reading = true; go(0, GREAT.z + 1.5, 0, -0.42, () => { if (reading) on.book?.(); }); }
   function toStart() { shut(); reading = false; const s = start(); go(s.x, s.z, s.yaw, s.pitch); on.walk?.(null); }
 
   const ray = new T.Raycaster(); const at = new T.Vector2();
   const aim = (px, py) => { const r = canvas.getBoundingClientRect(); at.set(((px - r.left) / r.width) * 2 - 1, 1 - ((py - r.top) / r.height) * 2); camera.updateMatrixWorld(); ray.setFromCamera(at, camera); };
-  const under = () => ray.intersectObjects(targets, false).find(h => h.distance < 16)?.object.userData || null;
+  // Through the doorway, or on this side of the wall: nothing is reached through stone.
+  const seen = z => { if (outside(z) === outside(me.z)) return true; const { origin: o, direction: d } = ray.ray; const t = (SILL - o.z) / (d.z || 1e-6); return Math.abs(o.x + d.x * t) < 1.6 && o.y + d.y * t < 4.4; };
+  const under = () => ray.intersectObjects(targets, false).find(h => h.distance < 18 && seen(h.point.z))?.object.userData || null;
   function press(px, py) {
-    if (open || film) return; aim(px, py); const hit = under(); if (hit?.item) { take(hit.item); return; } if (hit?.great) { toBook(); return; } if (hit) { faceCase(hit.box); on.walk?.(cases[hit.box].topic); return; }
+    if (open || film) return; aim(px, py); const hit = under(); if (hit?.item) { take(hit.item); return; } if (hit?.great) { toBook(); return; } if (hit?.phone) { toPhone(); return; } if (hit) { faceCase(hit.box); on.walk?.(cases[hit.box].topic); return; }
     const { origin: o, direction: d } = ray.ray; const far = d.y < -1e-3 ? -o.y / d.y : Infinity;
-    if (far < 30) { const x = o.x + d.x * far; const z = o.z + d.z * far; go(x, z, still || Math.hypot(x - me.x, z - me.z) < 1 ? me.yaw : Math.atan2(-(x - me.x), -(z - me.z)), 0.02); on.walk?.(null); }
+    if (far < 30) { hangUp(); const x = o.x + d.x * far; let z = o.z + d.z * far; if (!seen(z)) z = outside(me.z) ? FRONT + 1.7 : FRONT - 0.9; go(x, z, still || Math.hypot(x - me.x, z - me.z) < 1 ? me.yaw : Math.atan2(-(x - me.x), -(z - me.z)), 0.02); on.walk?.(null); }
   }
   function take(item) {
-    if (open?.item === item) return; if (open) { open.item.t = open.t; open.item.book.visible = true; putBack(open.item); } setHover(null); reading = false; const { n, home } = item;
+    if (open?.item === item) return; if (open) { open.item.t = open.t; open.item.book.visible = true; putBack(open.item); } hangUp(); setHover(null); reading = false; const { n, home } = item;
     open = { item, t: 0, state: 'walking' }; on.open?.(item.entry); item.lift = Math.max(item.lift, 0.001);
     go(home.position.x + n.x * 1.85, home.position.z + n.z * 1.85, item.yaw, clamp(Math.atan2(home.position.y - EYE, 1.85), -0.3, 0.3), () => { if (open?.item === item) { open.state = 'opening'; if (still) open.t = 1; } });
   }
   const returning = new Set(); const putBack = item => { returning.add(item); };
-  function shut() { if (!open) return; const { item } = open; item.t = open.t; item.book.visible = true; putBack(item); open = null; dirty = true; on.closed?.(item.entry); }
-  function setHover(hit, px, py) { const item = hit?.item || null; if (item !== hover) { hover = item; dirty = true; } canvas.style.cursor = hit && !('box' in hit) ? 'pointer' : ''; on.hover?.(item ? [item.entry.title, item.entry.person].filter(Boolean).join(' · ') : hit?.great ? words.hint : null, { x: px, y: py }); }
+  function shut() { hangUp(); if (!open) return; const { item } = open; item.t = open.t; item.book.visible = true; putBack(item); open = null; dirty = true; on.closed?.(item.entry); }
+  function setHover(hit, px, py) { const item = hit?.item || null; if (item !== hover) { hover = item; dirty = true; } canvas.style.cursor = hit && !('box' in hit) ? 'pointer' : ''; on.hover?.(item ? [item.entry.title, item.entry.person].filter(Boolean).join(' · ') : hit?.great ? words.hint : hit?.phone ? words.call : null, { x: px, y: py }); }
 
   // ---- Coming in: along the path, the doors swing open, and the candles light one after another ----
   function intro() {
@@ -561,7 +592,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
   canvas.addEventListener('pointerdown', e => { if (!inside || e.button) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     if (!inside) return;
-    if (drag?.id === e.pointerId) { const dx = e.clientX - drag.x; const dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6 && !open) { reading = false; trip = null; const k = (camera.fov * Math.PI) / 180 / canvas.clientHeight * 1.25; want.yaw += dx * k; want.pitch = clamp(want.pitch + dy * k, -0.75, 1.25); setHover(null); dirty = true; } return; }
+    if (drag?.id === e.pointerId) { const dx = e.clientX - drag.x; const dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6 && !open) { reading = false; hangUp(); trip = null; const k = (camera.fov * Math.PI) / 180 / canvas.clientHeight * 1.25; want.yaw += dx * k; want.pitch = clamp(want.pitch + dy * k, -0.75, 1.25); setHover(null); dirty = true; } return; }
     if (e.pointerType === 'mouse' && !open && !trip) { aim(e.clientX, e.clientY); setHover(under(), e.clientX, e.clientY); }
   });
   const lift = e => { if (drag?.id !== e.pointerId) return; const tap = drag.far <= 6 && e.type === 'pointerup'; drag = null; if (tap) press(e.clientX, e.clientY); };
@@ -584,7 +615,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
       const course = along + turn(along, trip.yaw) * settle; me.yaw = trip.yaw0 + turn(trip.yaw0, course) * smooth(0, 0.35, trip.t); me.pitch = mix(trip.pitch0, trip.pitch, t); want.yaw = me.yaw; want.pitch = me.pitch; moving = true;
       if (trip.t >= 1) { const { done } = trip; trip = null; done?.(); }
     } else if (!open && inside) {
-      if (reading && (keys.ahead || keys.side || keys.turn)) reading = false; want.yaw -= keys.turn * dt * 1.7; want.pitch = clamp(want.pitch + keys.tilt * dt, -0.75, 1.25); const k = still ? 1 : 1 - Math.exp(-dt * 14); me.yaw += (want.yaw - me.yaw) * k; me.pitch += (want.pitch - me.pitch) * k;
+      if ((reading || calling) && (keys.ahead || keys.side || keys.turn)) { reading = false; hangUp(); } want.yaw -= keys.turn * dt * 1.7; want.pitch = clamp(want.pitch + keys.tilt * dt, -0.75, 1.25); const k = still ? 1 : 1 - Math.exp(-dt * 14); me.yaw += (want.yaw - me.yaw) * k; me.pitch += (want.pitch - me.pitch) * k;
       const run = Math.hypot(keys.ahead, keys.side) || 1; const tx = ((-Math.sin(me.yaw) * keys.ahead + Math.cos(me.yaw) * keys.side) / run) * 3.1; const tz = ((-Math.cos(me.yaw) * keys.ahead - Math.sin(me.yaw) * keys.side) / run) * 3.1; const e = still ? 1 : 1 - Math.exp(-dt * 9); pace.x += (tx - pace.x) * e; pace.z += (tz - pace.z) * e;
       if (Math.hypot(pace.x, pace.z) > 0.01) { [me.x, me.z] = free(me.x + pace.x * dt, me.z + pace.z * dt); moving = true; }
       if (Math.abs(want.yaw - me.yaw) + Math.abs(want.pitch - me.pitch) > 1e-4) moving = true;
@@ -593,6 +624,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
     for (const item of kept) { const to = item === hover ? 1 : 0; if (Math.abs(item.lift - to) > 0.002 && open?.item !== item) { item.lift += (to - item.lift) * (still ? 1 : 1 - Math.exp(-dt * 12)); if (!returning.has(item)) pose(item, 0, 0); item.face.emissiveIntensity = 0.27 + item.lift * 0.25; moving = true; } }
     if (open && open.state !== 'walking') { const was = open.t; open.t = Math.min(1, open.t + dt / 1.15); pose(open.item, open.t / 0.6 > 1 ? 1 : open.t / 0.6, smooth(0.5, 1, open.t)); if (was < 1) moving = true; else if (open.told && open.item.book.visible && (open.shown = (open.shown || 0) + dt) > 0.4) { open.item.book.visible = false; dirty = true; } if (open.t >= 0.86 && !open.told) { open.told = true; on.opened?.(open.item.entry); } }
     for (const item of returning) { item.t = still ? 0 : Math.max(0, (item.t || 0) - dt / 0.8); pose(item, Math.min(1, item.t / 0.6), smooth(0.5, 1, item.t)); if (item.t <= 0) { returning.delete(item); item.lift = 0; pose(item, 0, 0); } moving = true; }
+    { const to = calling && !trip ? 1 : 0; if (Math.abs(lifted - to) > 1e-3) { lifted += (to - lifted) * (still ? 1 : 1 - Math.exp(-dt * 7)); moving = true; } else lifted = to; const ring = held || lifted > 0.01 || !(film || outside(me.z)) ? 0 : clock % 3.4 < 0.9 ? Math.sin(clock * 70) * 0.012 : 0; receiver.position.set(cradle.x + lifted * 0.13, cradle.y + lifted * 0.03 + Math.abs(ring) * 0.5, cradle.z + lifted * 0.4); receiver.rotation.set(lifted * 0.25, lifted * -0.35, ring * 3 + lifted * 0.5); }
     if (!held) { bob(); globe.rotation.y += dt * 0.06; kindle(); }
     return moving;
   }
@@ -621,7 +653,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
 
   return {
     canvas,
-    keys, walkTo, toBook, toStart, shut, intro,
+    keys, walkTo, toBook, toPhone, hangUp, toStart, shut, intro,
     /** Straight inside, with no film. */
     skipTo: arrive,
     /** The rest of the way in, quickly. */
@@ -629,7 +661,7 @@ outgoingLight+=seen*(.06+.5*pow(1.-facing,3.))*mirrorOn;
     /** Opens a book by its id, or the one you are looking at (the great book too). */
     take(id) {
       if (film) return false; const item = id ? kept.find(k => k.entry.id === id) : null; if (item) { take(item); return true; }
-      const r = canvas.getBoundingClientRect(); aim(r.left + r.width / 2, r.top + r.height / 2); const hit = under(); let best = hit?.item || null; if (hit?.great) { toBook(); return true; }
+      const r = canvas.getBoundingClientRect(); aim(r.left + r.width / 2, r.top + r.height / 2); const hit = under(); let best = hit?.item || null; if (hit?.great) { toBook(); return true; } if (hit?.phone || (outside(me.z) && Math.hypot(me.x - BOX.x, me.z - BOX.z) < 3.2)) { toPhone(); return true; } if (outside(me.z)) return false;
       if (!best) { let near = 0.3; const ahead = camera.getWorldDirection(new T.Vector3()); for (const k of kept) { const to = k.home.position.clone().sub(camera.position); const far = to.length(); const off = to.normalize().angleTo(ahead); if (far < 5 && off < near) { near = off; best = k; } } }
       if (best) take(best); else if (Math.hypot(me.x, me.z - GREAT.z) < 5 && Math.cos(me.yaw) > 0.8 && me.z > GREAT.z) { toBook(); return true; } return Boolean(best);
     },

@@ -7,6 +7,7 @@
   --night:#0b0a1c;--paper:#0e0d1f;--ink:#ece9e1;--muted:#b6b2c8;--faint:#938fad;--line:#29264a;--line-strong:#46426e;--accent:#39f0a6;
   --leaf:#ddd0b1;--leaf-edge:#bfae86;--quill:#2a2140;--quill-soft:#5b4c60;--wax:#8c2f3c;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --song:"Songti SC","Noto Serif SC","Source Han Serif SC",STSong,SimSun,Georgia,serif;
   --serif:Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif;
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -97,6 +98,12 @@ blockquote p:first-child::before{content:"“"}blockquote p:last-child::after{co
 .cp-leaf--contents li a{padding:4px 0}
 .cp-leaf--contents li span{padding:4px 0;color:var(--quill-soft)}
 
+.cp-calls{margin:0;padding:0;list-style:none}
+.cp-calls li{padding:11px 0;border-top:1px solid var(--leaf-edge)}
+.cp-calls [lang="zh-Hans"]{margin:0;font:600 19px/1.5 var(--song)}
+.cp-calls [lang="en"]{margin:0;font-size:16px;color:var(--quill-soft)}
+.cp-calls li>:only-child{font-size:19px;color:var(--quill)}
+
 /* Without JavaScript: the leaves one under the other. */
 .cp-spread{display:grid;gap:20px;max-width:720px;margin:24px auto 64px;padding:0 16px;outline:0}
 .cp-leaf{padding:clamp(24px,5vw,52px);scroll-margin-top:16px}
@@ -122,6 +129,17 @@ blockquote p:first-child::before{content:"“"}blockquote p:last-child::after{co
 .cp-turn>*{background:var(--paper)}
 .cp-turn p{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line-strong);border-width:1px 0}
 .cp-turn [data-close]{margin-left:10px}
+
+/* On the telephone. */
+.cp-call{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:20px;justify-items:center;width:min(680px,calc(100% - 32px));padding:28px 28px 24px;background:var(--paper);border:1px solid var(--line-strong);text-align:center;animation:cp-in .5s ease both}
+.cp-call [data-said]{outline:0}
+.cp-call p{margin:0;text-wrap:balance}
+.cp-call [lang="zh-Hans"]{font:600 clamp(25px,3vw,38px)/1.42 var(--song)}
+.cp-call [lang="en"]{margin-top:8px;font:italic clamp(17px,1.5vw,20px)/1.45 var(--serif);color:var(--muted)}
+.cp-call p:only-child{margin:0;font-size:clamp(23px,2.6vw,32px);color:var(--ink)}
+.cp-call>:last-child{display:flex}
+.cp-call button+button{border-left:0}
+main:has(.cp-call:not([hidden])) :is(.cp-bar,.cp-hover){display:none}
 
 /* A book from a shelf, open. */
 .cp-reader{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:72px 16px 20px;animation:cp-in .35s ease both}
@@ -152,8 +170,8 @@ main:has(.cp-reader:not([hidden])) :is(.cp-bar,.cp-hover){display:none}
   .cp-page .cp-person{margin-top:10px}
   .cp-shut button{padding:9px 11px}
   .cp-bar{padding-inline:10px}
-  .cp-bar button{flex:0 1 auto;padding:9px 13px}
+  .cp-bar button{flex:0 1 auto;padding:9px 11px;font-size:14px}
 }
 @media(max-height:560px) and (min-width:761px){.js .cp-spread{height:calc(100svh - 140px)}.js.is-reading .cp-book{gap:14px;padding-top:66px}}
-@media(prefers-reduced-motion:reduce){.cp-view{transition:none}.cp-canvas,.cp-bar,.cp-reader,.js.is-reading .cp-book{animation:none}}
-@media print{.cp-top,.cp-view,.cp-bar,.cp-turn{display:none}}
+@media(prefers-reduced-motion:reduce){.cp-view{transition:none}.cp-canvas,.cp-bar,.cp-call,.cp-reader,.js.is-reading .cp-book{animation:none}}
+@media print{.cp-top,.cp-view,.cp-bar,.cp-turn,.cp-call{display:none}}
