@@ -14,6 +14,7 @@ import { skillsPage } from '../workspace/skills/page.mjs';
 import { workPage, WORK_COUNTS } from '../workspace/work/page.mjs';
 import { videoPage } from '../workspace/video/page.mjs';
 import { sunflowerPage } from '../workspace/video/sunflower.mjs';
+import { DEMOS_PATH, DEMOS_TITLE, DEMOS_DESCRIPTION, demosPage } from '../workspace/demos/page.mjs';
 import { blogIndex, blogPost, checkPosts, postPath } from '../workspace/blog/page.mjs';
 import { POSTS } from '../workspace/blog/entries.mjs';
 import { choicesPage } from '../workspace/choices/page.mjs';
@@ -247,7 +248,7 @@ ${opening({
   })}
 ${readout(list.map((p, i) => projectEntry(dials[i], p)), { variant: PARTS.findIndex(p => p.id === 'projects') })}
 ${list.map((p, i) => projectChapter(dials[i], p)).join('\n')}
-${related('More', `${link('/fun/', 'Fun')}${link('/research/', 'Research')}${link('/work/', 'All work')}`)}`;
+${related('More', `${link(DEMOS_PATH, 'Demo videos')}${link('/fun/', 'Fun')}${link('/research/', 'Research')}${link('/work/', 'All work')}`)}`;
 }
 
 // /fun/ (05): Beat Backprop (workspace/backprop), the three camera toys and Flash, a chapter each, under a readout of the five; then Favourite songs, my
@@ -609,6 +610,7 @@ export function pages(entries = POSTS) {
     ['skills/index.html',frame('/skills/','Skills','AI agent skills Richard Zhu uses, with links to their source. His own skills will be added here.',skillsPage,{ stylesheet: '/skills/style.css', ...instrument('page') })],
     ['video/index.html',frame('/video/','Neon Rain — Video','Neon Rain: a ten-second noir clip by Richard Zhu, made from GPT Image stills and 3D-guided motion instead of a text-to-video model.',videoShell(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
     ['video/sunflower/index.html',frame('/video/sunflower/','Sunflower — Video','Sunflower: a 51-second vertical music edit by Richard Zhu, made entirely in code with Blender and three.js, about a masked hero swinging across a city at night.',videoShell(sunflowerPage, 'sunflower-title', 'opening--compact'),{ image: '/video/assets/sunflower-card.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
+    ['demos/index.html',frame(DEMOS_PATH,DEMOS_TITLE,DEMOS_DESCRIPTION,demosPage(),{ image: '/demos/assets/share.jpg', stylesheet: '/video/style.css', ...instrument('page') })],
     ['art/index.html',frame('/art/','Art','Art by Richard Zhu: Richard, All the Way Down, a picture that zooms in for ever; Dark Horses, a Chinese ink landscape animated in code; Sunflower, a music edit made in code; Neon Rain, a ten-second AI-made noir film; a living portrait of him drawn in code; and ten small pixel Claudes.',artPage(),{ image: '/video/assets/neon-rain-poster.jpg', stylesheet: ['/portrait/portrait.css', CLAUDES_ASSETS.stylesheet], script: ['/portrait/about.js', CLAUDES_ASSETS.script], ...instrument('art') })],
     ['blog/index.html',frame('/blog/','Blog','Richard Zhu’s blog: notes on what he is building and learning.',blogIndex(posts),{ stylesheet: '/blog/style.css', ...instrument('blog') })],
     ...posts.map(p => [`${postPath(p).slice(1)}index.html`, frame(postPath(p), p.title, p.summary, blogPost(p), { stylesheet: '/blog/style.css', ...(p.locked ? { script: '/blog/unlock.js' } : {}), type: 'article', ...instrument('blog') })]),

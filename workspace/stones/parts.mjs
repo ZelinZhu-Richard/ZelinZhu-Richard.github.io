@@ -18,7 +18,7 @@ export const stoneHash = part => `#to-${part.id}`;
 // Which stone a page belongs to, for the site menu's current marker.
 const OWNER = [
   [/^\/(about|contacts|skills)\/|^\/github\/stars\//, 'about'],
-  [/^\/projects\//, 'projects'],
+  [/^\/(projects|demos)\//, 'projects'],
   [/^\/research\//, 'research'],
   [/^\/(art|video)\//, 'art'],
   [/^\/(fun|backprop|domainexp|ppiano|gym|flash)\//, 'fun'],
