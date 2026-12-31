@@ -24,6 +24,14 @@
     "photo": false
   },
   {
+    "name": "demos",
+    "match": { "paths": ["/demos/"] },
+    "label": "02 / Projects",
+    "title": "Demos",
+    "text": "Five projects, each in under a minute: EqualVoice, Nexus Tensor Alpha, Outreach Desk, Hollow Dawn and Music Tuner.",
+    "photo": false
+  },
+  {
     "name": "research",
     "match": { "paths": ["/research/"] },
     "label": "03 / Research",
