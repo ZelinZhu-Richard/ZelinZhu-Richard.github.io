@@ -39,8 +39,9 @@ first two cases stand left and right of the great book, and each new pair makes 
 
 ## Change what the telephone says
 
-Edit `CALLS` in `calls.mjs`: one object per message, with `zh`, `en` or both, up to 120 characters each. A call starts
-anywhere in the list, and each call after it gives the next message. The great book's last page lists them all.
+Edit `CALLS` in `calls.mjs`: one object per message, with `zh`, `en` or both, up to 120 characters each. For a
+picture beside the words, put a square `.webp` in `art/` and add `picture: { file, alt }`; the build copies it. A call starts
+anywhere in the list, and each call after it gives the next message. The great book's last pages list them all.
 
 It rings while you are outside or walking to it, louder as you come near, and stops when you answer. After a call, or ten
 rings, it is quiet until you have been inside again. The bell is made in `bell.js`: `GONGS` is its pitch, `RING` its beat,

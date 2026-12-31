@@ -103,6 +103,8 @@ blockquote p:first-child::before{content:"“"}blockquote p:last-child::after{co
 .cp-calls [lang="zh-Hans"]{margin:0;font:600 19px/1.5 var(--song)}
 .cp-calls [lang="en"]{margin:0;font-size:16px;color:var(--quill-soft)}
 .cp-calls li>:only-child{font-size:19px;color:var(--quill)}
+.cp-calls li:has(img){display:grid;grid-template-columns:1fr 84px;column-gap:16px}
+.cp-calls img{grid-column:2;grid-row:1/3;width:84px;height:84px}
 
 /* Without JavaScript: the leaves one under the other. */
 .cp-spread{display:grid;gap:20px;max-width:720px;margin:24px auto 64px;padding:0 16px;outline:0}
@@ -137,6 +139,14 @@ blockquote p:first-child::before{content:"“"}blockquote p:last-child::after{co
 .cp-call [lang="zh-Hans"]{font:600 clamp(25px,3vw,38px)/1.42 var(--song)}
 .cp-call [lang="en"]{margin-top:8px;font:italic clamp(17px,1.5vw,20px)/1.45 var(--serif);color:var(--muted)}
 .cp-call p:only-child{margin:0;font-size:clamp(23px,2.6vw,32px);color:var(--ink)}
+.cp-call [data-said]:has(img){display:grid;grid-template:1fr 1fr/180px 1fr;column-gap:28px;width:100%;text-align:left}
+.cp-call [data-said]:has(img) p{grid-column:2;align-self:start}
+.cp-call [data-said]:has(img) img+p{align-self:end}
+.cp-call [data-said]:has(img) img+p:last-child{grid-row:1/3;align-self:center}
+.cp-call [data-said]:has(img) [lang="zh-Hans"]{font-size:26px}
+.cp-call img{display:block;grid-row:1/3;width:180px;height:180px}
+/* A Chinese line breaks after its comma, not inside a clause. */
+@media(min-width:761px){.cp-call [lang="zh-Hans"]{word-break:keep-all;overflow-wrap:anywhere}}
 .cp-call>:last-child{display:flex}
 .cp-call button+button{border-left:0}
 main:has(.cp-call:not([hidden])) :is(.cp-bar,.cp-hover){display:none}
@@ -169,6 +179,8 @@ main:has(.cp-reader:not([hidden])) :is(.cp-bar,.cp-hover){display:none}
   .cp-page{padding:22px 22px 8px;overflow:visible;background-image:none!important}
   .cp-page .cp-person{margin-top:10px}
   .cp-shut button{padding:9px 11px}
+  .cp-call [data-said]:has(img){display:block;text-align:center}
+  .cp-call img{width:168px;height:168px;margin:0 auto 18px}
   .cp-bar{padding-inline:10px}
   .cp-bar button{flex:0 1 auto;padding:9px 11px;font-size:14px}
 }

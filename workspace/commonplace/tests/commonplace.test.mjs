@@ -61,9 +61,10 @@ test('every unseen box you can press is placed in the hall, or the pointer goes 
 });
 
 test('the telephone says every message, in either language or both, and refuses an empty one', () => {
-  const html = commonplacePage([entry()], undefined, [{ zh: '别停。', en: 'Don’t <stop>.' }, { en: 'Go.' }]);
-  assert.match(html, /<li><p lang="zh-Hans">别停。<\/p><p lang="en">Don’t &lt;stop&gt;\.<\/p><\/li><li><p lang="en">Go\.<\/p><\/li>/); assert.match(html, /href="#telephone"/); assert.match(html, /data-phone/);
-  for (const bad of [[], [{}], [{ zh: ' ' }], [{ fr: 'Allô' }], [{ en: 'x'.repeat(121) }]]) assert.throws(() => commonplacePage([entry()], undefined, bad), /telephone|message/);
+  const html = commonplacePage([entry()], undefined, [{ zh: '别停。', en: 'Don’t <stop>.' }, { en: 'Go.', picture: { file: 'a-bear.webp', alt: 'A "bear"' } }]);
+  assert.match(html, /<li><p lang="zh-Hans">别停。<\/p><p lang="en">Don’t &lt;stop&gt;\.<\/p><\/li><li><img src="[^"]+art\/a-bear\.webp" alt="A &quot;bear&quot;"[^>]*><p lang="en">Go\.<\/p><\/li>/); assert.match(html, /href="#telephone"/); assert.match(html, /data-phone/);
+  const long = commonplacePage([entry()], undefined, Array.from({ length: 11 }, (_, i) => ({ en: `Line ${i}.` }))); assert.equal(long.split('class="cp-calls"').length, 4); assert.equal(long.split('id="telephone"').length, 2); for (let i = 0; i < 11; i++) assert.equal(long.split(`>Line ${i}.<`).length, 2);
+  for (const bad of [[], [{}], [{ zh: ' ' }], [{ fr: 'Allô' }], [{ en: 'x'.repeat(121) }], [{ picture: { file: 'a.webp', alt: 'A' } }], [{ en: 'Go.', picture: { file: '../a.webp', alt: 'A' } }], [{ en: 'Go.', picture: { file: 'a.webp' } }]]) assert.throws(() => commonplacePage([entry()], undefined, bad), /telephone|message/);
 });
 
 test('the bell rings twice and rests, fades to nothing before it rings again, and never clips', () => {

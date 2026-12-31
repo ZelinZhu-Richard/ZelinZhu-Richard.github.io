@@ -50,7 +50,10 @@ export function checkEntries(entries, topics = TOPICS) {
 /** Throws on a message the telephone can't say. Returns the messages as given. */
 export function checkCalls(calls) {
   if (!calls.length) throw new Error('Commonplace: the telephone needs at least one message (calls.mjs)');
-  calls.forEach((c, i) => { const said = Object.entries(c); if (!said.length || !said.every(([k, v]) => ['zh', 'en'].includes(k) && typeof v === 'string' && v.trim() && v.length <= 120)) throw new Error(`Commonplace message ${i + 1}: zh, en or both, up to 120 characters each`); });
+  calls.forEach(({ picture, ...words }, i) => {
+    const said = Object.entries(words); if (!said.length || !said.every(([k, v]) => ['zh', 'en'].includes(k) && typeof v === 'string' && v.trim() && v.length <= 120)) throw new Error(`Commonplace message ${i + 1}: zh, en or both, up to 120 characters each`);
+    if (picture !== undefined && !(/^[a-z0-9-]+\.webp$/.test(picture?.file) && typeof picture.alt === 'string' && picture.alt.trim())) throw new Error(`Commonplace message ${i + 1}: a picture needs file (a .webp in art/) and alt`);
+  });
   return calls;
 }
 
@@ -85,10 +88,12 @@ ${list.map(t => `<h3><a href="#${t.id}">${escape(t.name)}</a> <span>${books(t.en
 <ol>${t.entries.map(e => `<li><a href="#${e.id}">${escape(e.title)}</a>${whose(e) ? ` <span>${escape(whose(e))}</span>` : ''}</li>`).join('')}</ol>`).join('\n')}
 <h3><a href="#telephone">The telephone outside</a></h3>
 </section>`;
-const phoneLeaf = calls => `<section class="cp-leaf cp-leaf--phone" id="telephone" aria-labelledby="cp-telephone-title">
-<h2 id="cp-telephone-title">The telephone outside</h2>
-<ul class="cp-calls">${calls.map(c => `<li>${c.zh ? `<p lang="zh-Hans">${escape(c.zh)}</p>` : ''}${c.en ? `<p lang="en">${escape(c.en)}</p>` : ''}</li>`).join('')}</ul>
-</section>`;
+// The telephone's messages, CALLS_A_PAGE to a page, so a longer list turns onto the next one.
+const CALLS_A_PAGE = 5;
+const said = c => `<li>${c.picture ? `<img src="${COMMONPLACE_PATH}art/${c.picture.file}" alt="${escape(c.picture.alt)}" width="400" height="400" decoding="async">` : ''}${c.zh ? `<p lang="zh-Hans">${escape(c.zh)}</p>` : ''}${c.en ? `<p lang="en">${escape(c.en)}</p>` : ''}</li>`;
+const phoneLeaves = calls => Array.from({ length: Math.ceil(calls.length / CALLS_A_PAGE) }, (_, i) => `<section class="cp-leaf" ${i ? 'aria-label="The telephone outside, continued"' : 'id="telephone" aria-labelledby="cp-telephone-title"'}>
+${i ? '' : '<h2 id="cp-telephone-title">The telephone outside</h2>\n'}<ul class="cp-calls">${calls.slice(i * CALLS_A_PAGE, (i + 1) * CALLS_A_PAGE).map(said).join('')}</ul>
+</section>`).join('\n');
 const entryLeaf = (topic, first) => e => `<article class="cp-leaf cp-entry" id="${e.id}" data-kind="${e.kind}" data-topic="${topic.id}"${whose(e) ? ` data-person="${escape(whose(e))}"` : ''} aria-labelledby="${e.id}-title">
 <p class="cp-head"${e === first ? ` id="${topic.id}"` : ''}>${escape(topic.name)}</p>
 <p class="cp-kind">${KINDS[e.kind]}</p>
@@ -152,7 +157,7 @@ ${titleLeaf}
 ${waysLeaf}
 ${contentsLeaf(list)}
 ${list.flatMap(t => t.entries.map(entryLeaf(t, t.entries[0]))).join('\n')}
-${phoneLeaf(calls)}
+${phoneLeaves(calls)}
 </div>
 <div class="cp-turn" data-turn hidden><button type="button" data-back>← Back</button><p data-page></p><button type="button" data-next>Next →</button><button type="button" data-close>Walk around</button></div>
 </div>

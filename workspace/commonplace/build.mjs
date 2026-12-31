@@ -5,9 +5,10 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { commonplacePage } from './page.mjs';
+import { CALLS } from './calls.mjs';
 
 const source = fileURLToPath(new URL('.', import.meta.url));
-export const COMMONPLACE_FILES = ['style.css', 'chapter.css', 'commonplace.js', 'bell.js', 'leaves.js', 'library.js', 'vendor/three.js', 'vendor/THREE-LICENSE.txt', 'art/library.webp', 'art/doors.webp'];
+export const COMMONPLACE_FILES = ['style.css', 'chapter.css', 'commonplace.js', 'bell.js', 'leaves.js', 'library.js', 'vendor/three.js', 'vendor/THREE-LICENSE.txt', 'art/library.webp', 'art/doors.webp', ...CALLS.flatMap(c => (c.picture ? [`art/${c.picture.file}`] : []))];
 
 export async function buildCommonplace(output) {
   // vendor/three.js is a bundle made by vendor.mjs: refuse one that is not the recorded one.
