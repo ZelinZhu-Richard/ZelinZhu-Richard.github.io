@@ -130,6 +130,7 @@ test('a card says what its page says', async () => {
   const said = [
     ['about', built.get('about/index.html'), ['I work on computer science and economics, and do machine learning research at UNC PRIMES.']],
     ['projects', built.get('projects/index.html'), ['a quant research system, a benchmark for speech-recognition bias, and an open-source stock analysis app.']],
+    ['demos', built.get('demos/index.html'), ['Five projects, each in under a minute', 'EqualVoice', 'Nexus Tensor Alpha', 'Outreach Desk', 'Hollow Dawn', 'Music Tuner']],
     ['research', built.get('research/index.html'), ['Deep learning on brain imaging data at UNC PRIMES', 'a workshop poster on agents for quantitative research']],
     ['fun', built.get('fun/index.html'), ['Small camera toys that run in your browser.', 'nothing is uploaded']],
     ['blog', built.get('blog/index.html'), ['Notes on what I’m building and learning, written as I go.']],
@@ -206,7 +207,7 @@ test('the portrait is swapped for the card in both tag shapes the site writes', 
 
 test('the real pages take their cards', async () => {
   const built = pages();
-  for (const [file, name] of [['about/index.html', 'about'], ['projects/index.html', 'projects'], ['research/index.html', 'research'], ['fun/index.html', 'fun'], ['blog/index.html', 'blog'], ['work/index.html', 'work'], ['skills/index.html', 'skills'], ['404.html', 'site']]) {
+  for (const [file, name] of [['about/index.html', 'about'], ['projects/index.html', 'projects'], ['demos/index.html', 'demos'], ['research/index.html', 'research'], ['fun/index.html', 'fun'], ['blog/index.html', 'blog'], ['work/index.html', 'work'], ['skills/index.html', 'skills'], ['404.html', 'site']]) {
     const html = withCard(built.get(file), pagePath(file));
     assert.ok(html.includes(plain(`${SITE}/og/${name}.png`)), `${file} shows the ${name} card`);
     assert.ok(!html.includes(plain(PORTRAIT)), `${file} no longer shares the portrait`);

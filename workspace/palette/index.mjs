@@ -67,6 +67,7 @@ function publicIndex() {
       group: 'More',
       items: [
         { title: 'All work', hint: 'Every project on one page.', href: '/work/', keywords: 'projects portfolio' },
+        { title: 'Demos', hint: 'Short videos of five projects.', href: '/demos/', keywords: 'demo video film equalvoice nexus tensor alpha outreach desk hollow dawn music tuner' },
         { title: 'Skills', hint: 'Agent skills I use and the ones I write.', href: '/skills/', keywords: 'claude codex agents' },
         { title: 'GitHub stars', hint: 'Repositories I have starred, sorted by type and purpose.', href: '/github/stars/', keywords: 'repos bookmarks library' },
         { title: 'Colophon', hint: 'How this site is made, and a list of everything on it.', href: '/colophon/', keywords: 'about this site credits fonts build' },
