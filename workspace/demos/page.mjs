@@ -52,7 +52,7 @@ export const DEMOS = Object.freeze([
   },
 ]);
 
-const player = d => `<div class="film-frame" data-reveal="rise">
+export const player = d => `<div class="film-frame" data-reveal="rise">
 <figure class="film-player">
 <video controls playsinline preload="none" data-poster="/demos/assets/${d.id}-poster.webp" width="1920" height="1080" aria-label="${escape(d.alt)}">
 <source src="/demos/assets/${d.id}.mp4" type="video/mp4">
@@ -62,8 +62,10 @@ Your browser does not support embedded video. <a href="/demos/assets/${d.id}.mp4
 </figure>
 </div>`;
 
+export const download = d => `<a href="/demos/assets/${d.id}.mp4" download="${d.id}.mp4" aria-label="Download the ${escape(d.name)} demo, MP4, ${d.size}">Download MP4 · ${d.size}</a>`;
+
 const body = d => `<p data-reveal="lines">${escape(d.text)}</p>${d.note ? `\n<p data-reveal="lines">${escape(d.note)}</p>` : ''}
-<p class="chapter-more" data-reveal="rise">${link(d.repo, 'Code on GitHub', `${d.name} code on GitHub`)}<a href="/demos/assets/${d.id}.mp4" download="${d.id}.mp4" aria-label="Download the ${escape(d.name)} demo, MP4, ${d.size}">Download MP4 · ${d.size}</a></p>`;
+<p class="chapter-more" data-reveal="rise">${link(`/projects/${d.id}/`, 'About the project', `About ${d.name}`)}${link(d.repo, 'Code on GitHub', `${d.name} code on GitHub`)}${download(d)}</p>`;
 
 export function demosPage() {
   const entries = DEMOS.map((d, i) => ({ id: d.id, dial: two(i + 1), name: d.name, value: d.kind, note: d.length }));
