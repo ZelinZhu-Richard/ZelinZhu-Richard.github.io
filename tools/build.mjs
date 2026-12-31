@@ -10,6 +10,7 @@ import { buildDomainExpansion } from '../workspace/domainexp/build.mjs';
 import { buildSkills } from '../workspace/skills/build.mjs';
 import { buildVideo } from '../workspace/video/build.mjs';
 import { buildDemos } from '../workspace/demos/build.mjs';
+import { projectPages } from '../workspace/demos/projects.mjs';
 import { buildSpotify } from '../workspace/spotify/build.mjs';
 import { buildRepolarisdm } from '../workspace/repolarisdm/build.mjs';
 import { buildBlog } from '../workspace/blog/build.mjs';
@@ -105,7 +106,7 @@ await buildHeima('dist');
 await buildBackprop('dist');
 await buildOg('dist');
 await writeFile('dist/.nojekyll', '');
-const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/art/heima/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/demos/', '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/backprop/', '/github/stars/', ...researchUrls, '/static/'];
+const urls = ['/', '/work/', '/projects/', '/about/', '/research/', '/research/qbench/', '/art/', '/art/zoom/', '/art/heima/', '/fun/', '/blog/', '/skills/', '/colophon/', '/daily/', '/daily/eggs/', '/video/', '/video/sunflower/', '/demos/', ...projectPages().map(p => p.path), '/contacts/', '/flash/', '/ppiano/', '/gym/', '/domainexp/', '/backprop/', '/github/stars/', ...researchUrls, '/static/'];
 await writeFile('dist/sitemap.xml', sitemapXml(urls, POSTS));
 await writeFile('dist/robots.txt', 'User-agent: *\nAllow: /\nSitemap: https://zelinzhu-richard.github.io/sitemap.xml\n');
 // Last write: the Colophon's page, file and size counts are only right once everything else is in place.

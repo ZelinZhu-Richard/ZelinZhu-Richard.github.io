@@ -682,6 +682,12 @@ const REBUILT = {
   'video/sunflower/index.html': { compact: true, hero: 'art', readout: 4, chapters: ['film', 'making', 'continuity', 'credits'], section: '', noLead: ['film', 'credits'] },
   // workspace/demos: one chapter and one player per project's demo video.
   'demos/index.html': { hero: 'projects', readout: 5, chapters: ['equalvoice', 'nexus-tensor-alpha', 'outreach-desk', 'hollow-dawn', 'music-tuner'], section: '' },
+  // workspace/demos/projects.mjs: a page per demo project.
+  'projects/equalvoice/index.html': { compact: true, hero: 'projects', readout: 3, chapters: ['overview', 'how', 'results'], section: '' },
+  'projects/nexus-tensor-alpha/index.html': { compact: true, hero: 'projects', readout: 3, chapters: ['overview', 'how', 'gate'], section: '' },
+  'projects/outreach-desk/index.html': { compact: true, hero: 'projects', readout: 3, chapters: ['overview', 'how', 'safeguards'], section: '' },
+  'projects/hollow-dawn/index.html': { compact: true, hero: 'projects', readout: 3, chapters: ['overview', 'how', 'inside'], section: '' },
+  'projects/music-tuner/index.html': { compact: true, hero: 'headphones', readout: 3, chapters: ['overview', 'how', 'tested'], section: '' },
   // workspace/paper: the qbench paper, under Research's own hero; the paper itself is its fifth chapter.
   'research/qbench/index.html': { hero: 'researchHero', readout: 4, chapters: ['summary', 'method', 'results', 'limits', 'paper'], section: '' },
   // workspace/work/page.mjs's body: its index of all the projects is its own (nav.work-index), not a readout.
